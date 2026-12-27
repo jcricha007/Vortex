@@ -51,6 +51,43 @@ function slice(result,key,axis,location){
   return {axis,location,key,texture,at,low,high,arrows};
 }
 
+// Invert the projected slice transform. Edge-on slices cannot be probed.
+export function locate(transform,px,py){
+  const [x,y,a,b,c,d]=transform, det=a*d-b*c;
+  if(Math.abs(det)<1e-6) return null;
+  const u=((px-x)*d-(py-y)*c)/det;
+  const v=((py-y)*a-(px-x)*b)/det;
+  return u>=0 && u<=1 && v>=0 && v<=1 ? [u,v] : null;
+}
+
+function skinMesh(data,add,eye){
+  const palette=[[197,224,244],[255,175,73]];
+  for(const [i,rings] of data.preview.entries()){
+    const count=data.report.stages[i].blade_count;
+    const z=data.report.stages[i].origin_z_m/data.case.radius_m;
+    for(let k=0;k<96;k++){
+      add([spin([1,0,z],tau*k/96),spin([1,0,z],tau*(k+1)/96)],paints[i]+"42",false);
+    }
+    for(let blade=0;blade<count;blade++){
+      const rows=rings.map(row=>row.map(p=>spin(p,blade*tau/count)));
+      for(let j=1;j<rows.length;j++){
+        const a=rows[j-1], b=rows[j];
+        for(let k=0;k<a.length;k++){
+          const next=(k+1)%a.length;
+          const [x,y,z]=b[k].map((u,h)=>u-a[k][h]);
+          const [l,m,n]=a[next].map((u,h)=>u-a[k][h]);
+          const N=[y*n-z*m,z*l-x*n,x*m-y*l];
+          const dot=N.reduce((sum,u,h)=>sum+u*eye[h],0);
+          const gain=.37+.63*Math.abs(dot)/Math.max(1e-14,Math.hypot(...N));
+          const paint="rgb("+palette[i].map(u=>Math.round(u*gain)).join(",")+")";
+          add([a[k],b[k],b[next],a[next]],paint,true);
+        }
+      }
+      for(const end of [rows[0],rows.at(-1)]) add(end,paints[i],true);
+    }
+  }
+}
+
 function planform(stations,root,R,pitch,sign,z){
   const active=stations.filter(s=>s[0]>=root);
   if(active[0][0]>root){
@@ -68,6 +105,17 @@ export function viewer(){
   const canvas=$("scene"), ctx=canvas.getContext("2d");
   const time=$("frame"), offset=$("offset"), plane=$("plane");
   let result=null, plate=null, az=-1.1, tilt=.55, zoom=1, drag=null, playing=false, last=0;
+  let pan=[0,0], transform=null;
+  const hint="Drag to orbit · Shift-drag to pan · Scroll to zoom";
+  function probe(x,y){
+    const coords=transform && locate(transform,x,y);
+    if(!coords || !plate) return $("probe3d").textContent=hint;
+    const p=plate.at(...coords);
+    const val=sample(result.field,plate.key,...p.map(u=>u*result.case.radius_m));
+    $("probe3d").textContent=val==null?"Outside field":
+      "XYZ/R  "+p.map(u=>u.toFixed(2)).join("  ")+"  ·  "+val.toFixed(3)+
+      (plate.key==="pressure_Pa"?" Pa":" m/s");
+  }
   function stop(){
     playing=false; $("play").textContent="Play";
   }
@@ -78,6 +126,8 @@ export function viewer(){
     if(!W||!H) return;
     canvas.width=Math.round(W*dpr); canvas.height=Math.round(H*dpr);
     ctx.scale(dpr,dpr);
+    ctx.fillStyle="#091524";ctx.fillRect(0,0,W,H);
+    transform=null;
     ctx.font='12px "Cascadia Mono", Consolas, monospace';
     ctx.fillStyle="#afc6db";
     const axis=Number(plane.value), location=Number(offset.value);
@@ -89,16 +139,21 @@ export function viewer(){
     const key=$("quantity").value, w=result.wake;
     const frame=Number(time.value), t=w?frame*w.dt_s:0;
     const c=result.case,R=c.radius_m;
-    const mid=Math.max(1.05,.68+result.stages.at(-1).origin_m[2]/R/2,axis===2?location*.5:.9);
-    const scale=zoom*Math.min(W/4,(H-68)/(2.5+mid*1.55));
+    const skin=!!result.preview;
+    const gap=skin ? result.report.stages.at(-1).origin_z_m/R : result.stages.at(-1).origin_m[2]/R;
+    const near=axis===2?Math.min(0,location):0;
+    const far=Math.max(2.1,gap+1.36,axis===2?location:0);
+    const mid=skin?gap/2:(near+far)/2;
+    const scale=zoom*(skin ? Math.min(W/2.7,(H-62)/(2.4+2*mid)) :
+      Math.min(W/4,(H-68)/(2.5+(far-near)*.80)));
     const ct=Math.cos(tilt),st=Math.sin(tilt),ca=Math.cos(az),sa=Math.sin(az);
     const eye=[ct*ca,ct*sa,-st];
     function project([x,y,z]){
       const d=ca*x+sa*y;
-      return [W/2+scale*(-sa*x+ca*y), H/2-11+scale*((z-mid)*ct+d*st),
+      return [W/2+pan[0]+scale*(-sa*x+ca*y), H/2-11+pan[1]+scale*((z-mid)*ct+d*st),
               d*ct-(z-mid)*st];
     }
-    if(!plate||plate.key!==key||axis!==plate.axis||location!==plate.location){
+    if(!skin&&(!plate||plate.key!==key||axis!==plate.axis||location!==plate.location)){
       plate=slice(result,key,axis,location);
     }
     const objects=[];
@@ -106,9 +161,10 @@ export function viewer(){
       const projected=points.map(project);
       const depth=projected.reduce((a,p)=>a+p[2],0)/points.length;
       const side=(points.reduce((a,p)=>a+p[axis],0)/points.length-location)*eye[axis];
-      objects.push({projected,paint,fill,depth,front:side>=0});
+      objects.push({projected,paint,fill,depth,front:skin || side>=0});
     }
-    for(const [i,s] of result.stages.entries()){
+    if(skin) skinMesh(result,add,eye);
+    else for(const [i,s] of result.stages.entries()){
       const params=i?{...c,...c.secondary}:c;
       const angle=tau*(s.phase_deg/360+s.axis[2]*s.rpm*t/60);
       const z=s.origin_m[2]/R;
@@ -121,7 +177,7 @@ export function viewer(){
           if(prev) add([prev[0],next[0],next[1],prev[1]],paints[i],true);
           prev=next;
         }
-        if(w){
+        if(w && $("trails").checked){
           const trail=w.stages[i].tip_path_m;
           const n=Math.min(frame+1,trail.length);
           let point=spin(trail[0].map(x=>x/R),a);
@@ -139,7 +195,11 @@ export function viewer(){
         ctx.beginPath();
         for(const [x,y] of o.projected) ctx.lineTo(x,y);
         ctx.strokeStyle=o.paint; ctx.lineWidth=o.fill?1:1.8;
-        if(o.fill){ctx.closePath();ctx.fillStyle=o.paint;ctx.fill();}
+        if(o.fill){
+          ctx.closePath();
+          if(skin && $("wire").checked){ctx.lineWidth=.65;ctx.strokeStyle="#a6d2e9a8";}
+          else {ctx.fillStyle=o.paint;ctx.fill();}
+        }
         ctx.stroke();
       }
     }
@@ -147,7 +207,9 @@ export function viewer(){
     ctx.beginPath();ctx.rect(0,0,W,H-36);ctx.clip();
     ctx.lineJoin="round";ctx.lineCap="round";
     layer(false);
+    if(!skin){
     const [x,y]=project(plate.at(0,0)), [u,v]=project(plate.at(1,0)), [l,m]=project(plate.at(0,1));
+    transform=[x,y,u-x,v-y,l-x,m-y];
     ctx.save();ctx.transform(u-x,v-y,l-x,m-y,x,y);
     ctx.globalAlpha=.86;ctx.drawImage(plate.texture,0,0,1,1);ctx.restore();
     if($("vectors").checked){
@@ -163,7 +225,11 @@ export function viewer(){
         ctx.stroke();
       }
     }
+    }
     layer(true);ctx.restore();
+    ctx.fillStyle="#a1b9d0";
+    ctx.fillText(skin?"BLADE GEOMETRY   /   sampled surfaces":
+      "MEAN FLOW   /   "+key+"   /   "+"XYZ"[axis]+" = "+location.toFixed(2)+" R",14,H-39);
     if(w){
       $("clock").textContent=(t*1000).toFixed(2)+" ms";
       for(const [i,s] of w.stages.entries()){
@@ -180,6 +246,13 @@ export function viewer(){
       ctx.beginPath();ctx.moveTo(W-52,49);ctx.lineTo(W-52+dx*24,49+dy*24);ctx.stroke();
       ctx.fillText(label,W-56+dx*34,53+dy*34);
     }
+    if(skin){
+      for(const [i,s] of result.report.stages.entries()){
+        ctx.fillStyle=paints[i];ctx.fillText("R"+s.stage+"   "+s.blade_count+" blades   "+s.phase_deg+"°",14,23+19*i);
+      }
+      ctx.fillStyle="#99c3d9";ctx.fillText("Diameter  "+(R*2000).toFixed(1)+" mm",14,H-16);
+      return;
+    }
     const left=Math.min(W*.26,145), width=W-2*left;
     const {low,high}=plate;
     for(let k=0;k<width;k++){
@@ -193,8 +266,13 @@ export function viewer(){
   function render(data){
     if(data!==result || !data){
       result=data;plate=null;stop();
+      $("probe3d").textContent=hint;
+      $("fieldTools").hidden=$("sliceControls").hidden=!!data?.preview;
+      $("wireOption").hidden=!data?.preview;
+      $("saveScene").disabled=!data;
+      $("wakeOption").hidden=!data?.wake;
       $("playback").hidden=!data?.wake;
-      $("model").textContent=data?.wake?"Modeled tip filaments":"Projected blade planform";
+      $("model").textContent=data?.preview?"Geometry only":data?.wake?"Revolved mean · Modeled tip paths":"Revolved mean";
       time.max=data?.wake ? data.wake.steps_per_rev*data.wake.revolutions : 1;
       time.value=time.max;
     }
@@ -215,14 +293,16 @@ export function viewer(){
     playing=true;$("play").textContent="Pause";requestAnimationFrame(tick);
   };
   canvas.onpointerdown=e=>{
-    drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);
+    drag=[e.clientX,e.clientY,e.shiftKey];canvas.setPointerCapture(e.pointerId);
   };
   canvas.onpointermove=e=>{
-    if(!drag) return;
-    az-=(e.clientX-drag[0])*.009;
-    tilt=clamp(tilt+(e.clientY-drag[1])*.009,-1.55,1.55);
-    drag=[e.clientX,e.clientY];draw();
+    if(!drag) return probe(e.offsetX,e.offsetY);
+    const dx=e.clientX-drag[0],dy=e.clientY-drag[1];
+    if(drag[2]){pan[0]+=dx;pan[1]+=dy;}
+    else {az-=dx*.009;tilt=clamp(tilt+dy*.009,-Math.PI/2,Math.PI/2);}
+    drag=[e.clientX,e.clientY,drag[2]];draw();
   };
+  canvas.onpointerleave=()=>{$("probe3d").textContent=hint;};
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{drag=null;};
   canvas.onwheel=e=>{
     e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.25,6);draw();
@@ -235,12 +315,16 @@ export function viewer(){
     az+=a;tilt=clamp(tilt+b,-1.55,1.55);zoom=clamp(zoom*k,.25,6);
     e.preventDefault();draw();
   };
-  $("home3d").onclick=()=>{az=-1.1;tilt=.55;zoom=1;plane.value="2";plane.onchange();};
+  $("wire").onchange=$("trails").onchange=draw;
+  $("home3d").onclick=()=>{pan=[0,0];zoom=1;draw();};
+  $("isoView").onclick=()=>{az=-1.1;tilt=.55;$("home3d").onclick();};
+  $("topView").onclick=()=>{az=-Math.PI/2;tilt=Math.PI/2;plane.value="2";plane.onchange();$("home3d").onclick();};
+  $("sideView").onclick=()=>{az=-Math.PI/2;tilt=0;plane.value="1";plane.onchange();$("home3d").onclick();};
   plane.onchange=()=>{
     const across=plane.value==="2";
     offset.max=across?5.8:2.8;offset.value=across?1.3:0;draw();
   };
   time.oninput=()=>{stop();draw();};
-  offset.oninput=draw;
+  offset.oninput=()=>{$("probe3d").textContent=hint;draw();};
   return {render};
 }

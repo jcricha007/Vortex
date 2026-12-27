@@ -88,6 +88,11 @@ h1 { font-size:clamp(21px,2vw,30px); font-weight:540; letter-spacing:-.5px; marg
 #geometryReport { font:12px/1.7 var(--mono); margin-top:8px; color:var(--dim) }
 #geometryReport .bad { color:var(--warm) }
 .viewTabs { gap:4px }
+.sceneTools { padding:8px 16px; font-size:12px; flex-wrap:wrap; border-top:1px solid var(--line) }
+.sceneTools .row { gap:4px }
+.sceneTools button { font-size:12px; padding:4px 9px }
+.sceneTools label { margin:0; display:flex; align-items:center; gap:5px }
+#probe3d { color:var(--main) }
 .viewTabs [aria-pressed=true] { color:var(--main); background:var(--active); border-color:var(--main) }
 .slice,.playback { padding:9px 16px; border-top:1px solid var(--line); flex-wrap:wrap }
 .slice select,.slice button,.playback button { font-size:12px; padding:5px 9px }

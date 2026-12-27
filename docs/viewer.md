@@ -8,12 +8,14 @@ The figure above is a rendering of `examples/coaxial.json` at the end of four tu
 
 Start `Launch-Vortex.cmd` or `python -m vortex serve`. Choose **Counter-rotating hover**, leave **Track tip vortices** on and click **Run simulation**. After convergence, select **3D wake**.
 
-- Drag the scene to orbit. Scroll to zoom. With keyboard focus use arrows and + or −.
+- Drag to orbit, Shift-drag to pan and scroll to zoom. With keyboard focus use arrows and + or −. Use the top, side and isometric controls for repeatable views. **Fit** clears the pan and zoom. **Save PNG** captures the current canvas.
+- Choose **Check blades** before a solve to open the sampled blade surfaces. Switch to wireframe to inspect the station layout. The browser uses a reduced set of section points. Open the exported geometry folder in VTK to inspect the actual STL triangles.
+- Move the pointer over a slice to read the selected quantity and the XYZ position in rotor radii. The probe reads the slice even if a filament is drawn over it. Rotate edge-on slices toward the camera to enable probing.
 - Select **X**, **Y** or **Z** and move the plane in rotor radii. Switch between speed, axial, radial, swirl or pressure. The component signs use the local cylindrical basis. The vectors use the complete Cartesian velocity.
 - **Play** replays the recorded wake age, blade positions and model thrust. Scrub the time slider to examine a specific step. Pressure and the background flow remain steady.
 - **2D section** shows the original meridional grid with a numerical probe. Press **Export run** and unzip the archive for offline viewing.
 
-The browser uses a projected blade planform. The 3D slice is sampled from the meridian at cylindrical radius and shaft position using bilinear interpolation. Objects are sorted by depth for display. The plate and blade faces may intersect approximately. Use the native viewer for detailed geometric inspection.
+The animated browser view uses a projected blade planform. The 3D slice is sampled from the meridian at cylindrical radius and shaft position using bilinear interpolation. Objects are sorted by depth for display. The plate and blade faces may intersect approximately. Use the native viewer for detailed geometric inspection.
 
 ## Native VTK viewer
 
@@ -31,6 +33,7 @@ On Windows, drag a saved run directory or field file onto `View-Vortex.cmd`. It 
 
 | Input | Behavior |
 | --- | --- |
+| Unpacked geometry directory | Check each STL digest and display its full surface. Use 1 or 2 to toggle stages, M for wireframe, X/Y/Z for shaft-frame views and R to reset. The rings mark each stage's maximum cylindrical extent. |
 | Vortex output directory or field.vtk | Revolve the meridian about +Z. Display analytic blade surfaces from case.json and the final tip filaments from wake.json when present. |
 | Solved OpenFOAM case with rotor.foam, or a .foam file | Read the latest positive time of a serial or reconstructed mesh. Vortex-prepared cases include the actual meshing STL. Kinematic p becomes Pa using the case density. |
 | 3D .vtk, .vtu, .vts, .vti, .vtr | Keep the original volume and interpolate cell arrays to points. Recognized velocity vectors include U, Velocity, velocity and velocity_m_s, assumed in m/s. Other scalar arrays retain their file names. Check units for external data. |
@@ -49,3 +52,13 @@ For the revolved field the velocity is (radial cos θ − swirl sin θ, radial s
 | Q or Escape | Close |
 
 Native rendering was exercised with VTK 9.7.2 on Windows. Tests cover rotating vector components, a nonsymmetric XML volume, a one-cell OpenFOAM fixture, and rejection of a case without a mesh. The OpenFOAM fixture tests file interchange only. Keep solver and mesh acceptance separate from visualization. Check summary.json and the native solver logs before interpreting a view.
+
+## Export a line profile
+
+Use XYZ endpoints in metres in the saved field frame. For example, to cut across the wake at Z = 1 m, run
+
+```sh
+python -m vortex.profile results/contra --start -1.3 0 1 --end 1.3 0 1 --samples 101 --out results/profile.csv
+```
+
+VTK interpolates the saved volume at equally spaced points. The CSV includes distance, coordinates, validity, scalar arrays and Cartesian velocities when present. Samples outside the volume are marked invalid with empty fields. An entirely missed line or existing output file raises an error. For revolved data the inner limit ring supplies on-axis values. External field names and units remain as described above.

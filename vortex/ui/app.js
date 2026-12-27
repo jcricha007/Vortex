@@ -27,11 +27,13 @@ const keys = ["rpm", "blade_count", "collective_deg", "axial_m_s", "density_kg_m
   "viscosity_m2_s", "speed_of_sound_m_s", "cells_per_radius", "max_steps", "eddy_viscosity_ratio"];
 let notes=[], result=null, zip=null, controller=null, live=[], exemplar="hover";
 let secondary=null, rotation=1, phase=0;
-let prepared=null;
+let prepared=null, view="orbit";
 function clearPreparation(){
   prepared=null;
   $("inspection").hidden=true;
   $("skin").disabled=true;
+  $("solid").hidden=true;
+  if(view==="solid") selectView("orbit");
 }
 $("dismiss").onclick=clearPreparation;
 $("inspect").onclick=async()=>{
@@ -39,6 +41,7 @@ $("inspect").onclick=async()=>{
   message("Checking exported blade surfaces…");
   try{
     prepared=await parse("/geometry",readCase());
+    prepared.case=readCase();
     const report=prepared.report, box=$("geometryReport");
     box.replaceChildren();
     function line(s,warn=false){
@@ -55,6 +58,8 @@ $("inspect").onclick=async()=>{
     line("STL in metres. Surface screening only. Self-intersection and volume mesh checks remain separate.");
     $("skin").disabled=false;
     $("inspection").hidden=false;
+    $("solid").hidden=false;
+    selectView("solid");
     message("Blade surfaces checked. STL bundle ready.");
   }catch(e){clearPreparation();fail(e);}
   finally{busy(false);}
@@ -151,7 +156,7 @@ function display() {
 }
 function plotField(){
   if(!$("two").hidden) wake(result);
-  scene.render(result);
+  scene.render(view==="solid"?prepared:result);
 }
 function plots(){
   plotField();
@@ -366,13 +371,18 @@ for(const [button,id] of [["open","caseFile"],["import","csvFile"]]){
   };
 }
 $("quantity").onchange=$("vectors").onchange=plotField;
-for(const tab of ["flat","orbit"]) $(tab).onclick=()=>{
-  $("two").hidden=tab==="orbit";
+function selectView(tab){
+  view=tab;
+  $("two").hidden=tab!=="flat";
   $("three").hidden=tab==="flat";
-  $("flat").setAttribute("aria-pressed",String(tab==="flat"));
-  $("orbit").setAttribute("aria-pressed",String(tab==="orbit"));
+  for(const id of ["solid","flat","orbit"]) $(id).setAttribute("aria-pressed",String(id===tab));
   plotField();
-};
+}
+for(const tab of ["solid","flat","orbit"]) $(tab).onclick=()=>selectView(tab);
+$("saveScene").onclick=()=>$("scene").toBlob(blob=>{
+  if(blob) download("vortex-"+view+".png",blob);
+  else message("Unable to capture the scene.",true);
+});
 $("stage").onchange=$("radial").onchange=()=>loading(stageRings());
 $("theme").onclick=()=>{ document.documentElement.classList.toggle("light"); plots(); };
 new ResizeObserver(plots).observe(document.querySelector("main"));

@@ -2,13 +2,15 @@
 // Pipe a Vortex result on stdin to exercise a full solver run.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {sample,viewer} from "../vortex/ui/scene.js";
+import {locate,sample,viewer} from "../vortex/ui/scene.js";
 
 const result=JSON.parse(readFileSync(0,"utf8"));
 const f=result.field;
 f.speed_m_s=f.axial_m_s.map((row,i)=>row.map((v,j)=>Math.hypot(v,f.radial_m_s[i][j],f.swirl_m_s[i][j])));
 assert.equal(sample(f,"swirl_m_s",0,0,0),0);
 assert.equal(sample(f,"axial_m_s",1000,0,0),null);
+assert.deepEqual(locate([1,2,0,4,8,0],5,3),[.25,.5]);
+assert.equal(locate([1,2,0,0,0,1],1,2),null);
 assert.ok(Math.abs(sample(f,"axial_m_s",0,f.r_m[1],f.z_m[2])-f.axial_m_s[1][2])<1e-9);
 const counters={};
 const ctx=new Proxy({},{
@@ -30,6 +32,7 @@ globalThis.requestAnimationFrame=callback=>{frame=callback;};
 const scene=viewer();
 scene.render(null);
 ids.vectors.checked=true;
+ids.trails.checked=true;
 for(const key of ["speed_m_s","radial_m_s","axial_m_s","swirl_m_s","pressure_Pa"]){
   ids.quantity.value=key;
   scene.render(result);
@@ -59,5 +62,19 @@ if(result.wake){
 }
 scene.render({...result,wake:null});
 assert.equal(ids.playback.hidden,true);
+ids.topView.onclick();
+ids.scene.onpointermove({offsetX:450,offsetY:289});
+assert.match(ids.probe3d.textContent,/XYZ/);
+ids.sideView.onclick();
+ids.isoView.onclick();
+const ring=x=>[[x,-.1,0],[x,0,-.02],[x,.1,0],[x,0,.02]];
+scene.render({case:result.case,preview:[[ring(.2),ring(1)]],
+              report:{stages:[{stage:1,blade_count:2,phase_deg:0,origin_z_m:0}]}});
+assert.equal(ids.fieldTools.hidden,true);
+assert.equal(ids.wireOption.hidden,false);
+ids.wire.checked=true;
+ids.wire.onchange();
+scene.render(result);
+assert.equal(ids.fieldTools.hidden,false);
 ids.home3d.onclick();
 console.log("Scene controls passed",counters.drawImage,"renders");
