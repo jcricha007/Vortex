@@ -6,9 +6,10 @@ class Grid:
     # u is axial on z faces, v radial on r faces, angular momentum and p cell-centered.
     def __init__(self, case):
         n = case.cells_per_radius
-        nr, nz = 3 * n, 9 * n
+        nr = round(3 * n * case.domain_scale)
+        nz = 3 * nr
         self.shape = nr, nz
-        self.plane = 3 * n
+        self.plane = nr
         self.h = case.radius_m / n
         self.r = (np.arange(nr)[:, None] + 0.5) * self.h
         self.rf = np.arange(nr + 1)[:, None] * self.h

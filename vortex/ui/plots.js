@@ -53,7 +53,7 @@ export function wake(result) {
   const scale = Math.min(W/4, (H-65)/2.4);
   const cx = W/3, cy = (H-36)/2;
   const h = scale/n;
-  const x0 = cx-3*scale, y0 = cy-3*scale;
+  const x0 = cx-nr*h, y0 = cy-nr*h;
   const image = document.createElement("canvas");
   image.width = nz; image.height = 2*nr;
   const g = image.getContext("2d");

@@ -57,6 +57,8 @@ class Case:
     eddy_viscosity_ratio: float = 0.0005
     polar: tuple | None = None
     source_notes: tuple = ()
+    polar_grid: dict | None = None
+    domain_scale: float = 1.0
 
     def __post_init__(self):
         if self.schema != "vortex.case/1":
@@ -70,6 +72,7 @@ class Case:
             ("viscosity_m2_s", 1e-7, 0.01), ("speed_of_sound_m_s", 180, 500),
             ("eddy_viscosity_ratio", 0, 0.01),
             ("root_cutout", 0.05, 0.70),
+            ("domain_scale", 1, 2),
         ]:
             raw = getattr(self, key)
             if key in ("blade_count", "cells_per_radius", "max_steps") and type(raw) is not int:
@@ -90,6 +93,11 @@ class Case:
                 raise ValueError("Each section needs 0–60° total pitch (twist + collective)")
             if chord * self.blade_count > 2 * math.pi * r * self.radius_m:
                 raise ValueError("Section solidity exceeds 1. Check cutout, radius, chord and blade count")
+        if self.polar_grid is not None:
+            from .polars import PolarGrid
+            if self.polar is not None:
+                raise ValueError("Choose a polar grid or a single polar, not both")
+            object.__setattr__(self, "polar_grid", PolarGrid(self.polar_grid).data)
         if self.polar is not None:
             polars = table(self.polar, "Polar", (
                 (-180, 180, "alpha (°)"), (-5, 5, "Cl"), (0, 5, "Cd")))

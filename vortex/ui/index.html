@@ -72,6 +72,11 @@
             </div>
             <details>
               <summary>Fluid &amp; section model</summary>
+              <label class="wide">Domain scale <span>1 to 2</span><input id="domain_scale" type="number" step="any" min="1" max="2" required></label>
+              <button id="readGrid" type="button" class="link">Import polar grid CSV</button>
+              <input id="gridFile" type="file" accept=".csv" hidden>
+              <button id="clearGrid" type="button" class="link" hidden>Remove grid</button>
+              <p id="gridSource"></p>
               <div class="pair">
                 <label>Viscosity <span>m²/s</span><input id="viscosity_m2_s" type="number" step="any" required></label>
                 <label>Sound <span>m/s</span><input id="speed_of_sound_m_s" type="number" step="any" required></label>

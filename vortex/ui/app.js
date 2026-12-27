@@ -1,6 +1,26 @@
 import {wake, loading, convergence} from "./plots.js";
 
 const $ = id => document.getElementById(id);
+let polarGrid=null;
+function useGrid(grid){
+  polarGrid=grid||null;
+  $("gridSource").textContent=grid?.source||"";
+  $("clearGrid").hidden=!grid;
+  $("polar").disabled=!!grid;
+  if(grid) $("polar").value="";
+}
+$("readGrid").onclick=()=>$("gridFile").click();
+$("clearGrid").onclick=()=>{ useGrid(null); edit(); };
+$("gridFile").onchange=async()=>{
+  const file=$("gridFile").files[0]; if(!file) return;
+  busy(true);
+  try {
+    if(file.size>4000000) throw new Error("Polar file exceeds 4 MB.");
+    useGrid((await parse("/polar",{text:await file.text(),source:file.name})).grid);
+    edit();
+  } catch(e){fail(e);}
+  finally{busy(false);$("gridFile").value="";}
+};
 const keys = ["rpm", "blade_count", "collective_deg", "axial_m_s", "density_kg_m3", "root_cutout",
   "viscosity_m2_s", "speed_of_sound_m_s", "cells_per_radius", "max_steps", "eddy_viscosity_ratio"];
 let notes=[], result=null, zip=null, controller=null, live=[], exemplar="hover";
@@ -53,6 +73,8 @@ function display() {
     const stats=["Tip Mach "+number(s.tip_mach,3),"Disk load "+number(s.disk_loading_Pa,1)+" Pa",
       "Cₚ "+number(s.CP,6), "Max |∇·u| "+s.max_divergence_s_inv.toExponential(1)+" /s"];
     if(s.figure_of_merit!=null) stats.push("Hover FM "+number(s.figure_of_merit,3));
+    const ref=result.reference;
+    if(ref) stats.push(ref.valid ? "Isolated BEMT "+number(ref.thrust_N)+" N · "+number(ref.torque_Nm,4)+" N·m"+(ref.polar_limited?" (polar limited)":"") : "BEMT outside positive operating branch");
     if(s.propulsive_efficiency!=null) stats.push("Propulsive η "+number(s.propulsive_efficiency,3));
     for(const [parent,list] of [["metrics",stats],["warnings",result.warnings]]){
       for(const text of list){
@@ -113,6 +135,8 @@ function populate(data,kind="custom") {
   $("example").value=kind;
   $("caseTitle").textContent=data.name;
   for(const k of keys) $(k).value=data[k];
+  $("domain_scale").value=data.domain_scale??1;
+  useGrid(data.polar_grid);
   $("radius").value=Number((data.radius_m*1000).toPrecision(14));
   $("polar").value=data.polar?.map(row=>row.join(", ")).join("\n")||"";
   geometry(data);
@@ -128,7 +152,8 @@ function readCase() {
   const text=$("polar").value.trim();
   const polar=text?text.split(/\r?\n/).map(line=>line.split(",").map(v=>v.trim()?Number(v):NaN)):null;
   return {...inputs, schema:"vortex.case/1", name:$("caseTitle").textContent,
-    radius_m:$("radius").valueAsNumber/1000, sections, polar, source_notes:notes};
+    radius_m:$("radius").valueAsNumber/1000, sections, polar, source_notes:notes,
+    polar_grid:polarGrid, domain_scale:$("domain_scale").valueAsNumber};
 }
 
 async function post(path, data, signal) {
@@ -232,7 +257,7 @@ for(const [button,id] of [["open","caseFile"],["import","csvFile"]]){
     const file=$(id).files[0]; if(!file)return;
     busy(true);
     try{
-      if(file.size>500000) throw new Error("File exceeds the 500 kB import limit.");
+      if(file.size>5500000) throw new Error("File exceeds the 5.5 MB import limit.");
       const text=await file.text();
       if(id==="caseFile") populate((await parse("/validate",JSON.parse(text))).case);
       else {
