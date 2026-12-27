@@ -57,9 +57,15 @@ globalThis.document={getElementById:id=>{assert.ok(ids[id],"missing "+id);return
   createElement:tag=>new Element(tag),querySelector:()=>new Element(),documentElement:new Element()};
 await import("../vortex/ui/app.js");
 async function ready(){
-  const until=Date.now()+90000;
-  while(ids.inputs.disabled && Date.now()<until) await sleep(20);
-  assert.equal(ids.inputs.disabled,false,ids.message.textContent);
+  // Each trim can advance through several complete steady solves. A slow host
+  // may exceed 90 s in total while continuing to stream trial and step events.
+  let last="",changed=Date.now();
+  while(ids.inputs.disabled){
+    const message=ids.message.textContent;
+    if(message!==last){last=message;changed=Date.now();}
+    assert.ok(Date.now()-changed<90000,"No progress for 90 s on "+calls.at(-1)+" · "+last);
+    await sleep(20);
+  }
 }
 await ready();
 assert.equal(ids.status.textContent,"Converged",ids.message.textContent);

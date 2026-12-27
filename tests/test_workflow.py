@@ -209,8 +209,10 @@ class ServerTests(unittest.TestCase):
         if int(version.strip().lstrip("v").split(".")[0]) < 23:
             self.skipTest("The JavaScript module tests need Node 23 or later")
         script = Path(__file__).with_name("workbench.mjs")
+        # One process now drives multiple studies, a replay and two iterative trims.
+        # The JS harness also watches progress during each asynchronous solve.
         subprocess.run(["node", str(script), f"http://127.0.0.1:{self.server.server_port}"],
-                       check=True,timeout=160)
+                       check=True,timeout=480)
 
     def test_wake_workbench(self):
         case = replace(Case.read(EXAMPLE.with_name("coaxial.json")), cells_per_radius=8)
