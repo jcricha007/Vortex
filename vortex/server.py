@@ -19,6 +19,7 @@ ASSETS = {
     "/app.js": ("text/javascript", ROOT / "ui" / "app.js"),
     "/plots.js": ("text/javascript", ROOT / "ui" / "plots.js"),
     "/hover.json": ("application/json", ROOT.parent / "examples" / "hover.json"),
+    "/coaxial.json": ("application/json", ROOT.parent / "examples" / "coaxial.json"),
     "/propeller.json": ("application/json", ROOT.parent / "examples" / "propeller.json"),
 }
 ACTIVE = threading.Lock()
@@ -61,7 +62,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.send_error(403)
-        if self.path not in ("/solve", "/stations", "/pyhyp", "/validate", "/polar"):
+        if self.path not in ("/solve", "/wake", "/stations", "/pyhyp", "/validate", "/polar"):
             return self.send_error(404)
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -94,6 +95,16 @@ class Handler(BaseHTTPRequestHandler):
                     self.event(step=step, monitor=monitor)
 
                 result = Run(case).solve(progress)
+                if self.path == "/wake":
+                    if result["summary"]["converged"]:
+                        from .wake import simulate
+                        try:
+                            result["wake"] = simulate(result, progress=lambda i,k,n:
+                                                      self.event(wake_stage=i, step=k, steps=n))
+                        except ValueError as error:
+                            result["warnings"].append(f"Wake skipped. {error}")
+                    else:
+                        result["warnings"].append("Tip filaments require a converged mean field.")
                 payload = base64.b64encode(archive(result)).decode("ascii")
                 self.event(result=result, archive=payload)
             finally:

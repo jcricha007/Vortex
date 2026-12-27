@@ -65,6 +65,9 @@ def records(result):
             "chord_m": row["chord_m"], "pitch_deg": row["pitch_deg"],
             "omega_rad_s": c["rpm"]*np.pi/30, "rho": c["density_kg_m3"], "axial_m_s": c["axial_m_s"],
         } for row in rows])
+    if "wake" in result:
+        from .wake import wake_files
+        files.update(wake_files(result))
     return files
 
 
