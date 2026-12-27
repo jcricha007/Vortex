@@ -150,4 +150,19 @@ assert.equal(ids.differenceRows.children.length,1);
 assert.match(ids.studyStatus.textContent,/Numerical sensitivity/);
 assert.doesNotMatch(ids.studyStatus.textContent,/power #/);
 ids.studyY.value="thrust_rms_N";ids.studyY.onchange();
+if(process.env.VORTEX_KATANA_SAMPLES){
+  const file=process.env.VORTEX_KATANA_SAMPLES+"/fpv-tri-blade.katana";
+  ids.csvFile.files=[{name:"blade.katana",text:async()=>readFileSync(file,"utf8")}];
+  await ids.csvFile.onchange();
+  assert.equal(ids.inspection.hidden,false,ids.message.textContent);
+  assert.equal(ids.blade_count.valueAsNumber,3);
+  assert.equal(ids.radius.valueAsNumber,64.75);
+  assert.equal(ids.detachModel.hidden,false);
+  ids.collective_deg.value=4;
+  await ids.inspect.onclick();
+  assert.equal(ids.inspection.hidden,false,ids.message.textContent);
+  assert.match(ids.geometryReport.children[0].textContent,/KATANA/);
+  ids.detachModel.onclick();
+  assert.equal(ids.inspection.hidden,true);
+}
 console.log("Workbench integration passed",calls.join(" "));

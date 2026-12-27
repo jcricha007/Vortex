@@ -22,6 +22,7 @@ def parser():
     ui = actions.add_parser("serve", help="local browser workbench")
     ui.add_argument("--port", type=int, default=0)
     ui.add_argument("--no-browser", action="store_true")
+    ui.add_argument("--katana-root", type=Path, help="trusted checkout containing katana_app")
     run = actions.add_parser("run", help="one case or Cartesian sweep")
     run.add_argument("case", type=Path)
     run.add_argument("--out", type=Path, required=True, help="fresh output directory")
@@ -137,6 +138,9 @@ def main(argv=None):
     args = parser().parse_args(argv)
     try:
         if args.command == "serve":
+            if args.katana_root:
+                from .katana import use_checkout
+                use_checkout(args.katana_root)
             from .server import serve
             serve(args.port, not args.no_browser)
             return 0

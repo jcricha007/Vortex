@@ -1,0 +1,33 @@
+# KATANA project import
+
+Use an installed KATANA package or pass a trusted local checkout containing `katana_app`. The direct importer runs KATANA's own document migrations, effective station calculation, section generator and assembly transforms. The workbench never accepts an executable path from a project or an HTTP request.
+
+```sh
+python -m vortex serve --katana-root ../Katana
+python -m vortex.katana ../Katana/samples/helicopter-blade.katana --katana-root ../Katana --collective 6 --cad --out results/heli
+python -m vortex run results/heli/case.json --out results/heli-run
+```
+
+In **Rotor → Import geometry**, choose a `.katana` file. A successful import replaces the case with the project's rotor, RPM, pitch, axial velocity, density and any attached polar. The initial solver configuration is 12 cells/R and up to 6,500 steps. The blade preview uses the sampled KATANA profiles, with station twist and collective applied once. **Check blades** resamples the project after pitch changes. **Detach KATANA preview** keeps the projected case and returns to the assumed section for geometry checks. A saved case or a study replay contains projected stations. Reopen the original project to recover CAD inspection after reopening a case.
+
+## Geometry and units
+
+The Vortex frame in metres is (Y, −X, −Z) of the KATANA assembly in mm divided by 1,000. A local +Y span maps to +X at zero clocking. Positive KATANA lift maps upstream in Vortex. The nominal disk radius is the root offset plus span times cosine of precone. The same affine projection places each station and polar radius. The active root starts at the largest of 0.05 R, the hub radius and the first authored station. Inspect the actual grip location before a structural analysis.
+
+The steady model projects out sweep, dihedral and tip shaping. The STL preview includes the sampled blade surfaces and omits hub, grips and fasteners. Loop blades require a different aerodynamic model and are rejected. If a project includes negative total pitch, enter a **KATANA pitch override** before importing. This changes the operating point in the imported copy only. An imported polar may be synthetic. Coverage and provenance still matter.
+
+## Outputs and checks
+
+The CLI writes the projected case, station report, closed blade skins, `geometry.json` and a `katana.json` receipt. The optional **--cad** route needs KATANA's CAD dependencies. It also generates the full KATANA handoff under `cad/`, compares the posed assembly rings to the sampled preview, and records the STEP digest for structural transfer. Use the generated STEP for matching even when another export looks identical.
+
+Local KATANA 0.7.0 checks included the following sample projects.
+
+| Project | Nominal radius | Check |
+| --- | ---: | --- |
+| FPV tri-blade | 64.75 mm | Three posed blades, five stations, native and browser import |
+| Helicopter blade | 325 mm | 6° collective override, CAD handoff, closed skin and steady solution |
+| Tail rotor | 113 mm | 95 mm span plus 18 mm root offset, 7° override |
+| Curved swept blade | 325 mm | 38 effective stations in the projected model |
+| Tabulated FPV prop | 64.75 mm | Embedded synthetic polar and fluid data |
+
+These are geometry and software checks. For local integration tests, put the KATANA checkout on `PYTHONPATH`, set `VORTEX_KATANA_SAMPLES` to its samples directory and run `python -m unittest tests.test_katana tests.test_workflow.ServerTests.test_workbench_http`.

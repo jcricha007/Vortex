@@ -57,7 +57,7 @@ def blade_rows(c, stage):
     return rows, float(area/(np.pi*c.radius_m**2))
 
 
-def prepare(case, katana=None, katana2=None):
+def prepare(case, katana=None, katana2=None, *, primary_rings=None):
     """Build the same posed geometry for inspection, preview and STL export."""
     if katana2 and len(case.stages()) != 2:
         raise ValueError("A second KATANA handoff requires an enabled secondary rotor")
@@ -66,8 +66,14 @@ def prepare(case, katana=None, katana2=None):
     offset = 0
     for i, (c, gap) in enumerate(case.stages(), 1):
         source = katana if i == 1 else katana2
-        rings = assembly(c, source) if source else analytic(c)
-        p, f, meta = surface(c, source, rings=rings)
+        if i==1 and primary_rings is not None:
+            if source or len(primary_rings)!=c.blade_count:
+                raise ValueError("Expected one posed ring set per primary blade")
+            rings=primary_rings
+            p, f, meta = surface(c, True, rings=rings)
+        else:
+            rings = assembly(c, source) if source else analytic(c)
+            p, f, meta = surface(c, source, rings=rings)
         z = gap*c.radius_m
         p[:,2] += z
         quality = inspect_skin(p, f, c.blade_count)
