@@ -29,6 +29,20 @@ ANVIL can also generate a CalculiX input deck for review without starting a solv
 python -m anvil export-calculix results/heli-transfer/solid-case.json --output results/decks
 ```
 
+## Combined rotating loads
+
+Append these options to the transfer command to include the entire rotating mesh in a rigid-body snapshot.
+
+```sh
+--body-density 1600 --angular-accel 40 --gravity 0 0 -9.80665 --acceleration 2 0 1
+```
+
+The density in kg/m³ must be supplied explicitly. Choose the actual solid density or justify a homogeneous equivalent. The whole mesh rotates about the stage shaft. Keep stationary hardware out. Enter gravity and hub acceleration in target XYZ in m/s². Positive angular acceleration in rad/s² means increasing speed in the selected direction. Omitted accelerations default to zero. Without density the transfer stays aerodynamic only.
+
+At each quadratic tetrahedron quadrature point the applied acceleration is gravity minus hub acceleration, plus the outward centrifugal term and minus angular acceleration crossed with position relative to the shaft. The bridge integrates these forces with ANVIL's element shape functions and a 125-point rule, including the curved geometry Jacobian. It checks mass properties and reports separate resultants for each contribution and their combined balance after readback. The support exclusion applies to aerodynamic patches. Consistent body loads also act at constrained nodes and can have negative nodal weights.
+
+The example inputs above gave 0.041996 kg and 0.001256 kg m² shaft inertia on the sample mesh. At 3,000 rpm the centrifugal component along +Y was 621.94 N. These are illustrative inputs. This static snapshot omits precession, structural motion and stress stiffening. Do not reapply the same accelerations as solver body forces.
+
 ## Source and target checks
 
 Use the complete run directory or extract a workbench run ZIP. The bridge rebuilds [integrated strip loads](blade-loads.md) from the solved rings, checks the chord, pitch, stage geometry, convergence, thrust, torque and exported strip vectors, and verifies the input digests. Older 0.5.2 runs lack digests and carry an extra warning. Never add the equivalent blade-root resultants to the same case.
@@ -44,7 +58,7 @@ Each strip represents a point force at a straight radial reference line. By defa
 
 For each strip, the nearest 128 eligible nodes within that distance form a patch. A weighted minimum-norm solve constrains the three force components and zero added moment about the strip point. Weights are 1 / (1 + 4 d² / L²), where L is the farthest patch distance. The bridge rejects fewer than three nodes, singular or poorly conditioned patches, and a sum of nodal force magnitudes above three times the strip force magnitude. It checks equilibrium for each patch and the accumulated case about the target origin.
 
-This distribution preserves resultant forces and moments. Local stress near load patches and supports depends on the chosen distribution and restraint. The model omits chordwise pressure, sectional pitching moments, centrifugal and inertial loading, sweep and coning effects on the load line, unsteady forces, deformation feedback and fatigue. A structural solution requires a separate solver run and engineering review.
+This distribution preserves resultant forces and moments. Local stress near load patches and supports depends on the chosen distribution and restraint. The aerodynamic model omits chordwise pressure, sectional pitching moments, sweep and coning effects on the load line, unsteady forces, deformation feedback and fatigue. A structural solution requires a separate solver run and engineering review.
 
 ## Local check
 
