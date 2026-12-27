@@ -124,10 +124,20 @@ class Receiver:
         loads = self.disk.loads(self.u + delta[:, :, 0].T, c.rotation*(self.w + delta[:, :, 1].T))
         thrust = loads["dT_N"].sum(axis=1)/c.blade_count
         torque = c.rotation*loads["dQ_Nm"].sum(axis=1)/c.blade_count
+        # Root reactions use the same straight reference line and signs as blade_loads.
+        arm = self.disk.r - c.root*c.radius_m
+        ft = -c.rotation*loads["dQ_Nm"]/(self.disk.r*c.blade_count)
+        flap = loads["dT_N"] @ arm / c.blade_count
+        edge = ft @ arm
+        roots = {}
+        for i, (lift, tangent, m, e) in enumerate(zip(thrust, ft.sum(axis=1), flap, edge), 1):
+            prefix = f"blade_{i}_root_"
+            roots.update({prefix+"axial_N": float(-lift), prefix+"tangent_N": float(tangent),
+                          prefix+"flap_Nm": float(m), prefix+"edge_Nm": float(e)})
         return dict(time_s=t, phase_deg=float(np.rad2deg(theta[0]) % 360),
                     thrust_N=float(thrust.sum()), torque_Nm=float(torque.sum()),
                     power_W=float(c.rotation*c.omega*torque.sum()),
-                    limited=bool(loads["polar_limited"].any()),
+                    limited=bool(loads["polar_limited"].any()), **roots,
                     **{f"blade_{i+1}_N":float(x) for i,x in enumerate(thrust)})
 
 

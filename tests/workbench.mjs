@@ -70,6 +70,8 @@ async function ready(){
 await ready();
 assert.equal(ids.status.textContent,"Converged",ids.message.textContent);
 assert.equal(ids.wakeLoads.hidden,false);
+ids.signal.value="R1_blade_1_root_flap_Nm";ids.signal.onchange();
+assert.match(ids.signalCycles.textContent,/Rainflow .*N m/);
 assert.match(ids.signalStats.textContent,/AC RMS/);
 ids.signalMode.value="time";ids.signalMode.onchange();
 assert.match(ids.sampleValue.textContent,/ ms /);

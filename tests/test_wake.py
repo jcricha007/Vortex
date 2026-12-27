@@ -41,6 +41,17 @@ class WakeTests(unittest.TestCase):
             self.assertAlmostEqual(stage["history"][0]["thrust_N"], src["summary"]["thrust_N"])
             self.assertAlmostEqual(stage["history"][0]["torque_Nm"], src["summary"]["torque_Nm"])
         data = records(dict(self.mean, wake=w))
+        self.assertIn("root-cycles.csv", data)
+        self.assertEqual(len(json.loads(data["root-fatigue.json"])["channels"]), 16)
+        for report, stage in zip(json.loads(data["blade-loads.json"])["stages"], w["stages"]):
+            root = report["cuts"][0]
+            for k in ("axial_N", "tangent_N", "flap_Nm", "edge_Nm"):
+                self.assertAlmostEqual(root[k], stage["history"][0]["blade_1_root_"+k])
+            for row in stage["history"]:
+                self.assertAlmostEqual(sum(row[f"blade_{b}_root_axial_N"] for b in (1,2)), -row["thrust_N"])
+                q = sum(row[f"blade_{b}_root_edge_Nm"] + root["r_m"]*row[f"blade_{b}_root_tangent_N"]
+                        for b in (1,2))
+                self.assertAlmostEqual(q, -row["torque_Nm"])
         spectrum = json.loads(data["wake-spectrum.json"])
         self.assertAlmostEqual(spectrum["channels"]["R2_thrust_N"]["peak_Hz"], s2["encounter_Hz"][0])
         self.assertAlmostEqual(spectrum["channels"]["R2_thrust_N"]["peak_to_peak"], s2["thrust_range_N"])

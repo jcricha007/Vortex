@@ -5,8 +5,9 @@ const theme=name=>getComputedStyle(document.documentElement).getPropertyValue("-
 
 function label(channel){
   const metric=channel.metric;
+  const part=metric.split("_");
   const name={thrust_N:"Thrust",torque_Nm:"Torque",power_W:"Power"}[metric]||
-    "Blade "+metric.split("_")[1]+" thrust";
+    "Blade "+part[1]+(part[2]==="root"?" root "+part[3]:" thrust");
   return (channel.stage?"R"+channel.stage:"Assembly")+" · "+name+" ("+channel.unit+")";
 }
 
@@ -69,6 +70,10 @@ export function loadChart(){
     const s=result.spectrum,history=mode.value==="time";
     channel=s.channels[choice.value];
     const unit=" "+channel.unit,divisor=mode.value==="order"?s.primary_Hz:1;
+    const cycles=channel.rainflow;
+    $("signalCycles").textContent=cycles ? "Rainflow "+cycles.cycles+" cycles including "+
+      cycles.half_cycles+" half cycles. Largest range "+fmt(cycles.max_range)+unit+
+      ". Air on blade at active root." : "";
     const references=s.markers.filter(m=>!channel.stage||m.stage===channel.stage);
     markers=[...new Set(references.map(m=>m.Hz/divisor))];
     $("signalStats").textContent="Mean "+fmt(channel.mean)+unit+" · AC RMS "+fmt(channel.rms_ac)+unit+

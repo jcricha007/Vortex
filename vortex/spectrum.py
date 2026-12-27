@@ -44,7 +44,8 @@ def analyze(wake):
 
     def channel(name, stage, metric, values):
         data = spectrum(values[-n:], dt)
-        channels[name] = dict(stage=stage, metric=metric, unit=METRICS.get(metric, "N"), **data)
+        unit = METRICS.get(metric, "N m" if metric.endswith("_Nm") else "N")
+        channels[name] = dict(stage=stage, metric=metric, unit=unit, **data)
 
     for stage in wake["stages"]:
         i = stage["stage"]
@@ -69,7 +70,7 @@ def analyze(wake):
                 warnings.append(f"R{i} {kind} spans less than two cycles. Increase turns.")
             elif not math.isclose(cycles, round(cycles), abs_tol=1e-9):
                 warnings.append(f"R{i} {kind} falls between bins. Expect spectral leakage.")
-        blade_keys = [k for k in rows[0] if k.startswith("blade_") and k.endswith("_N")]
+        blade_keys = [k for k in rows[0] if k.startswith("blade_") and k.endswith(("_N", "_Nm"))]
         for metric in [*METRICS, *blade_keys]:
             values = np.array([row[metric] for row in rows], dtype=float)
             if metric in totals:
@@ -89,13 +90,15 @@ def analyze(wake):
 
 def files(wake):
     import json
+    from .fatigue import files as fatigue_files
     from .output import csv_text
 
     report, totals = analyze(wake)
+    fatigue = fatigue_files(wake, report)
     bins = [dict(frequency_Hz=f, primary_order=f/report["primary_Hz"],
                  **{name:s["amplitude"][k] for name,s in report["channels"].items()})
             for k,f in enumerate(report["frequency_Hz"])]
     combined = [dict(time_s=h["time_s"], **{key:values[k] for key,values in totals.items()})
                 for k,h in enumerate(wake["stages"][0]["history"])]
-    return {"wake-spectrum.json":json.dumps(report,allow_nan=False)+"\n",
+    return {**fatigue, "wake-spectrum.json":json.dumps(report,allow_nan=False)+"\n",
             "wake-spectrum.csv":csv_text(bins), "loads-total.csv":csv_text(combined)}
