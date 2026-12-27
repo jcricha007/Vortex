@@ -22,6 +22,7 @@
     <div class="actions">
       <button id="open">Open case</button><input type="file" accept=".json" id="caseFile" hidden>
       <button id="save">Save case</button>
+      <button id="studies">Study</button>
       <button id="download" disabled>Export run ↓</button>
       <button id="theme" title="Switch theme" aria-label="Switch theme">◐</button>
     </div>
@@ -136,6 +137,29 @@
             </details>
           </section>
           <section>
+            <details id="studySetup">
+              <summary>Operating study</summary>
+              <p>Enter comma-separated values. Every combination will run on this computer.</p>
+              <label class="wide">First variable<select id="axisA"></select></label>
+              <label class="wide">Values<input id="valuesA" type="text" value="1000, 1125, 1250"></label>
+              <label class="wide">Second variable<select id="axisB"></select></label>
+              <label class="wide" id="secondValues" hidden>Values<input id="valuesB" type="text" placeholder="0.25, 0.35, 0.45"></label>
+              <label class="wide"><input id="studyWake" type="checkbox"> Compare last wake turn</label>
+              <p>Blank limits are unrestricted. Rank eligible points by lowest shaft power.</p>
+              <div class="pair">
+                <label>Min thrust · N<input type="number" step="any" id="minT"></label>
+                <label>Max power · W<input type="number" step="any" id="maxP"></label>
+              </div>
+              <label class="wide">Max absolute net torque · N m<input type="number" step="any" id="maxQ"></label>
+              <div class="row prep">
+                <button type="button" id="runStudy">Run study</button>
+                <button type="button" id="loadStudy">Open plan</button>
+              </div>
+              <input type="file" id="planFile" accept=".json" hidden>
+              <p id="pointCount"></p>
+            </details>
+          </section>
+          <section>
             <details>
               <summary>Trim to a target</summary>
               <p>Vary one input across converged disk solutions. The accepted setting updates this case.</p>
@@ -182,6 +206,33 @@
       <div class="numbers" id="numbers"></div>
       <div id="stageInfo"></div>
       <div id="passage"></div>
+      <section class="panel" id="comparison" hidden>
+        <div class="row paneltop">
+          <h2 id="studyTitle">Operating study</h2>
+          <div class="row">
+            <button id="exportCSV" disabled>CSV</button>
+            <button id="saveStudy" disabled>Save study</button>
+            <button class="link" id="hideStudy">Close</button>
+          </div>
+        </div>
+        <div id="studyStatus" role="status"></div>
+        <div id="studyChart" hidden>
+          <div class="row paneltop">
+            <label>Plot <select id="studyY">
+              <option value="thrust_N">Thrust · N</option>
+              <option value="power_W">Power · W</option>
+              <option value="torque_Nm">Net torque · N m</option>
+              <option value="N_per_kW">Thrust / power · N/kW</option>
+              <option value="swing1_N">R1 range · N</option>
+              <option value="swing2_N">R2 range · N</option>
+            </select></label>
+            <span id="chartReadout"></span>
+          </div>
+          <canvas id="operatingMap" aria-label="Operating points by first variable. Values are also tabulated below."></canvas>
+        </div>
+        <div class="studyScroll"><table id="studyTable"><thead id="studyHeaders"></thead><tbody id="studyRows"></tbody></table></div>
+        <div id="studyNotes"></div>
+      </section>
       <section class="panel field">
         <div class="row paneltop">
           <div class="row viewTabs">

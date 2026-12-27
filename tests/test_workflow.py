@@ -151,7 +151,7 @@ class ServerTests(unittest.TestCase):
             conn.close()
 
     def test_assets_and_restricted_origin(self):
-        for path in ["/", "/app.js", "/plots.js", "/scene.js", "/controls.js", "/style.css",
+        for path in ["/", "/app.js", "/plots.js", "/scene.js", "/controls.js", "/study.js", "/style.css",
                      "/hover.json", "/propeller.json", "/coaxial.json"]:
             self.assertEqual(self.request(path)[0], 200)
         self.assertEqual(self.request("/../README.md")[0], 404)
@@ -183,6 +183,34 @@ class ServerTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(base64.b64decode(response["archive"]))) as z:
             self.assertEqual(json.loads(z.read("geometry.json")), response["report"])
             self.assertNotIn("field.vtk", z.namelist())
+
+    def test_study_routes_and_saved_point(self):
+        request = dict(case=CASE.data(),plan=dict(axes={"rpm":[0,1250]}))
+        _, body = self.request("/study",request)
+        events = [json.loads(line) for line in body.splitlines()]
+        self.assertEqual([e["row"]["status"] for e in events if "row" in e],["failed","unsettled"])
+        self.assertIn("delta_power_W",events[-1]["csv"])
+        self.assertEqual(json.loads(self.request("/study-plan",request)[1])["total"],2)
+        point = json.loads(self.request("/study-point",dict(request,point=2))[1])
+        self.assertEqual(point["case"]["rpm"],1250)
+        self.assertFalse(point["case"]["wake_enabled"])
+        self.assertIn("error",json.loads(self.request("/study-point",dict(request,point=3))[1]))
+
+    def test_unconverged_trim_rejected(self):
+        settings = dict(control="rpm",metric="thrust_N",target=400,tolerance=1,low=900,high=1250)
+        _, body = self.request("/trim",dict(case=CASE.data(),settings=settings))
+        events=[json.loads(line) for line in body.splitlines()]
+        self.assertEqual(events[0]["trial"],1)
+        self.assertIn("step limit",events[-1]["error"])
+
+    @unittest.skipUnless(shutil.which("node"),"Node is optional")
+    def test_workbench_http(self):
+        version = subprocess.check_output(["node", "-v"], text=True)
+        if int(version.strip().lstrip("v").split(".")[0]) < 23:
+            self.skipTest("The JavaScript module tests need Node 23 or later")
+        script = Path(__file__).with_name("workbench.mjs")
+        subprocess.run(["node", str(script), f"http://127.0.0.1:{self.server.server_port}"],
+                       check=True,timeout=160)
 
     def test_wake_workbench(self):
         case = replace(Case.read(EXAMPLE.with_name("coaxial.json")), cells_per_radius=8)

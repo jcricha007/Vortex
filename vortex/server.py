@@ -20,6 +20,7 @@ ASSETS = {
     "/plots.js": ("text/javascript", ROOT / "ui" / "plots.js"),
     "/scene.js": ("text/javascript", ROOT / "ui" / "scene.js"),
     "/controls.js": ("text/javascript", ROOT / "ui" / "controls.js"),
+    "/study.js": ("text/javascript", ROOT / "ui" / "study.js"),
     "/hover.json": ("application/json", ROOT.parent / "examples" / "hover.json"),
     "/coaxial.json": ("application/json", ROOT.parent / "examples" / "coaxial.json"),
     "/propeller.json": ("application/json", ROOT.parent / "examples" / "propeller.json"),
@@ -64,7 +65,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.send_error(403)
-        if self.path not in ("/solve", "/wake", "/stations", "/pyhyp", "/validate", "/polar", "/geometry", "/trim"):
+        if self.path not in ("/solve", "/wake", "/stations", "/pyhyp", "/validate", "/polar",
+                             "/geometry", "/trim", "/study", "/study-point", "/study-plan"):
             return self.send_error(404)
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -87,14 +89,30 @@ class Handler(BaseHTTPRequestHandler):
                     return self.event(**pyhyp_planform(data))
                 sections, notes = katana_sections(data)
                 return self.event(sections=sections, source_notes=notes)
-            if self.path == "/trim" and not isinstance(data, dict):
-                raise ValueError("Expected a case and trim settings")
-            case = Case.parse(data.get("case") if self.path == "/trim" else data)
+            wrapped = self.path in ("/trim","/study","/study-point","/study-plan")
+            if wrapped and not isinstance(data, dict):
+                raise ValueError("Expected a case and settings")
+            case = Case.parse(data.get("case") if wrapped else data)
+            if self.path.startswith("/study"):
+                from .study import design, point_case, study
+                plan = data.get("plan")
+                points = design(case,plan)
+                if self.path == "/study-plan":
+                    return self.event(case=case.data(),plan=plan,total=len(points))
+                if self.path == "/study-point":
+                    i = data.get("point")
+                    if type(i) is not int or not 1 <= i <= len(points):
+                        raise ValueError("Unknown study point")
+                    return self.event(case=point_case(case,points[i-1],plan.get("wake",False)).data())
             if self.path == "/validate":
                 return self.event(case=case.data())
             if not ACTIVE.acquire(blocking=False):
                 return self.event(error="A solve is in progress. Retry after it finishes.")
             try:
+                if self.path == "/study":
+                    from .output import csv_text
+                    result = study(case,plan,emit=self.event)
+                    return self.event(study=result, csv=csv_text(result["rows"]))
                 if self.path == "/geometry":
                     from .geometry import bundle, prepare
                     # Bound work and the in-memory download on the loopback server.

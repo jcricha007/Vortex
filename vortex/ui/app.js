@@ -1,6 +1,7 @@
 import {wake, loading, convergence} from "./plots.js";
 import {viewer} from "./scene.js";
 import {refresh,loadControls,readControls,stationsText,trimSettings} from "./controls.js";
+import {setupStudies} from "./study.js";
 
 const $ = id => document.getElementById(id);
 const scene=viewer();
@@ -80,7 +81,7 @@ function status(s, good=false) {
 }
 function busy(on) {
   $("inputs").disabled=on;
-  for (const id of ["open","save","run"]) $(id).disabled=on;
+  for (const id of ["open","save","run","studies"]) $(id).disabled=on;
   $("stop").hidden=!on || !controller;
   $("run").hidden=!$("stop").hidden;
   $("progress").hidden=$("stop").hidden;
@@ -248,6 +249,25 @@ async function parse(path, payload) {
   if(obj.error) throw new Error(obj.error);
   return obj;
 }
+async function stream(route,request,receive){
+  const response=await post(route,request,controller.signal);
+  const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer="";
+  for(;;){
+    const {done,value}=await reader.read();
+    if(done) break;
+    buffer+=value;
+    let end;
+    while((end=buffer.indexOf("\n"))>=0){
+      const event=JSON.parse(buffer.slice(0,end));
+      buffer=buffer.slice(end+1);
+      if(event.error) throw new Error(event.error);
+      receive(event);
+    }
+  }
+  if(buffer.trim()) throw new Error("Incomplete response.");
+}
+
 async function run(trim=false) {
   invalidate();
   controller=new AbortController();
@@ -257,18 +277,7 @@ async function run(trim=false) {
   try{
     const route=trim?"/trim":$("filaments").checked?"/wake":"/solve";
     const request=trim?{case:readCase(),settings:trimSettings()}:readCase();
-    const response=await post(route,request,controller.signal);
-    const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
-    let buffer="";
-    for(;;){
-      const {done,value}=await reader.read();
-      if(done) break;
-      buffer+=value;
-      let end;
-      while((end=buffer.indexOf("\n"))>=0){
-        const event=JSON.parse(buffer.slice(0,end));
-        buffer=buffer.slice(end+1);
-        if(event.error) throw new Error(event.error);
+    await stream(route,request,event=>{
         if(event.trial){
           $("progress").value=event.step;
           message("Trim "+event.trial+" · setting "+number(event.setting,4)+" · step "+event.step);
@@ -293,8 +302,7 @@ async function run(trim=false) {
           f.speed_m_s=f.axial_m_s.map((row,i)=>row.map((v,j)=>Math.hypot(v,f.radial_m_s[i][j],f.swirl_m_s[i][j])));
           zip=event.archive;
         }
-      }
-    }
+    });
     if(!result) throw new Error("Connection ended before the solve completed.");
     const s=result.summary;
     status(s.converged?"Converged":"Step limit",s.converged);
@@ -320,6 +328,7 @@ async function example(kind, solve=false){
   finally{busy(false);}
 }
 $("inputs").oninput=e=>{
+  if(e.target.closest("#studySetup")) return;
   if(!["example","csvFile","gridFile"].includes(e.target.id) && !e.target.id.startsWith("trim")) edit();
 };
 $("trimRun").onclick=()=>{if(!controller && $("form").reportValidity()) run(true);};
@@ -390,6 +399,11 @@ $("saveScene").onclick=()=>$("scene").toBlob(blob=>{
 });
 $("stage").onchange=$("radial").onchange=()=>loading(stageRings());
 $("theme").onclick=()=>{ document.documentElement.classList.toggle("light"); plots(); };
+setupStudies({readCase,populate,run,parse,stream,download,message,fail,busy,
+  active:()=>!!controller || $("inputs").disabled,
+  start:()=>{controller=new AbortController();busy(true);},
+  finish:()=>{controller=null;busy(false);}
+});
 new ResizeObserver(plots).observe(document.querySelector("main"));
 display();
 example("hover",true);
