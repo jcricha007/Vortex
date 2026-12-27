@@ -42,6 +42,8 @@ installation are needed.
    to load a smaller illustrative propeller. Edit RPM, pitch, inflow or blade stations.
 2. **Import geometry** accepts KATANA station CSVs and pyHyp rotor-generator
    planforms. Check the cutout and section polar. See [input conventions](docs/model.md).
+   Use **Check blades** before solving to inspect the posed assembly and
+   **Export STL** to download the [geometry bundle](docs/geometry.md).
 3. Choose **Run simulation**. In **3D wake**, drag to orbit, scroll to zoom,
    move the slice, switch fields and press **Play** to follow each blade.
    Use **2D section** to probe the original meridional field. In the 2D plot,

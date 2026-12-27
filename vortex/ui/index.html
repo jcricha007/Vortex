@@ -64,6 +64,10 @@
             </table>
             <button type="button" class="link" id="add">+ Add station</button>
             <p id="source"></p>
+            <div class="row prep">
+              <button type="button" id="inspect">Check blades</button>
+              <button type="button" id="skin" disabled>Export STL</button>
+            </div>
           </section>
           <section>
             <label><input id="dual" type="checkbox"> Add a coaxial rotor</label>
@@ -123,6 +127,10 @@
         </div>
         <div id="status" role="status">Loading</div>
       </div>
+      <section id="inspection" class="panel" hidden>
+        <div class="row"><h2>Blade preparation</h2><button id="dismiss" class="link">Close</button></div>
+        <div id="geometryReport"></div>
+      </section>
       <div class="numbers" id="numbers"></div>
       <div id="stageInfo"></div>
       <div id="passage"></div>
