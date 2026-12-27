@@ -156,6 +156,16 @@
             </details>
           </section>
           <section>
+            <details id="flightSetup">
+              <summary>Forward flight &amp; ground effect</summary>
+              <p>Single rigid rotor with uniform inflow. Leave height blank for free air. Ground effect requires zero axial speed.</p>
+              <div class="pair">
+                <label>In plane · m/s<input id="flightSpeed" type="number" step="any" value="0"></label>
+                <label>Height · R<input id="flightHeight" type="number" step="any" placeholder="Free air"></label>
+              </div>
+              <label class="wide">Samples per turn<input id="flightSteps" type="number" step="any" value="72"></label>
+              <button class="wide" id="flightRun" type="button">Compare inflow</button>
+            </details>
             <details id="measurementSetup">
               <summary>Compare measurements</summary>
               <p>Use the current blade geometry and solver settings. Each measurement supplies its own operating point.</p>
@@ -251,6 +261,22 @@
       <div class="numbers" id="numbers"></div>
       <div id="stageInfo"></div>
       <div id="passage"></div>
+      <section class="panel" id="flightPanel" hidden>
+        <div class="paneltop row"><h2>Uniform inflow</h2>
+          <button id="flightCSV">Azimuth CSV</button><button id="flightJSON">Save report</button>
+          <button class="link" id="flightClose">Close</button>
+        </div>
+        <div class="foot" id="flightTitle"></div>
+        <div class="studyScroll"><table><thead><tr>
+          <th>Condition</th><th>Thrust N</th><th>Shaft W</th><th>Induced m/s</th>
+          <th>Torque N m</th><th>Mx N m</th><th>My N m</th><th>Tip Mach</th>
+        </tr></thead><tbody id="flightRows"></tbody></table></div>
+        <div class="foot">Blade thrust vs. rotation since initial phase</div>
+        <canvas id="flightPlot" role="img" aria-label="Single blade thrust over one revolution"></canvas>
+        <input type="range" id="flightProbe" min="0" max="1" step="1" value="0" aria-label="Blade sample">
+        <div class="foot" id="flightReadout"></div>
+        <div class="foot" id="flightWarnings" role="note"></div>
+      </section>
       <section class="panel" id="measurementPanel" hidden>
         <div class="paneltop row"><h2>Measured vs. predicted</h2>
           <button id="saveResiduals">Residuals CSV</button><button id="saveComparison">Save report</button>
