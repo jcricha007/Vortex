@@ -162,13 +162,15 @@
           <section>
             <details>
               <summary>Trim to a target</summary>
-              <p>Vary one input across converged disk solutions. The accepted setting updates this case.</p>
+              <p>Use converged disk loads to find a setting. Accepted values update this case.</p>
               <label class="wide">Vary<select id="trimControl">
                 <option value="collective_deg">R1 collective · °</option>
                 <option value="rpm">R1 speed · rpm</option>
                 <option value="secondary_collective_deg">R2 collective · °</option>
                 <option value="secondary_rpm">R2 speed · rpm</option>
+                <option value="both_collectives">Both collectives · balance pair</option>
               </select></label>
+              <fieldset id="trimSingle">
               <label class="wide">Target quantity<select id="trimMetric">
                 <option value="thrust_N">Total thrust · N</option>
                 <option value="torque_Nm">Net torque · N m</option>
@@ -179,6 +181,20 @@
                 <label>Lower bound<input type="number" step="any" id="trimLo" value="4"></label>
                 <label>Upper bound<input type="number" step="any" id="trimHi" value="12"></label>
               </div>
+              </fieldset>
+              <fieldset id="trimPair" hidden disabled>
+                <p id="trimHint"></p>
+                <div class="pair">
+                  <label>Thrust · N<input type="number" step="any" id="trimThrust" value="800"></label>
+                  <label>Tolerance · N<input type="number" step="any" id="trimThrustTol" value="1"></label>
+                  <label>Torque · N m<input type="number" step="any" id="trimTorque" value="0"></label>
+                  <label>Tolerance · N m<input type="number" step="any" id="trimTorqueTol" value="0.1"></label>
+                  <label>R1 min · °<input type="number" step="any" id="trimMin1" value="4"></label>
+                  <label>R1 max · °<input type="number" step="any" id="trimMax1" value="12"></label>
+                  <label>R2 min · °<input type="number" step="any" id="trimMin2" value="4"></label>
+                  <label>R2 max · °<input type="number" step="any" id="trimMax2" value="14"></label>
+                </div>
+              </fieldset>
               <button class="wide" type="button" id="trimRun">Find setting</button>
             </details>
           </section>

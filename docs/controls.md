@@ -19,6 +19,18 @@ Changing the primary control also moves a linked secondary. Selecting a secondar
 
 At 12 cells/R the example torque trim used five solves. The lower collective reached 9.24149°, leaving +0.07871 N·m total torque at 936.04 N thrust and 15.61 kW combined shaft power. Zero net torque does not imply zero power. Convergence is numerical. Aerodynamic validation, hardware constraints and motor limits remain separate.
 
+## Simultaneous thrust and torque balance
+
+Load **Counter-rotating hover** and select **Both collectives** in the trim panel. Set total thrust in N, signed net torque about +Z in N m, absolute tolerances and separate pitch bounds. The search holds both shaft speeds fixed and releases any linked pitch. The two accepted pitches appear in the case and the ZIP includes the initial case and per-trial errors.
+
+```sh
+python -m vortex.balance examples/coaxial.json --thrust 800 --torque 0 --r1 4 12 --r2 4 14 --thrust-tol 1 --torque-tol .1 --out results/pair-trim
+```
+
+Starting from the current pitches clipped to their bounds, the solver estimates a two-by-two sensitivity matrix using one-sided pitch perturbations up to 0.2°. It scales errors by their tolerances and backtracks bounded Newton steps until the largest scaled error decreases. Each trial must converge. Both rotors must have positive thrust and power for acceptance. A singular response, a stalled search or 24 unsuccessful trials ends the run without saving a solution. A local search can fail even if another start would work.
+
+At 12 cells/R the example used seven steady solves. R1 reached 7.16925° and R2 reached 8.36195°, giving 800.010 N, +0.00925 N m and 13.351 kW. These residuals describe the numerical search only. Check polar coverage, grid sensitivity and measured performance separately. Run wake tracking on the saved case to inspect load variation.
+
 ## Wake sampling
 
 The optional fields `wake_enabled`, `wake_steps_per_rev`, `wake_revolutions` and `wake_core_R` default to true, 72, 4 and 0.04. The CLI run command always solves the steady model. Use the wake command for time histories. The workbench warns about sampling requirements for unequal speeds. Adjust the number of turns to capture slower beats.

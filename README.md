@@ -18,8 +18,9 @@ also reads **volumetric OpenFOAM and VTK results** directly.
 
 ### From a blade design to an operating point
 
-Use **Check blades** to examine geometry, switch to **Trim to a target** for a
-thrust or torque constraint, then use **Study** to compare one or two variables.
+Use **Check blades** to examine geometry and **Trim to a target** for thrust or
+torque. On counter-rotating pairs, [balance both targets](docs/controls.md#simultaneous-thrust-and-torque-balance)
+with independent pitches. Use **Study** to compare one or two variables.
 Open a point with **Re-run** for the field view. [Operating studies](docs/studies.md)
 describes the screening rules, limits, exports and repeatable command-line workflow.
 
