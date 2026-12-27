@@ -113,7 +113,8 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == "/study":
                     from .output import csv_text
                     result = study(case,plan,emit=self.event)
-                    return self.event(study=result, csv=csv_text(result["rows"]))
+                    return self.event(study=result, csv=csv_text(result["rows"]),
+                                      changes_csv=csv_text(result["sensitivity"]) if result["sensitivity"] else None)
                 if self.path == "/geometry":
                     from .geometry import bundle, prepare
                     # Bound work and the in-memory download on the loopback server.

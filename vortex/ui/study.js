@@ -29,7 +29,7 @@ export function planFromInputs(){
 }
 
 export function setupStudies(api){
-  let record=null, csv=null;
+  let record=null, csv=null, changes=null;
   const setup=$("studySetup"), panel=$("comparison");
   for(const [id,empty] of [["axisA",false],["axisB",true]]){
     if(empty) $(id).add(new Option("None",""));
@@ -51,6 +51,7 @@ export function setupStudies(api){
   };
   $("hideStudy").onclick=()=>{panel.hidden=true;};
   $("exportCSV").onclick=()=>api.download("comparison.csv",new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  $("exportChanges").onclick=()=>api.download("sensitivity.csv",new Blob([changes],{type:"text/csv;charset=utf-8"}));
   $("saveStudy").onclick=()=>api.download("study.json",new Blob([JSON.stringify(record,null,2)+"\n"],
     {type:"application/json"}));
   $("loadStudy").onclick=()=>$("planFile").click();
@@ -89,9 +90,36 @@ export function setupStudies(api){
     }catch(e){api.fail(e);}
     finally{api.busy(false);}
   }
+  function differences(){
+    const pairs=record.sensitivity;
+    $("adjacent").hidden=$("exportChanges").hidden=!pairs.length;
+    $("differenceRows").replaceChildren();
+    if(!pairs.length) return;
+    const columns={change:"Variable",fixed:"Held fixed",points:"Points",status:"Check",
+      delta_thrust_N:"ΔT · N",thrust_N_change_pct:"ΔT %",delta_power_W:"ΔP · W",power_W_change_pct:"ΔP %",
+      delta_torque_Nm:"ΔQ · N m",delta_mean_CT:"ΔCT",delta_mean_CP:"ΔCP"};
+    if(record.plan.wake) Object.assign(columns,{delta_thrust_rms_N:"ΔT AC RMS · N",
+      delta_torque_rms_Nm:"ΔQ AC RMS · N m",delta_thrust_peak_Hz:"ΔT peak · Hz"});
+    const head=document.createElement("tr");
+    for(const name of Object.values(columns)){
+      const th=document.createElement("th");th.textContent=name;head.append(th);
+    }
+    $("differenceHeaders").replaceChildren(head);
+    for(const p of pairs){
+      const tr=document.createElement("tr");
+      const text={change:names[p.axis]+" "+number(p.from_value)+" → "+number(p.to_value),
+        fixed:p.fixed_axis?names[p.fixed_axis]+" "+number(p.fixed_value):"–",
+        points:"#"+p.from_point+" → #"+p.to_point,status:p.status};
+      tr.className=p.status==="compared"?"":"excluded";
+      for(const key of Object.keys(columns)) tr.insertCell().textContent=text[key]??number(p[key]);
+      $("differenceRows").append(tr);
+    }
+  }
   function table(){
+    differences();
     const axes=Object.keys(record.plan.axes);
     const columns={point:"#",...Object.fromEntries(axes.map(k=>[k,names[k]])),status:"Screen",...metrics};
+    if(record.sensitivity.length){delete columns.delta_power_W;delete columns.delta_thrust_N;}
     if(!record.plan.wake){
       for(const key of ["swing1_N","swing2_N","thrust_rms_N","torque_rms_Nm","thrust_peak_Hz"]) delete columns[key];
     }
@@ -119,11 +147,15 @@ export function setupStudies(api){
     });
     $("studyRows").replaceChildren(...rows);
     const best=record.rows.find(r=>r.rank===1);
-    const n=record.rows.filter(r=>r.rank!=null).length;
+    const n=record.rows.filter(r=>r.status==="eligible").length;
     const baseline=record.baseline?" · Δ from #"+record.baseline:"";
-    $("studyStatus").textContent=record.case.name+" · "+record.basis+" · "+n+" of "+record.total+
-      " eligible"+baseline+(best?" · Lowest eligible power #"+best.point+" at "+number(best.power_W)+" W":
+    const compared=record.sensitivity.filter(p=>p.status==="compared").length;
+    const basis=record.plan.wake?"Last-turn means · AC window covers final half, rounded down to whole R1 turns":record.basis;
+    const summary=record.sensitivity.length?
+      "Numerical sensitivity · "+compared+" of "+record.sensitivity.length+" adjacent pairs compared":
+      n+" of "+record.total+" eligible"+baseline+(best?" · Lowest eligible power #"+best.point+" at "+number(best.power_W)+" W":
       " · No eligible point");
+    $("studyStatus").textContent=record.case.name+" · "+basis+" · "+summary;
     showNote(best||record.rows[0]);
     $("studyChart").hidden=false;chart();
   }
@@ -136,9 +168,10 @@ export function setupStudies(api){
     const ctx=canvas.getContext("2d");ctx.scale(dpi,dpi);
     const theme=name=>getComputedStyle(document.documentElement).getPropertyValue("--"+name);
     ctx.font='12px Consolas,monospace';
-    const [x,group]=Object.keys(record.plan.axes),y=$("studyY").value;
+    const axes=Object.keys(record.plan.axes);
+    const x=record.sensitivity_axes[0]||axes[0],group=axes.find(k=>k!==x),y=$("studyY").value;
     const included=record.rows.filter(r=>Number.isFinite(r[y]) && !["failed","unsettled"].includes(r.status));
-    const label=names[x]+(group?" · colors by "+names[group]:"")+" · open points excluded · hover for values";
+    const label=names[x]+(group?" · colors by "+names[group]:"")+" · hollow points flagged · hover for values";
     $("chartReadout").textContent=label;
     canvas.onpointermove=null;
     if(!included.length){
@@ -161,14 +194,21 @@ export function setupStudies(api){
     }
     const groups=group?record.plan.axes[group]:[null];
     for(const [i,g] of groups.entries()){
-      const part=included.filter(r=>!group||r[group]===g).sort((a,b)=>a[x]-b[x]);
+      const part=record.rows.filter(r=>!group||r[group]===g).sort((a,b)=>a[x]-b[x]);
       const paint=[theme("main"),theme("warm"),"#899fff","#d98fcb","#77b1cc"][i%5];
       ctx.strokeStyle=paint;ctx.lineWidth=1.6;ctx.beginPath();
-      for(const row of part) ctx.lineTo(X(row[x]),Y(row[y]));
-      ctx.stroke();
+      const drawable=row=>Number.isFinite(row[y]) && !["failed","unsettled"].includes(row.status);
+      let join=false;
       for(const row of part){
+        if(!drawable(row)||row.status==="review"){join=false;continue;}
+        if(join) ctx.lineTo(X(row[x]),Y(row[y]));
+        else ctx.moveTo(X(row[x]),Y(row[y]));
+        join=true;
+      }
+      ctx.stroke();
+      for(const row of part.filter(drawable)){
         ctx.beginPath();ctx.arc(X(row[x]),Y(row[y]),row.rank===1?5.7:3.6,0,Math.PI*2);
-        ctx.fillStyle=row.rank?paint:theme("base");ctx.fill();ctx.stroke();
+        ctx.fillStyle=row.status==="eligible"?paint:theme("base");ctx.fill();ctx.stroke();
       }
     }
     canvas.onpointermove=e=>{
@@ -194,13 +234,14 @@ export function setupStudies(api){
       const request={case:api.readCase(),plan:planFromInputs()};
       let received=false;
       panel.hidden=false;
+      $("adjacent").hidden=$("exportChanges").hidden=true;
       $("studyChart").hidden=true;$("studyHeaders").replaceChildren();$("studyRows").replaceChildren();
       $("studyNotes").textContent="";$("studyStatus").textContent="Checking study inputs…";
       $("progress").value=0;
       $("saveStudy").disabled=$("exportCSV").disabled=true;
       await api.stream("/study",request,event=>{
         if(event.study){
-          record=event.study;csv=event.csv;received=true;table();
+          record=event.study;csv=event.csv;changes=event.changes_csv;received=true;table();
           $("saveStudy").disabled=$("exportCSV").disabled=false;
           api.message("Study complete. Re-run a point to inspect its fields.");
           return;

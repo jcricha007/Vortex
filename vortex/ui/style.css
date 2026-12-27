@@ -57,9 +57,14 @@ aside p:empty { display:none }
 #studyNotes { padding-top:9px }
 #operatingMap { height:187px }
 .studyScroll { overflow:auto; max-height:340px }
-#studyTable { border-spacing:0; width:100%; min-width:max-content; margin:0; table-layout:auto; font:12px var(--mono) }
-#studyTable td,#studyTable th { white-space:nowrap; width:auto; text-align:right; padding:7px 11px; border-top:1px solid var(--line) }
-#studyTable th { background:var(--input); position:sticky; top:0 }
+.studyScroll table { border-spacing:0; width:100%; min-width:max-content; margin:0; table-layout:auto; font:12px var(--mono) }
+.studyScroll td,.studyScroll th { white-space:nowrap; width:auto; text-align:right; padding:7px 11px; border-top:1px solid var(--line) }
+.studyScroll th { background:var(--input); position:sticky; top:0 }
+#adjacent { background:var(--input); padding:10px 0 }
+#adjacent summary,#adjacent p { margin:0 16px; font-size:12px }
+#adjacent summary { color:var(--main) }
+#adjacent p { color:var(--dim); padding:8px 0 }
+#differenceTable tr.excluded { color:var(--warm) }
 #studyTable tr.winner { background:var(--active); color:var(--main) }
 #studyTable tr.excluded { color:var(--warm) }
 #studyTable td button { font-size:12px; padding:3px 5px; color:var(--main); border:1px solid var(--line) }

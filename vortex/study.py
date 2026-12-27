@@ -15,6 +15,7 @@ from .case import Case, number
 from .output import csv_text, records
 from .solver import Run
 from .spectrum import analyze
+from .sensitivity import changes, sensitivity_axes
 from .wake import simulate
 
 PRIMARY = {"rpm", "collective_deg", "axial_m_s", "blade_count", "cells_per_radius", "domain_scale"}
@@ -149,8 +150,11 @@ def compare(rows):
 
 def persist(out, doc):
     # Use temporary siblings so an interrupted run leaves readable checkpoints.
-    for name, body in [("comparison.csv",csv_text(doc["rows"])),
-                       ("study.json",json.dumps(doc,indent=2,allow_nan=False)+"\n")]:
+    files = {"comparison.csv":csv_text(doc["rows"])}
+    if doc["sensitivity"]:
+        files["sensitivity.csv"] = csv_text(doc["sensitivity"])
+    files["study.json"] = json.dumps(doc,indent=2,allow_nan=False)+"\n"
+    for name, body in files.items():
         tmp = out/(name+".tmp")
         tmp.write_text(body, encoding="utf-8", newline="\n")
         tmp.replace(out/name)
@@ -161,6 +165,7 @@ def study(case, plan, *, out=None, emit=None):
     dynamic = plan.get("wake",False)
     rows = []
     doc = dict(schema="vortex.study/1",version=__version__,case=case.data(),plan=plan,rows=rows,
+               sensitivity_axes=sensitivity_axes(plan), sensitivity=[], baseline=None,
                total=len(points),complete=False,basis="last turn" if dynamic else "steady")
     if out is not None:
         out.mkdir(parents=True,exist_ok=False)
@@ -201,8 +206,13 @@ def study(case, plan, *, out=None, emit=None):
             for filename,body in records(result).items():
                 (target/filename).write_text(body,encoding="utf-8",newline="\n")
         rows.append(row)
-        doc["baseline"] = compare(rows)
         doc["complete"] = index==len(points)
+        if doc["sensitivity_axes"]:
+            # Do not bridge an unrun intermediate level in a partial checkpoint.
+            if doc["complete"]:
+                doc["sensitivity"] = changes(plan, rows)
+        else:
+            doc["baseline"] = compare(rows)
         if out is not None:
             persist(out,doc)
         notify(row=row)
@@ -241,7 +251,11 @@ def main():
 
         result = study(case,plan,out=args.out,emit=show)
         best = next((r for r in result["rows"] if r["rank"]==1),None)
-        print(f"Lowest eligible power at point {best['point']}" if best else "No eligible points")
+        if result["sensitivity_axes"]:
+            matched = sum(p["status"] == "compared" for p in result["sensitivity"])
+            print(f"Numerical sensitivity. Compared {matched} of {len(result['sensitivity'])} adjacent pairs.")
+        else:
+            print(f"Lowest eligible power at point {best['point']}" if best else "No eligible points")
         return 2 if any(r["status"] in ("failed","unsettled") for r in result["rows"]) else 0
     except (OSError,ValueError,ArithmeticError) as exc:
         parser.error(str(exc))
