@@ -13,17 +13,39 @@ function useGrid(grid){
   polarGrid=grid||null;
   $("gridSource").textContent=grid?.source||"";
   $("clearGrid").hidden=!grid;
+  $("saveGrid").hidden=!grid;
   $("polar").disabled=!!grid;
   if(grid) $("polar").value="";
 }
 $("readGrid").onclick=()=>$("gridFile").click();
+$("saveGrid").onclick=()=>download("polar.json",new Blob([JSON.stringify({grid:polarGrid})+"\n"],{type:"application/json"}));
+async function generatePolar(file){
+  busy(true);
+  try{
+    if(file?.size>500000) throw new Error("Airfoil file exceeds 500 kB.");
+    const spec=file?{text:await file.text()}:{code:$("foilCode").value.trim()};
+    const built=await parse("/airfoil",{...spec,cd0:$("foilCd").valueAsNumber,quadratic:$("foilK").valueAsNumber});
+    useGrid(built.grid);edit();
+    message("Estimated zero-lift angle "+number(built.sections[0].alpha0,3)+"°. Run to update results.");
+  }catch(e){fail(e);}
+  finally{busy(false);}
+}
+$("foilApply").onclick=()=>generatePolar();
+$("foilRead").onclick=()=>$("foilFile").click();
+$("foilFile").onchange=async()=>{
+  const file=$("foilFile").files[0];
+  if(file) await generatePolar(file);
+  $("foilFile").value="";
+};
 $("clearGrid").onclick=()=>{ useGrid(null); edit(); };
 $("gridFile").onchange=async()=>{
   const file=$("gridFile").files[0]; if(!file) return;
   busy(true);
   try {
     if(file.size>4000000) throw new Error("Polar file exceeds 4 MB.");
-    useGrid((await parse("/polar",{text:await file.text(),source:file.name})).grid);
+    const text=await file.text();
+    const payload=file.name.toLowerCase().endsWith(".json")?{grid:JSON.parse(text).grid}:{text,source:file.name};
+    useGrid((await parse("/polar",payload)).grid);
     edit();
   } catch(e){fail(e);}
   finally{busy(false);$("gridFile").value="";}
@@ -340,7 +362,7 @@ async function example(kind, solve=false){
   finally{busy(false);}
 }
 $("inputs").oninput=e=>{
-  if(e.target.closest("#studySetup")||e.target.closest("#measurementSetup")) return;
+  if(e.target.closest("#studySetup")||e.target.closest("#measurementSetup")||e.target.closest("#foilSetup")) return;
   if(!["example","csvFile","gridFile"].includes(e.target.id) && !e.target.id.startsWith("trim")) edit();
 };
 $("trimRun").onclick=()=>{if(!controller && $("form").reportValidity()) run(true);};

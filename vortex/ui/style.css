@@ -47,6 +47,8 @@ input::-webkit-inner-spin-button { appearance:none }
 .wide,aside p:not(:empty) { display:block; margin-top:12px }
 aside p:empty { display:none }
 #source { color:var(--warm) }
+#gridSource { overflow-wrap:anywhere }
+#foilSetup { margin-block:10px }
 #kinematics,#pairInfo,#timing { color:var(--main); font:11px/1.6 var(--mono) }
 #timing.warn { color:var(--warm) }
 #trimRun { width:100%; color:var(--main) }
