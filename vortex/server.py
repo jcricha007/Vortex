@@ -83,7 +83,7 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(body)
             if self.path == "/airfoil":
                 from .airfoil import generate
-                if not isinstance(data,dict) or set(data)-{"code","text","cd0","quadratic"}:
+                if not isinstance(data,dict) or set(data)-{"code","text","cd0","quadratic","reynolds"}:
                     raise ValueError("Expected profile coordinates or NACA code and drag settings")
                 return self.event(**generate(**data))
             if self.path == "/polar":

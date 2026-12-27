@@ -6,7 +6,7 @@ import unittest
 
 import numpy as np
 
-from vortex.airfoil import build, generate, katana_csv, naca, outline, profiles
+from vortex.airfoil import build, generate, katana_csv, naca, outline, profiles, skin_friction, xfoil_family
 from vortex.polars import PolarGrid, read_grid
 
 
@@ -14,6 +14,42 @@ XY = "section\n1 0\n.8 .03\n.25 .07\n0 0\n.25 -.07\n.8 -.03\n1 0"
 
 
 class AirfoilTests(unittest.TestCase):
+    def test_reynolds_drag_grid(self):
+        result = generate("0012", reynolds=[100000, 25000, 500000, 1000000])
+        grid = PolarGrid(result["grid"])
+        re = np.array([25000, 50000, 100000, 1000000, 2000000])
+        cl, cd, limited, _ = grid.evaluate(.25, re, .2, 0.)
+        np.testing.assert_allclose(cl, 0.)
+        self.assertAlmostEqual(cd[2], .012)
+        self.assertAlmostEqual(cd[0]-cd[2], 2*1.328/np.sqrt(1e5))
+        self.assertAlmostEqual(cd[1], (cd[0]+cd[2])/2)
+        self.assertAlmostEqual(skin_friction(500000), skin_friction(500000.001), places=10)
+        self.assertEqual(limited.tolist(), [False]*4+[True])
+        other = PolarGrid(read_grid(katana_csv(result), "KATANA"))
+        np.testing.assert_allclose(other.evaluate(.25, re, .2, 0.)[1], cd)
+        self.assertEqual(len(other.axes[1]), 4)
+        for levels in ([100000], [40000]*2, [0, 100000], [1e5, 1e8], [None, 20000]):
+            with self.assertRaises(ValueError):
+                generate("0012", reynolds=levels)
+
+    def test_xfoil_family(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp)/"a.pol", Path(tmp)/"b.pol"
+            header = "Calculated polar for: test foil\n Mach = 0.000 Re = {} e 6 Ncrit = 9.0\n alpha CL CD CDp\n ---- ---- ---- ----\n"
+            a.write_text(header.format(.1)+"0 0 .02 0\n2 .1 .04 0\n")
+            valid = header.format(.4)+"0 0 .01 0\n2 .2 .02 0\n"
+            b.write_text(valid)
+            result = xfoil_family([a, b])
+            cl, cd, limited, _ = PolarGrid(result["grid"]).evaluate(.5, 2e5, 0., 2.)
+            self.assertAlmostEqual(cl, .15)
+            self.assertAlmostEqual(cd, .03)
+            self.assertFalse(limited)
+            for bad in (valid.replace("foil", "different"), valid.replace(".4 e", ".1 e"),
+                        valid.replace("0.000", "0.100"), valid.replace("2 .2", "3 .2")):
+                b.write_text(bad)
+                with self.assertRaises(ValueError):
+                    xfoil_family([a, b])
+
     def test_camber_and_units(self):
         self.assertEqual(naca("0012"),0)
         self.assertAlmostEqual(naca("2412"),-2.07724,places=4)
