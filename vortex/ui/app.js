@@ -1,6 +1,8 @@
 import {wake, loading, convergence} from "./plots.js";
+import {viewer} from "./scene.js";
 
 const $ = id => document.getElementById(id);
+const scene=viewer();
 let polarGrid=null;
 function useGrid(grid){
   polarGrid=grid||null;
@@ -114,8 +116,12 @@ function display() {
   }
   plots();
 }
+function plotField(){
+  if(!$("two").hidden) wake(result);
+  scene.render(result);
+}
 function plots(){
-  wake(result);
+  plotField();
   loading(stageRings());
   convergence(result?.history||live);
 }
@@ -242,6 +248,8 @@ async function run() {
         }
         if(event.result) {
           result=event.result;
+          const f=result.field;
+          f.speed_m_s=f.axial_m_s.map((row,i)=>row.map((v,j)=>Math.hypot(v,f.radial_m_s[i][j],f.swirl_m_s[i][j])));
           zip=event.archive;
         }
       }
@@ -322,7 +330,14 @@ for(const [button,id] of [["open","caseFile"],["import","csvFile"]]){
     finally { $(id).value=""; busy(false); }
   };
 }
-$("quantity").onchange=$("vectors").onchange=()=>wake(result);
+$("quantity").onchange=$("vectors").onchange=plotField;
+for(const tab of ["flat","orbit"]) $(tab).onclick=()=>{
+  $("two").hidden=tab==="orbit";
+  $("three").hidden=tab==="flat";
+  $("flat").setAttribute("aria-pressed",String(tab==="flat"));
+  $("orbit").setAttribute("aria-pressed",String(tab==="orbit"));
+  plotField();
+};
 $("stage").onchange=$("radial").onchange=()=>loading(stageRings());
 $("theme").onclick=()=>{ document.documentElement.classList.toggle("light"); plots(); };
 new ResizeObserver(plots).observe(document.querySelector("main"));

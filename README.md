@@ -11,7 +11,10 @@ Enable **Track tip vortices** to compute a time history of each blade's loads
 and inspect the modeled trajectories. Try **Counter-rotating hover** for
 an interacting pair. See [wake dynamics and refinement results](docs/wake.md).
 
-![Computed hover wake, radial thrust distribution and NASA comparison](docs/hover.png)
+![Vortex 3D speed slice below counter-rotating blades and their modeled tip filaments](docs/wake-3d.png)
+
+The browser reconstructs the mean field in 3D. The optional [VTK viewer](docs/viewer.md)
+also reads **volumetric OpenFOAM and VTK results** directly.
 
 At 1,250 rpm and 8° collective the reference case predicts a thrust coefficient
 of **0.004895**, 6.65% above the measured 0.00459. At 5° the bias grows to
@@ -39,9 +42,10 @@ installation are needed.
    to load a smaller illustrative propeller. Edit RPM, pitch, inflow or blade stations.
 2. **Import geometry** accepts KATANA station CSVs and pyHyp rotor-generator
    planforms. Check the cutout and section polar. See [input conventions](docs/model.md).
-3. Choose **Run simulation**. Watch both load and field changes. Probe the wake
-   or switch to gauge pressure, radial flow or swirl. The white segments mark
-   the active disk. Flow is positive to the right.
+3. Choose **Run simulation**. In **3D wake**, drag to orbit, scroll to zoom,
+   move the slice, switch fields and press **Play** to follow each blade.
+   Use **2D section** to probe the original meridional field. In the 2D plot,
+   the segments mark the active disk and flow is positive to the right.
 4. **Save case** writes reusable JSON. **Export run** downloads a ZIP with
    the case, run summary, station loads, history and a ParaView field.
    Changing an input clears the previous solution. A step-limited run is marked
@@ -54,6 +58,9 @@ Cartesian product of RPM, collective and mesh resolution.
 
 ```sh
 python -m vortex run examples/propeller.json --out results/axial
+python -m vortex.wake examples/coaxial.json --out results/pair
+# Optional viewer requires vtk
+python -m vortex.view results/pair
 python -m vortex run examples/hover.json --collective 5 8 12 --out results/pitch
 python -m vortex run examples/hover.json --cells 8 12 16 24 --out results/mesh
 python -m vortex run examples/propeller.json --rpm 3800 4800 5800 --inflow 4 --out results/rpm
@@ -73,19 +80,23 @@ error. Review warnings even for converged cases.
 | `rings.csv` | Integrate or compare loads, flow angles, local Mach and Reynolds numbers |
 | `history.csv` | Inspect the approach to steady flow |
 | `field.vtk` | Open the positive-radius meridional plane in ParaView. The axes are axial distance and radius in metres. |
+| `wake.json`, `wake.vtk`, `trajectories.csv`, `loads-*.csv` | Inspect filament paths and time histories when wake tracking is enabled |
 
 ## Scope
 
-The flow field is a rotational average. It cannot resolve blade surface pressure,
-individual tip vortices, azimuthal phase, coaxial interference, a fuselage,
-ground effect, cyclic pitch, or descent. Power and torque have no experimental
-validation here. The code uses a first-order scheme, prescribed effective
-viscosity and a simplified tip correction. Treat the results as preliminary.
+The disk solver predicts mean thrust, torque, swirl and coaxial interaction.
+The filament model estimates azimuthal changes in blade loads on that mean flow.
+Neither resolves blade surface pressures. The separate OpenFOAM workflow
+still needs a native rotor run and validation. Power, torque and wake paths
+have no experimental validation here. Ground effect, cyclic pitch, descent
+and airframe interference are outside the current model.
 
 - [Model, units, import formats and numerical limits](docs/model.md)
 - [Section polar grids, NeuralFoil and CCBlade comparisons](docs/sections.md)
 - [Coaxial cases and signed stage balances](docs/coaxial.md)
+- [3D fields and playback](docs/viewer.md)
+- [Time-resolved wake model](docs/wake.md)
+- [OpenFOAM and KATANA blade surfaces](docs/mrf.md)
+- [Computed hover field and measured thrust plot](docs/hover.png)
 - [Checks against NASA data and mesh sensitivity](docs/verification.md)
 - [Development plan and relevant open-source projects](docs/roadmap.md)
-
-See the [OpenFOAM workflow](docs/mrf.md) for KATANA blade surfaces, steady MRF preparation, mesh checks and pressure/shear reports.

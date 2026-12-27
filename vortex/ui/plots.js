@@ -22,8 +22,8 @@ const palette = [
   [0, [16, 33, 57]], [.18, [22, 64, 110]], [.42, [12, 133, 164]],
   [.65, [32, 201, 176]], [.82, [169, 231, 149]], [1, [255, 188, 85]],
 ];
-function color(value, min, max) {
-  const x = value < 0 ? value / -min : value / (max || 1);
+export function color(value, min, max) {
+  const x = Math.max(-1,Math.min(1,value < 0 ? value / (-min || 1) : value / (max || 1)));
   const stops = x < 0 ? [[-1,[233, 109, 156]], [-.4,[101,64,135]], palette[0]] : palette;
   const i = Math.max(1, stops.findIndex(([s]) => s >= x));
   const [a, left] = stops[i-1], [b, right] = stops[i];

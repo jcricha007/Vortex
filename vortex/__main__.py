@@ -17,7 +17,7 @@ from .polars import read_grid
 
 
 def parser():
-    p = argparse.ArgumentParser(description="Vortex • isolated rotor CFD")
+    p = argparse.ArgumentParser(description="Vortex | isolated and coaxial rotor CFD")
     actions = p.add_subparsers(dest="command", required=True)
     ui = actions.add_parser("serve", help="local browser workbench")
     ui.add_argument("--port", type=int, default=0)

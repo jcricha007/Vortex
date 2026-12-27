@@ -82,6 +82,16 @@ h1 { font-size:clamp(21px,2vw,30px); font-weight:540; letter-spacing:-.5px; marg
 .paneltop { padding:11px 16px; min-height:52px; flex-wrap:wrap }
 .paneltop select { padding:5px 6px; font-size:12px }
 .tools { gap:17px }
+.viewTabs { gap:4px }
+.viewTabs [aria-pressed=true] { color:var(--main); background:var(--active); border-color:var(--main) }
+.slice,.playback { padding:9px 16px; border-top:1px solid var(--line); flex-wrap:wrap }
+.slice select,.slice button,.playback button { font-size:12px; padding:5px 9px }
+.slice input,.playback input { min-width:70px; flex:1; accent-color:var(--main); cursor:pointer }
+.slice output,.playback output { font:12px var(--mono); color:var(--text) }
+#play { width:65px }
+#scene { height:clamp(380px,38vw,620px); background:#091524; cursor:grab; touch-action:none }
+#scene:active { cursor:grabbing }
+[hidden] { display:none !important }
 .tools label { display:flex; gap:4px; align-items:center }
 canvas { width:100%; display:block }
 #field { height:clamp(300px,31vw,510px); background:#091524; cursor:crosshair }
