@@ -63,6 +63,16 @@ async function ready(){
 }
 await ready();
 assert.equal(ids.status.textContent,"Converged",ids.message.textContent);
+assert.equal(ids.wakeLoads.hidden,false);
+assert.match(ids.signalStats.textContent,/AC RMS/);
+ids.signalMode.value="time";ids.signalMode.onchange();
+assert.match(ids.sampleValue.textContent,/ ms /);
+ids.signal.value="R1_blade_2_N";ids.signal.onchange();
+ids.sampleIndex.value=ids.sampleIndex.max;ids.sampleIndex.oninput();
+assert.ok(!ids.sampleValue.textContent.includes("NaN"));
+ids.signalMode.value="order";ids.signalMode.onchange();
+ids.signalPlot.onpointermove({offsetX:120});
+assert.match(ids.sampleValue.textContent,/R1 .*Amplitude/);
 ids.example.value="coaxial";
 await ids.example.onchange({target:ids.example});
 await ids.inspect.onclick();
@@ -83,6 +93,7 @@ await button.onclick();
 assert.equal(ids.rpm.valueAsNumber,1200);
 assert.equal(ids.status.textContent,"Converged",ids.message.textContent);
 assert.equal(ids.playback.hidden,true);
+assert.equal(ids.wakeLoads.hidden,true);
 ids.trimControl.value="secondary_collective_deg";
 ids.trimMetric.value="torque_Nm";ids.trimMetric.onchange();
 ids.trimLo.value=8;ids.trimHi.value=14;

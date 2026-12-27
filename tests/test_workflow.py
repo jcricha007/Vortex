@@ -152,7 +152,7 @@ class ServerTests(unittest.TestCase):
 
     def test_assets_and_restricted_origin(self):
         for path in ["/", "/app.js", "/plots.js", "/scene.js", "/controls.js", "/study.js", "/style.css",
-                     "/hover.json", "/propeller.json", "/coaxial.json"]:
+                       "/spectrum.js", "/hover.json", "/propeller.json", "/coaxial.json"]:
             self.assertEqual(self.request(path)[0], 200)
         self.assertEqual(self.request("/../README.md")[0], 404)
         self.assertEqual(self.request("/", Host="other.invalid")[0], 403)
@@ -221,6 +221,7 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(len(result["wake"]["stages"]), 2)
         with zipfile.ZipFile(io.BytesIO(base64.b64decode(done["archive"]))) as z:
             self.assertEqual(json.loads(z.read("wake.json")), result["wake"])
+            self.assertEqual(json.loads(z.read("wake-spectrum.json")), result["spectrum"])
             self.assertEqual(json.loads(z.read("blade-loads.json")), result["blade_loads"])
             self.assertIn("blade-cuts.csv", z.namelist())
             self.assertIn("wake.vtk", z.namelist())
