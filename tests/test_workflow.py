@@ -151,7 +151,7 @@ class ServerTests(unittest.TestCase):
             conn.close()
 
     def test_assets_and_restricted_origin(self):
-        for path in ["/", "/app.js", "/plots.js", "/scene.js", "/style.css",
+        for path in ["/", "/app.js", "/plots.js", "/scene.js", "/controls.js", "/style.css",
                      "/hover.json", "/propeller.json", "/coaxial.json"]:
             self.assertEqual(self.request(path)[0], 200)
         self.assertEqual(self.request("/../README.md")[0], 404)
@@ -199,3 +199,4 @@ class ServerTests(unittest.TestCase):
             if int(version.strip().lstrip("v").split(".")[0]) >= 23:
                 script = Path(__file__).with_name("scene.mjs")
                 subprocess.run(["node", str(script)], input=json.dumps(result).encode(), check=True, timeout=45)
+                subprocess.run(["node", str(script.with_name("controls.mjs"))], check=True, timeout=20)

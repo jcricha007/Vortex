@@ -96,6 +96,7 @@ and airframe interference are outside the current model.
 - [Model, units, import formats and numerical limits](docs/model.md)
 - [Section polar grids, NeuralFoil and CCBlade comparisons](docs/sections.md)
 - [Coaxial cases and signed stage balances](docs/coaxial.md)
+- [Independent rotor controls, linked speeds and target trim](docs/controls.md)
 - [3D fields and playback](docs/viewer.md)
 - [Time-resolved wake model](docs/wake.md)
 - [OpenFOAM and KATANA blade surfaces](docs/mrf.md)

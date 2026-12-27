@@ -1,5 +1,6 @@
 import {wake, loading, convergence} from "./plots.js";
 import {viewer} from "./scene.js";
+import {refresh,loadControls,readControls,stationsText,trimSettings} from "./controls.js";
 
 const $ = id => document.getElementById(id);
 const scene=viewer();
@@ -26,7 +27,6 @@ $("gridFile").onchange=async()=>{
 const keys = ["rpm", "blade_count", "collective_deg", "axial_m_s", "density_kg_m3", "root_cutout",
   "viscosity_m2_s", "speed_of_sound_m_s", "cells_per_radius", "max_steps", "eddy_viscosity_ratio"];
 let notes=[], result=null, zip=null, controller=null, live=[], exemplar="hover";
-let secondary=null, rotation=1, phase=0;
 let prepared=null, view="orbit";
 function clearPreparation(){
   prepared=null;
@@ -65,13 +65,7 @@ $("inspect").onclick=async()=>{
   finally{busy(false);}
 };
 $("skin").onclick=()=>saveArchive("vortex-geometry.zip",prepared.archive);
-$("dual").onchange=()=>{
-  $("second").hidden=!$("dual").checked;
-  if($("dual").checked && !secondary){
-    $("rpm2").value=$("rpm").value;
-    $("pitch2").value=$("collective_deg").value;
-  }
-};
+$("copyStations").onclick=()=>{ $("sections2").value=stationsText(readStations()); edit(); };
 function stageRings(){
   return result?.stages?.[Number($("stage").value)]?.rings || result?.rings;
 }
@@ -122,6 +116,13 @@ function display() {
   $("warnings").replaceChildren();
   $("stageInfo").replaceChildren();
   $("passage").replaceChildren();
+  if(result?.trim){
+    const t=result.trim;
+    const item=document.createElement("div");
+    item.textContent=t.settings.control+" = "+number(t.setting,4)+" · "+t.trials.length+
+      " trim trials · "+t.settings.metric+" error "+number(t.error,4);
+    $("passage").append(item);
+  }
   for(const stage of result?.wake?.stages || []){
     const item=document.createElement("div");
     const encounter=stage.encounter_Hz.length?" · "+number(stage.encounter_Hz[0],1)+" Hz encounter":"";
@@ -173,6 +174,7 @@ function invalidate(){
   status("Ready to run");
 }
 function edit(){
+  refresh();
   invalidate();
   if (exemplar!=="custom") {
     exemplar="custom";
@@ -211,35 +213,28 @@ function populate(data,kind="custom") {
   $("caseTitle").textContent=data.name;
   for(const k of keys) $(k).value=data[k];
   $("domain_scale").value=data.domain_scale??1;
-  rotation=data.rotation??1; phase=data.phase_deg??0; secondary=data.secondary||null;
-  $("dual").checked=!!secondary && secondary.enabled!==false;
-  $("second").hidden=!$("dual").checked;
-  $("gap").value=secondary?.spacing_R??.35;
-  $("phase").value=secondary?.phase_deg??0;
-  $("spin").value=String((secondary?.rotation??-rotation)*rotation);
-  $("rpm2").value=secondary?.rpm??data.rpm;
-  $("pitch2").value=secondary?.collective_deg??data.collective_deg;
   useGrid(data.polar_grid);
   $("radius").value=Number((data.radius_m*1000).toPrecision(14));
+  loadControls(data);
   $("polar").value=data.polar?.map(row=>row.join(", ")).join("\n")||"";
   geometry(data);
   invalidate();
   message("Ready for a new solve.");
 }
-function readCase() {
-  const inputs = Object.fromEntries(keys.map(k=>[k,$(k).valueAsNumber]));
-  const sections = [...$("stations").rows].map(row=>{
+function readStations(){
+  return [...$("stations").rows].map(row=>{
     const [r,c,t]=[...row.querySelectorAll("input")].map(e=>e.valueAsNumber);
     return [r,c/1000,t];
   });
+}
+function readCase() {
+  const inputs = Object.fromEntries(keys.map(k=>[k,$(k).valueAsNumber]));
+  const sections=readStations();
   const text=$("polar").value.trim();
   const polar=text?text.split(/\r?\n/).map(line=>line.split(",").map(v=>v.trim()?Number(v):NaN)):null;
   return {...inputs, schema:"vortex.case/1", name:$("caseTitle").textContent,
     radius_m:$("radius").valueAsNumber/1000, sections, polar, source_notes:notes,
-    polar_grid:polarGrid, domain_scale:$("domain_scale").valueAsNumber, rotation, phase_deg:phase,
-    secondary:$("dual").checked ? {...secondary,enabled:true,spacing_R:$("gap").valueAsNumber,
-      rotation:rotation*Number($("spin").value),phase_deg:$("phase").valueAsNumber,
-      rpm:$("rpm2").valueAsNumber,collective_deg:$("pitch2").valueAsNumber}:null};
+    polar_grid:polarGrid, domain_scale:$("domain_scale").valueAsNumber, ...readControls()};
 }
 
 async function post(path, data, signal) {
@@ -253,14 +248,16 @@ async function parse(path, payload) {
   if(obj.error) throw new Error(obj.error);
   return obj;
 }
-async function run() {
+async function run(trim=false) {
   invalidate();
   controller=new AbortController();
   $("progress").max=$("max_steps").valueAsNumber||1;
   $("progress").value=0;
   status("Solving"); message("Building grid…"); busy(true);
   try{
-    const response=await post($("filaments").checked?"/wake":"/solve",readCase(),controller.signal);
+    const route=trim?"/trim":$("filaments").checked?"/wake":"/solve";
+    const request=trim?{case:readCase(),settings:trimSettings()}:readCase();
+    const response=await post(route,request,controller.signal);
     const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer="";
     for(;;){
@@ -272,6 +269,10 @@ async function run() {
         const event=JSON.parse(buffer.slice(0,end));
         buffer=buffer.slice(end+1);
         if(event.error) throw new Error(event.error);
+        if(event.trial){
+          $("progress").value=event.step;
+          message("Trim "+event.trial+" · setting "+number(event.setting,4)+" · step "+event.step);
+        }
         if(event.wake_stage){
           $("progress").max=event.steps;
           $("progress").value=event.step;
@@ -286,6 +287,7 @@ async function run() {
           }
         }
         if(event.result) {
+          if(event.result.trim) populate(event.result.case);
           result=event.result;
           const f=result.field;
           f.speed_m_s=f.axial_m_s.map((row,i)=>row.map((v,j)=>Math.hypot(v,f.radial_m_s[i][j],f.swirl_m_s[i][j])));
@@ -317,7 +319,10 @@ async function example(kind, solve=false){
   }catch(e){fail(e);}
   finally{busy(false);}
 }
-$("inputs").oninput=e=>{if(!["example","csvFile"].includes(e.target.id)) edit();};
+$("inputs").oninput=e=>{
+  if(!["example","csvFile","gridFile"].includes(e.target.id) && !e.target.id.startsWith("trim")) edit();
+};
+$("trimRun").onclick=()=>{if(!controller && $("form").reportValidity()) run(true);};
 $("example").onchange=e=>example(e.target.value);
 $("form").onsubmit=e=>{e.preventDefault(); if(!controller) run();};
 $("stop").onclick=()=>controller?.abort();

@@ -19,6 +19,7 @@ ASSETS = {
     "/app.js": ("text/javascript", ROOT / "ui" / "app.js"),
     "/plots.js": ("text/javascript", ROOT / "ui" / "plots.js"),
     "/scene.js": ("text/javascript", ROOT / "ui" / "scene.js"),
+    "/controls.js": ("text/javascript", ROOT / "ui" / "controls.js"),
     "/hover.json": ("application/json", ROOT.parent / "examples" / "hover.json"),
     "/coaxial.json": ("application/json", ROOT.parent / "examples" / "coaxial.json"),
     "/propeller.json": ("application/json", ROOT.parent / "examples" / "propeller.json"),
@@ -63,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.send_error(403)
-        if self.path not in ("/solve", "/wake", "/stations", "/pyhyp", "/validate", "/polar", "/geometry"):
+        if self.path not in ("/solve", "/wake", "/stations", "/pyhyp", "/validate", "/polar", "/geometry", "/trim"):
             return self.send_error(404)
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -86,7 +87,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.event(**pyhyp_planform(data))
                 sections, notes = katana_sections(data)
                 return self.event(sections=sections, source_notes=notes)
-            case = Case.parse(data)
+            if self.path == "/trim" and not isinstance(data, dict):
+                raise ValueError("Expected a case and trim settings")
+            case = Case.parse(data.get("case") if self.path == "/trim" else data)
             if self.path == "/validate":
                 return self.event(case=case.data())
             if not ACTIVE.acquire(blocking=False):
@@ -104,8 +107,13 @@ class Handler(BaseHTTPRequestHandler):
                 def progress(step, monitor):
                     self.event(step=step, monitor=monitor)
 
-                result = Run(case).solve(progress)
-                if self.path == "/wake":
+                if self.path == "/trim":
+                    from .trim import trim
+                    result = trim(case, data.get("settings"), lambda i,x,k:
+                                  self.event(trial=i, setting=x, step=k))
+                else:
+                    result = Run(case).solve(progress)
+                if self.path == "/wake" or (self.path == "/trim" and case.wake_enabled):
                     if result["summary"]["converged"]:
                         from .wake import simulate
                         try:

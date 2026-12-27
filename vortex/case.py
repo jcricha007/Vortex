@@ -62,6 +62,10 @@ class Case:
     rotation: int = 1
     phase_deg: float = 0.0
     secondary: dict | None = None
+    wake_enabled: bool = True
+    wake_steps_per_rev: int = 72
+    wake_revolutions: int = 4
+    wake_core_R: float = .04
 
     def __post_init__(self):
         if self.schema != "vortex.case/1":
@@ -77,9 +81,12 @@ class Case:
             ("root_cutout", 0.05, 0.70),
             ("domain_scale", 1, 2),
             ("phase_deg", -360, 360),
+            ("wake_steps_per_rev", 24, 720), ("wake_revolutions", 2, 30),
+            ("wake_core_R", .005, .2),
         ]:
             raw = getattr(self, key)
-            if key in ("blade_count", "cells_per_radius", "max_steps") and type(raw) is not int:
+            if key in ("blade_count", "cells_per_radius", "max_steps", "wake_steps_per_rev",
+                       "wake_revolutions") and type(raw) is not int:
                 raise ValueError(f"{key} must be an integer")
             if not low <= number(raw, key) <= high:
                 raise ValueError(f"{key} must be between {low} and {high}")
@@ -112,14 +119,19 @@ class Case:
         object.__setattr__(self, "source_notes", tuple(self.source_notes))
         if type(self.rotation) is not int or self.rotation not in (-1, 1):
             raise ValueError("Rotation must be +1 or -1 about +Z")
+        if type(self.wake_enabled) is not bool:
+            raise ValueError("Wake enabled must be boolean")
         if self.secondary is not None:
-            allowed = {"enabled", "spacing_R", "rpm", "rotation", "collective_deg", "phase_deg",
+            allowed = {"enabled", "spacing_R", "rpm", "rpm_ratio", "rotation", "collective_deg", "phase_deg",
                        "blade_count", "sections", "root_cutout", "polar", "polar_grid"}
             s = self.secondary
             if not isinstance(s, dict) or s.keys() - allowed:
                 raise ValueError("Invalid secondary rotor fields")
             if type(s.get("enabled", True)) is not bool:
                 raise ValueError("Secondary enabled must be boolean")
+            if "rpm_ratio" in s:
+                if "rpm" in s or number(s["rpm_ratio"], "Speed ratio") <= 0:
+                    raise ValueError("Use a positive secondary rpm_ratio or fixed rpm, never both")
             gap = number(s.get("spacing_R"), "Secondary spacing in R")
             if not 0.15 <= gap <= 3:
                 raise ValueError("Set secondary spacing to 0.15–3 R")
@@ -130,6 +142,8 @@ class Case:
             return None
         opts = {k: v for k, v in self.secondary.items() if k not in ("enabled", "spacing_R")}
         opts.setdefault("rotation", -self.rotation)
+        if "rpm_ratio" in opts:
+            opts["rpm"] = self.rpm * opts.pop("rpm_ratio")
         opts.setdefault("phase_deg", 0)
         if "polar_grid" in opts:
             opts.setdefault("polar", None)

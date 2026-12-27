@@ -1,6 +1,6 @@
 # Time-resolved rotor wake
 
-Use **Track tip vortices** in the workbench, or run the following in the repository root. The CLI writes the usual mean solution plus wake.json, age-tagged wake.vtk lines, trajectories.csv and one loads CSV per rotor.
+Use **Track tip vortices** in the workbench, or run the following in the repository root. The CLI writes the usual mean solution plus wake.json, age-tagged wake.vtk lines, trajectories.csv and one loads CSV per rotor. Steps per turn, turn count and core radius persist in the case file. CLI overrides are saved in the output case.
 
 ```sh
 python -m vortex.wake examples/coaxial.json --phase 30 --steps-per-rev 144 --revs 6 --out results/contra

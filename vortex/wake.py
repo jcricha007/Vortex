@@ -131,10 +131,13 @@ class Receiver:
                     **{f"blade_{i+1}_N":float(x) for i,x in enumerate(thrust)})
 
 
-def simulate(result, steps_per_rev=72, revs=4, core=.04, progress=None):
+def simulate(result, steps_per_rev=None, revs=None, core=None, progress=None):
     if not result["summary"]["converged"]:
         raise ValueError("Wake analysis requires a converged mean field")
     case = Case.parse(result["case"])
+    steps_per_rev = case.wake_steps_per_rev if steps_per_rev is None else steps_per_rev
+    revs = case.wake_revolutions if revs is None else revs
+    core = case.wake_core_R if core is None else core
     rotors = case.stages()
     if (type(steps_per_rev) is not int or not 24 <= steps_per_rev <= 720
             or type(revs) is not int or not 2 <= revs <= 30 or not .005 <= core <= .2):
@@ -210,13 +213,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--steps-per-rev", type=int, default=72)
-    parser.add_argument("--revs", type=int, default=4)
-    parser.add_argument("--core", type=float, default=.04, help="smoothing radius / R")
+    parser.add_argument("--steps-per-rev", type=int)
+    parser.add_argument("--revs", type=int)
+    parser.add_argument("--core", type=float, help="smoothing radius / R")
     parser.add_argument("--phase", type=float, help="secondary phase, degrees")
     args = parser.parse_args()
     try:
         case = Case.read(args.case)
+        case = replace(case, wake_enabled=True, **{key:value for key,value in (
+            ("wake_steps_per_rev",args.steps_per_rev), ("wake_revolutions",args.revs),
+            ("wake_core_R",args.core)) if value is not None})
         if args.phase is not None:
             if len(case.stages()) < 2:
                 raise ValueError("Phase offset requires an enabled secondary rotor")
@@ -224,7 +230,7 @@ def main():
         if args.out.exists():
             raise ValueError("Choose an unused output directory")
         result = Run(case).solve()
-        wake = result["wake"] = simulate(result, args.steps_per_rev, args.revs, args.core)
+        wake = result["wake"] = simulate(result)
         files = records(result)
         args.out.mkdir(parents=True)
         for name, body in files.items():
