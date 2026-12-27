@@ -44,6 +44,7 @@ def records(result):
     report = {
         "version": __version__, "model": "axisymmetric blade-element actuator disk",
         "summary": result["summary"], "warnings": result["warnings"],
+        "stages": [{k:v for k,v in s.items() if k != "rings"} for s in result["stages"]],
     }
     files = {
         "case.json": json.dumps(result["case"], allow_nan=False, indent=2) + "\n",
@@ -54,6 +55,9 @@ def records(result):
         "field.vtk": vtk(result["field"]),
     }
     c = result["case"]
+    for i, stage in enumerate(result["stages"][1:], 2):
+        data = stage["rings"]
+        files[f"rings-{i}.csv"] = csv_text([dict(zip(data, v)) for v in zip(*data.values(), strict=True)])
     if not c["polar"] and not c["polar_grid"]:
         files["ccblade.csv"] = csv_text([{
             "radius_m": c["radius_m"], "root_m": c["radius_m"]*result["summary"]["active_root_fraction"],

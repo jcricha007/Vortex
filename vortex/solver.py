@@ -1,4 +1,4 @@
-"""Time-march an isolated rotor toward a steady, axisymmetric wake."""
+"""March one or two loaded rotors toward a steady axisymmetric wake."""
 from collections import deque
 
 import numpy as np
@@ -8,12 +8,13 @@ from .grid import Grid
 from .reference import bemt
 
 
-def totals(case, loads):
+def totals(case, loads, power=None):
     t = float(loads["dT_N"].sum())
     q = float(loads["dQ_Nm"].sum())
     area = np.pi * case.radius_m**2
     ref = case.density_kg_m3 * area * case.tip_speed**2
-    power = q * case.omega
+    if power is None:
+        power = q * case.omega
     ideal = (np.sqrt(0.25 * case.axial_m_s**2 + t / (2 * case.density_kg_m3 * area))
              - 0.5 * case.axial_m_s) if t > 0 else None
     return {
@@ -55,12 +56,22 @@ class Run:
     def __init__(self, case):
         self.case = case
         self.grid = g = Grid(case)
-        self.disk = d = Disk(case)
+        self.stages = []
+        for rotor, offset in case.stages():
+            disk = Disk(rotor)
+            pos = offset * case.cells_per_radius
+            j = g.plane + int(pos)
+            weight = pos - int(pos)
+            faces = [(j, 1 - weight)]
+            if weight:
+                faces.append((j+1, weight))
+            self.stages.append((disk, faces, offset))
+        self.disk = self.stages[0][0]
         nr, nz = g.shape
         self.u = np.full((nr, nz + 1), float(case.axial_m_s))
         self.v = np.zeros((nr + 1, nz))
         self.angular = np.zeros(g.shape)
-        self.mass = g.volume[d.active] * case.density_kg_m3
+        self.mass = g.volume * case.density_kg_m3
         self.p = np.zeros(g.shape)
         self.time = self.travel = 0.0
         self.steps = 0
@@ -68,21 +79,35 @@ class Run:
         self.window = deque(maxlen=3)
         self.converged = False
 
-    def sample(self):
-        i, j = self.disk.active, self.grid.plane
-        swirl = self.angular[i, j - 1:j + 1].mean(axis=1) / self.grid.r[i, 0]
-        return self.disk.loads(self.u[i, j], swirl)
+    def sample(self, index=0):
+        disk, faces, _ = self.stages[index]
+        i = disk.active
+        axial = sum(weight*self.u[i, j] for j, weight in faces)
+        angular = sum(weight*self.angular[i,j-1:j+1].mean(axis=1) for j, weight in faces)
+        swirl = angular / self.grid.r[i, 0]
+        loads = disk.loads(axial, disk.case.rotation*swirl)
+        loads["swirl_m_s"] = swirl
+        loads["dQ_Nm"] *= disk.case.rotation
+        return loads
+
+    def sample_all(self):
+        return [self.sample(i) for i in range(len(self.stages))]
 
     def advance(self, loads):
         g, u, v, angular = self.grid, self.u, self.v, self.angular
-        i, j = self.disk.active, g.plane
         du, dv, dl = g.transport(u, v, angular)
-        # One axial face per annulus, two half-weighted adjacent angular cells.
-        forcing = loads["dT_N"] / self.mass
-        du[i, j - 1] += forcing
-        dl[i, j - 1:j + 1] += (0.5 * loads["dQ_Nm"] / self.mass)[:, None]
-        torque_accel = np.abs(loads["dQ_Nm"]) / (self.mass * g.r[i, 0])
-        force_scale = max(np.max(np.abs(forcing)), np.max(torque_accel))
+        force_scale = 0.
+        if isinstance(loads, dict):
+            loads = [loads]
+        for (disk, faces, _), stage in zip(self.stages, loads, strict=True):
+            i = disk.active
+            forcing = stage["dT_N"] / self.mass[i]
+            moment = stage["dQ_Nm"] / self.mass[i]
+            for j, weight in faces:
+                du[i, j - 1] += weight * forcing
+                dl[i, j - 1:j + 1] += (0.5 * weight * moment)[:, None]
+            force_scale = max(force_scale, np.max(np.abs(forcing)),
+                              np.max(np.abs(moment) / g.r[i, 0]))
         scale = (np.max(np.abs(u)) + np.max(np.abs(v)) + np.max(np.abs(angular / g.r))
                  + np.sqrt(force_scale * g.h) + 6 * g.nu / g.h)
         dt = 0.55 * g.h / max(scale, 0.01 * self.case.tip_speed)
@@ -103,29 +128,31 @@ class Run:
         self.travel += max(peak, 0.01 * self.case.tip_speed) * dt / self.case.radius_m
 
     def checkpoint(self, loads):
-        t, q = float(loads["dT_N"].sum()), float(loads["dQ_Nm"].sum())
+        values = np.array([[s["dT_N"].sum(), s["dQ_Nm"].sum()] for s in loads])
+        t, q = values.sum(axis=0)
         state = (self.u.copy(), self.v.copy(), self.angular / self.grid.r)
         error, drift = None, None
         if self.window:
-            last = self.window[-1][2]
+            last = self.window[-1][1]
             error = max(np.max(np.abs(a - b)) for a, b in zip(state, last))
             error = float(error / max(np.max(np.abs(self.u)), 1e-8))
-            drift = max(abs(t - a) / max(abs(t), 1e-12) for a, _, _ in self.window)
-            drift = max(drift, max(abs(q - b) / max(abs(q), 1e-12) for _, b, _ in self.window))
+            drift = float(max(np.max(abs(values-a)/np.maximum(abs(values),1e-12)) for a,_ in self.window))
         row = {"step": self.steps, "time_s": self.time, "travel_R": self.travel,
                "thrust_N": t, "torque_Nm": q, "load_change": drift, "field_change": error}
+        for i, (thrust, torque) in enumerate(values, 1):
+            row[f"T{i}_N"], row[f"Q{i}_Nm"] = thrust, torque
         self.history.append(row)
-        self.window.append((t, q, state))
+        self.window.append((values, state))
         return row
 
     def solve(self, progress=None):
-        loads = self.sample()
+        loads = self.sample_all()
         last = self.checkpoint(loads)
         stable = 0
         with np.errstate(over="raise", invalid="raise", divide="raise"):
             while self.steps < self.case.max_steps:
                 self.advance(loads)
-                loads = self.sample()
+                loads = self.sample_all()
                 if self.travel - last["travel_R"] >= 0.5:
                     last = self.checkpoint(loads)
                     good = (self.travel >= 10 and last["load_change"] < 0.001
@@ -142,7 +169,22 @@ class Run:
 
     def result(self, loads):
         c, g = self.case, self.grid
-        summary = totals(c, loads)
+        stages, notes = [], []
+        for (disk, _, offset), rings in zip(self.stages, loads, strict=True):
+            rotor = disk.case
+            power = float(rings["dQ_Nm"].sum()*rotor.rotation*rotor.omega)
+            s = totals(rotor, rings, power)
+            s["converged"] = self.converged
+            notes.extend(diagnostics(rotor, rings, s))
+            stages.append({"origin_m": [0, 0, offset*c.radius_m], "axis": [0, 0, rotor.rotation],
+                           "rpm": rotor.rpm, "blade_count": rotor.blade_count, "root": rotor.root,
+                           "phase_deg": rotor.phase_deg, "summary": s,
+                           "rings": {k: v.tolist() for k, v in rings.items()}})
+        combined = {k: np.concatenate([s[k] for s in loads]) for k in ("dT_N", "dQ_Nm")}
+        summary = totals(c, combined, sum(s["summary"]["shaft_power_W"] for s in stages))
+        summary["tip_mach"] = max(s["summary"]["tip_mach"] for s in stages)
+        if len(stages)>1:
+            notes.append("Coaxial disk average. Phase is only used by the unsteady wake model.")
         div = float(np.max(np.abs(g.divergence(self.u, self.v))))
         summary.update({
             "converged": self.converged, "steps": self.steps, "time_s": self.time,
@@ -153,9 +195,10 @@ class Run:
             "field_change": self.history[-1]["field_change"],
         })
         return {
-            "case": c.data(), "summary": summary, "warnings": diagnostics(c, loads, summary),
+            "case": c.data(), "summary": summary, "warnings": list(dict.fromkeys(notes)),
+            "stages": stages,
             "reference": bemt(c),
-            "history": self.history, "rings": {k: v.tolist() for k, v in loads.items()},
+            "history": self.history, "rings": stages[0]["rings"],
             "field": {
                 "r_m": g.r[:, 0].tolist(), "z_m": g.z.tolist(),
                 "axial_m_s": (0.5 * (self.u[:, :-1] + self.u[:, 1:])).tolist(),

@@ -3,7 +3,7 @@ import csv
 import io
 import json
 import math
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 
 
@@ -59,6 +59,9 @@ class Case:
     source_notes: tuple = ()
     polar_grid: dict | None = None
     domain_scale: float = 1.0
+    rotation: int = 1
+    phase_deg: float = 0.0
+    secondary: dict | None = None
 
     def __post_init__(self):
         if self.schema != "vortex.case/1":
@@ -73,6 +76,7 @@ class Case:
             ("eddy_viscosity_ratio", 0, 0.01),
             ("root_cutout", 0.05, 0.70),
             ("domain_scale", 1, 2),
+            ("phase_deg", -360, 360),
         ]:
             raw = getattr(self, key)
             if key in ("blade_count", "cells_per_radius", "max_steps") and type(raw) is not int:
@@ -106,6 +110,38 @@ class Case:
                 or any(not isinstance(s, str) or len(s) > 250 for s in self.source_notes)):
             raise ValueError("Invalid source notes")
         object.__setattr__(self, "source_notes", tuple(self.source_notes))
+        if type(self.rotation) is not int or self.rotation not in (-1, 1):
+            raise ValueError("Rotation must be +1 or -1 about +Z")
+        if self.secondary is not None:
+            allowed = {"enabled", "spacing_R", "rpm", "rotation", "collective_deg", "phase_deg",
+                       "blade_count", "sections", "root_cutout", "polar", "polar_grid"}
+            s = self.secondary
+            if not isinstance(s, dict) or s.keys() - allowed:
+                raise ValueError("Invalid secondary rotor fields")
+            if type(s.get("enabled", True)) is not bool:
+                raise ValueError("Secondary enabled must be boolean")
+            gap = number(s.get("spacing_R"), "Secondary spacing in R")
+            if not 0.15 <= gap <= 3:
+                raise ValueError("Set secondary spacing to 0.15–3 R")
+            self.secondary_case()
+
+    def secondary_case(self):
+        if self.secondary is None:
+            return None
+        opts = {k: v for k, v in self.secondary.items() if k not in ("enabled", "spacing_R")}
+        opts.setdefault("rotation", -self.rotation)
+        opts.setdefault("phase_deg", 0)
+        if "polar_grid" in opts:
+            opts.setdefault("polar", None)
+        if "polar" in opts:
+            opts.setdefault("polar_grid", None)
+        return replace(self, secondary=None, **opts)
+
+    def stages(self):
+        stages = [(self, 0.0)]
+        if self.secondary and self.secondary.get("enabled", True):
+            stages.append((self.secondary_case(), self.secondary["spacing_R"]))
+        return stages
 
     @property
     def root(self):

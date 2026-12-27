@@ -38,6 +38,8 @@ def parser():
     run.add_argument("--max-steps", type=int)
     run.add_argument("--polar-grid", type=Path, help="KATANA or NeuralFoil grid CSV")
     run.add_argument("--domain", type=float, nargs="+", help="domain scale, 1 to 2")
+    run.add_argument("--spacing", type=float, nargs="+", help="activate second disk at specified z/R values")
+    run.add_argument("--rotation", type=int, choices=[-1,1], help="secondary sign, about +Z")
     return p
 
 
@@ -66,9 +68,20 @@ def cases(args):
         source = sidecar.read_text(encoding="utf-8").strip() if sidecar.is_file() else path.name
         base.update(polar=None, polar_grid=read_grid(path.read_text(encoding="utf-8-sig"), source))
     points = itertools.product(args.rpm or [case.rpm], args.collective or [base["collective_deg"]],
-                               args.cells or [case.cells_per_radius], args.domain or [case.domain_scale])
-    return [Case.parse(dict(base, rpm=rpm, collective_deg=pitch, cells_per_radius=n, domain_scale=scale))
-            for rpm, pitch, n, scale in points]
+                               args.cells or [case.cells_per_radius], args.domain or [case.domain_scale],
+                               args.spacing or [None])
+    if args.rotation and not args.spacing and not case.secondary:
+        raise ValueError("Specify --spacing before setting a second rotor's direction")
+    plan = []
+    for rpm, pitch, n, scale, spacing in points:
+        second = dict(case.secondary or {})
+        if spacing is not None:
+            second.update(spacing_R=spacing, enabled=True)
+        if args.rotation:
+            second.update(rotation=args.rotation)
+        plan.append(Case.parse(dict(base, rpm=rpm, collective_deg=pitch, cells_per_radius=n,
+                                    domain_scale=scale, secondary=second or None)))
+    return plan
 
 
 def run_cases(args):
@@ -88,7 +101,12 @@ def run_cases(args):
         print(json.dumps(s, indent=2, allow_nan=False))
         for note in result["warnings"]:
             print("  *", note)
+        stages = result["stages"]
         rows.append({"point": i, "rpm": case.rpm, "collective_deg": case.collective_deg,
+                     "spacing_R": case.secondary["spacing_R"] if len(stages)>1 else None,
+                     "T1_N": stages[0]["summary"]["thrust_N"], "Q1_Nm": stages[0]["summary"]["torque_Nm"],
+                     "T2_N": stages[1]["summary"]["thrust_N"] if len(stages)>1 else None,
+                     "Q2_Nm": stages[1]["summary"]["torque_Nm"] if len(stages)>1 else None,
                      "cells_per_radius": case.cells_per_radius, "domain_scale": case.domain_scale,
                      "bemt_thrust_N": result["reference"]["thrust_N"],
                      "bemt_torque_Nm": result["reference"]["torque_Nm"], **s})

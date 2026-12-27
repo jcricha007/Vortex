@@ -105,9 +105,13 @@ export function wake(result) {
     }
   }
   c.lineWidth=3; c.strokeStyle="#f2fffe";
-  for(const s of [-1,1]) {
-    segment(c,cx,cy+s*result.summary.active_root_fraction*scale,cx,cy+s*scale);
-    segment(c,cx-4,cy+s*scale,cx+4,cy+s*scale);
+  for(const [i,stage] of result.stages.entries()) {
+    const x=cx+stage.origin_m[2]*scale/config.radius_m;
+    c.strokeStyle=i?"#ffc475":"#f2fffe";
+    for(const s of [-1,1]) {
+      segment(c,x,cy+s*stage.root*scale,x,cy+s*scale);
+      segment(c,x-4,cy+s*scale,x+4,cy+s*scale);
+    }
   }
   c.restore();
   const left = Math.min(W*.25, 126), length = W-2*left;
