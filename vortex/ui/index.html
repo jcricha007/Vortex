@@ -137,6 +137,16 @@
             </details>
           </section>
           <section>
+            <details id="measurementSetup">
+              <summary>Compare measurements</summary>
+              <p>Use the current blade geometry and solver settings. Each measurement supplies its own operating point.</p>
+              <button class="wide" type="button" id="compareHover">NASA hover · 3 points</button>
+              <button class="wide" type="button" id="compareFile">Test stand CSV</button>
+              <input id="measurementFile" type="file" accept=".csv" hidden>
+              <p>For NASA, select the Caradonna-Tung hover example first.</p>
+            </details>
+          </section>
+          <section>
             <details id="studySetup">
               <summary>Operating study</summary>
               <p>Enter comma-separated values. Every combination will run on this computer.</p>
@@ -222,6 +232,18 @@
       <div class="numbers" id="numbers"></div>
       <div id="stageInfo"></div>
       <div id="passage"></div>
+      <section class="panel" id="measurementPanel" hidden>
+        <div class="paneltop row"><h2>Measured vs. predicted</h2>
+          <button id="saveResiduals">Residuals CSV</button><button id="saveComparison">Save report</button>
+          <button id="closeMeasurements" class="link">Close</button>
+        </div>
+        <div class="foot" id="measurementSummary"></div>
+        <div class="studyScroll"><table><thead><tr>
+          <th>Row</th><th>rpm</th><th>Pitch °</th><th>Quantity</th><th>Measured</th>
+          <th>Predicted</th><th>Error</th><th>Bias %</th><th>Band ±</th><th>Check</th>
+        </tr></thead><tbody id="measurementRows"></tbody></table></div>
+        <div class="foot" id="measurementWarnings"></div>
+      </section>
       <section class="panel" id="comparison" hidden>
         <div class="row paneltop">
           <h2 id="studyTitle">Operating study</h2>

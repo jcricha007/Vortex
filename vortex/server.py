@@ -21,6 +21,7 @@ ASSETS = {
     "/scene.js": ("text/javascript", ROOT / "ui" / "scene.js"),
     "/controls.js": ("text/javascript", ROOT / "ui" / "controls.js"),
     "/study.js": ("text/javascript", ROOT / "ui" / "study.js"),
+    "/measure.js": ("text/javascript", ROOT / "ui" / "measure.js"),
     "/spectrum.js": ("text/javascript", ROOT / "ui" / "spectrum.js"),
     "/hover.json": ("application/json", ROOT.parent / "examples" / "hover.json"),
     "/coaxial.json": ("application/json", ROOT.parent / "examples" / "coaxial.json"),
@@ -67,7 +68,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.send_error(403)
         if self.path not in ("/solve", "/wake", "/stations", "/pyhyp", "/validate", "/polar",
-                             "/geometry", "/trim", "/study", "/study-point", "/study-plan"):
+                             "/geometry", "/trim", "/study", "/study-point", "/study-plan", "/measure"):
             return self.send_error(404)
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -90,7 +91,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.event(**pyhyp_planform(data))
                 sections, notes = katana_sections(data)
                 return self.event(sections=sections, source_notes=notes)
-            wrapped = self.path in ("/trim","/study","/study-point","/study-plan")
+            wrapped = self.path in ("/trim","/study","/study-point","/study-plan","/measure")
             if wrapped and not isinstance(data, dict):
                 raise ValueError("Expected a case and settings")
             case = Case.parse(data.get("case") if wrapped else data)
@@ -110,6 +111,14 @@ class Handler(BaseHTTPRequestHandler):
             if not ACTIVE.acquire(blocking=False):
                 return self.event(error="A solve is in progress. Retry after it finishes.")
             try:
+                if self.path == "/measure":
+                    from .measure import HOVER, compare
+                    from .output import csv_text
+                    source, text = data.get("source"), data.get("text")
+                    if data.get("benchmark") is True:
+                        source, text = HOVER.name, HOVER.read_bytes().decode("utf-8")
+                    report = compare(case, text, source, self.event)
+                    return self.event(report=report, csv=csv_text(report["rows"]))
                 if self.path == "/study":
                     from .output import csv_text
                     result = study(case,plan,emit=self.event)

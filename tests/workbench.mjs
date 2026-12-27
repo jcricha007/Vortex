@@ -79,6 +79,13 @@ assert.ok(!ids.sampleValue.textContent.includes("NaN"));
 ids.signalMode.value="order";ids.signalMode.onchange();
 ids.signalPlot.onpointermove({offsetX:120});
 assert.match(ids.sampleValue.textContent,/R1 .*Amplitude/);
+ids.measurementFile.files=[{name:"bench.csv",text:async()=>[
+  "radius_m,blade_count,rotation,rpm,collective_deg,axial_m_s,density_kg_m3,quantity,measured,uncertainty",
+  "1.143,2,1,1250,8,0,1.225,CT,.00459,"].join("\n")}];
+await ids.measurementFile.onchange();
+assert.equal(ids.measurementPanel.hidden,false,ids.message.textContent);
+assert.match(ids.measurementSummary.textContent,/1 compared/);
+ids.closeMeasurements.onclick();
 ids.example.value="coaxial";
 await ids.example.onchange({target:ids.example});
 await ids.inspect.onclick();
