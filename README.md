@@ -87,6 +87,7 @@ error. Review warnings even for converged cases.
 | --- | --- |
 | `case.json` | Reopen the exact normalized inputs |
 | `summary.json` | Thrust, torque, shaft power, rotor coefficients, diagnostics, warnings and model version |
+| `blade-loads.json`, `blade-*.csv` | [Mean blade reactions](docs/blade-loads.md), shear, bending and individual root resultants on converged runs |
 | `rings.csv` | Integrate or compare loads, flow angles, local Mach and Reynolds numbers |
 | `history.csv` | Inspect the approach to steady flow |
 | `field.vtk` | Open the positive-radius meridional plane in ParaView. The axes are axial distance and radius in metres. |

@@ -65,6 +65,14 @@ def records(result):
             "chord_m": row["chord_m"], "pitch_deg": row["pitch_deg"],
             "omega_rad_s": c["rpm"]*np.pi/30, "rho": c["density_kg_m3"], "axial_m_s": c["axial_m_s"],
         } for row in rows])
+    if result["summary"]["converged"]:
+        from .loads import blade_loads
+        loads, strips, roots = blade_loads(result)
+        files["blade-loads.json"] = json.dumps(loads, allow_nan=False, indent=2)+"\n"
+        files["blade-strips.csv"] = csv_text(strips)
+        files["blade-roots.csv"] = csv_text(roots)
+        files["blade-cuts.csv"] = csv_text([dict(stage=s["stage"], **row)
+                                            for s in loads["stages"] for row in s["cuts"]])
     if "wake" in result:
         from .wake import wake_files
         files.update(wake_files(result))
@@ -75,8 +83,12 @@ def records(result):
 
 
 def archive(result):
+    return pack(records(result))
+
+
+def pack(files):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, data in records(result).items():
+        for name, data in files.items():
             z.writestr(name, data)
     return buffer.getvalue()

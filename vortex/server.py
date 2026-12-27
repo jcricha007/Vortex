@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .case import Case, katana_sections, pyhyp_planform
-from .output import archive
+from .output import pack, records
 from .solver import Run
 from .polars import read_grid
 
@@ -141,7 +141,10 @@ class Handler(BaseHTTPRequestHandler):
                             result["warnings"].append(f"Wake skipped. {error}")
                     else:
                         result["warnings"].append("Tip filaments require a converged mean field.")
-                payload = base64.b64encode(archive(result)).decode("ascii")
+                files = records(result)
+                if "blade-loads.json" in files:
+                    result["blade_loads"] = json.loads(files["blade-loads.json"])
+                payload = base64.b64encode(pack(files)).decode("ascii")
                 self.event(result=result, archive=payload)
             finally:
                 ACTIVE.release()

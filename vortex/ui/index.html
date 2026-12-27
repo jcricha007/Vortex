@@ -285,6 +285,7 @@
               <button id="home3d">Fit</button>
             </div>
             <label id="wireOption" hidden><input id="wire" type="checkbox"> Wireframe</label>
+            <label id="forceOption" hidden><input id="forces" type="checkbox"> Mean blade forces</label>
             <label id="wakeOption" hidden><input id="trails" type="checkbox" checked> Tip paths</label>
             <button id="saveScene" disabled>Save PNG</button>
           </div>
@@ -304,12 +305,24 @@
       <div class="charts">
         <section class="panel"><div class="paneltop row"><h2>Blade loading</h2>
           <select id="stage" aria-label="Load stage" hidden><option value="0">Upper</option><option value="1">Lower</option></select>
-          <select id="radial" aria-label="Ring quantity">
+          <select id="radial" aria-label="Ring or blade quantity">
             <option value="dT_dr_N_m">dT/dr · N/m</option><option value="alpha_deg">Angle of attack · °</option>
             <option value="axial_m_s">Axial · m/s</option><option value="swirl_m_s">Swirl · m/s</option>
             <option value="Re">Reynolds number</option><option value="dQ_Nm">Ring torque · N m</option>
+              <optgroup label="Per blade · steady" id="cutOptions" disabled>
+                <option value="flap_Nm">Flap bending · N m</option>
+                <option value="edge_Nm">Edge bending · N m</option>
+                <option value="axial_N">Axial shear · N</option>
+                <option value="tangent_N">Tangential shear · N</option>
+              </optgroup>
           </select>
-        </div><canvas id="loading" role="img" aria-label="Blade loading versus normalized radius"></canvas></section>
+        </div><canvas id="loading" role="img" aria-label="Blade loading versus normalized radius"></canvas>
+          <div id="cutTools" hidden>
+            <div class="foot row"><label for="cut">Blade cut</label><span id="cutValue"></span></div>
+            <input type="range" min="0" max="1" value="0" step="1" id="cut">
+            <div id="cutDetail" class="foot"></div>
+          </div>
+        </section>
         <section class="panel"><div class="paneltop row"><h2>Convergence</h2>
           <div class="key"><span>Loads</span><span>Field</span></div>
         </div><canvas id="history" role="img" aria-label="Relative changes of loads and velocities on a log scale"></canvas></section>
