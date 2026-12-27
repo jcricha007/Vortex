@@ -1,0 +1,40 @@
+# Vortex development plan
+
+The first release is a single-rotor screening tool. Its useful output is a
+reproducible set of operating points, annular loads and flow fields to compare
+as the analysis methods improve.
+
+## Next builds
+
+| Build | Deliverable | Check before advancing |
+| --- | --- | --- |
+| 0.1 · implemented | Projected blade geometry, coupled axisymmetric flow, case editor, sweeps, VTK export and hover comparison | Reproduce the three NASA points and retain the measured bias alongside the solution |
+| 0.2 · section physics | Multiple polars by span and Reynolds number, data provenance, blade-element reference calculation and grid/domain studies | Check Cl and Cd interpolation and out-of-range handling. Compare thrust, torque and radial loading against an independent method and measured cases. |
+| 0.3 · interactions | Coaxial actuator disks with explicit shaft axes, swirl signs, spacing and separate stage balances | Recover the isolated solution with one stage disabled. Check summed angular momentum, rotation direction and thrust sign. |
+| 0.4 · blade-resolved baseline | KATANA blade surfaces, rotating zones, OpenFOAM steady MRF runs, mesh reports and pressure/shear integration | Verify scale, handedness, normals, clean volume meshes, wall resolution, domain sensitivity and measured pressure distributions on an isolated rotor first. |
+| 0.5 · wake dynamics | Time-resolved wake comparison, phase, counter-rotation and blade passage | Establish time-step and revolution independence. Compare vortex trajectories and per-rotor loads against measured or independently reproduced runs. |
+
+A rotationally averaged model cannot study individual vortex trajectories or
+index angles. Route those questions to the unsteady work. Add forward flight,
+cyclic controls, aeroelastic response and acoustics after a validated isolated
+rotor baseline exists.
+
+## Open-source projects reviewed
+
+| Project | Concrete use for Vortex | Current boundary |
+| --- | --- | --- |
+| [pyHyp rotor overset generator](https://github.com/SEUNGHYUN-JOO/pyhyp-rotor-overset-generator) | Read the planform used for a future structured grid. Reuse the same input for mesh and screening studies. | Text importer implemented and exercised. No grid generator is run. |
+| [CCBlade.jl](https://github.com/byuflowlab/CCBlade.jl) | Compare annular loading and integrated thrust and torque against a blade-element momentum solution with identical polars and loss conventions. | Independent reference planned. Compare raw SI loads before normalizing. |
+| [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil) and [Bora](https://github.com/chrislupp/Bora) | Evaluate Python and Rust options for offline polar generation. Carry geometry, model version and confidence into a polar record. | The solver accepts one user-supplied table. No learned model dependency. |
+| [FLOWUnsteady](https://github.com/byuflowlab/FLOWUnsteady) and [its hover example](https://flow.byu.edu/FLOWUnsteady/examples/rotorhover-aero/) | Compare wake contraction and time-varying loads against a vortex-particle approach. | Future external reference for unsteady wakes. |
+| [Schenk rotor geometries](https://github.com/byuflowlab/schenk2020-rotor-geometries) | Investigate traceable rotor–rotor geometries and matching test definitions. | Identify the corresponding experiments before drawing conclusions. |
+| [Coaxial OpenFOAM workflow](https://github.com/ZhuangHT-1201/coaxial-rotor-cfd) | Review the CAD handoff, rotating regions, shaft sign checks and independent pressure/shear integration. | Reproduce the sign and torque checks on a single rotor first. |
+| [Coaxial DUST study](https://github.com/TheMahaanOne/coaxial-rotor-dust) | Define separate spacing and phase campaigns for co-rotating and counter-rotating pairs. | Reserve phase studies for an azimuth-resolving solver. |
+| [MITRotor](https://github.com/Howland-Lab/MITRotor) | Review modular induction and loss closures for comparison tooling. | Confirm turbine and propulsive sign conventions before comparing. |
+| [preCICE OpenFOAM adapter](https://github.com/precice/openfoam-adapter) | Explore structural coupling after distributed blade loads and geometry transfer have independent checks. | Deferred until blade-resolved results are available. |
+
+These projects are references or optional future comparisons. The solver runs
+on Python and NumPy alone, with no third-party rotor code or data bundled.
+Keep external solver input files, versions and raw logs with future reference
+runs. Record the redistribution terms of any imported code, geometry and data
+before packaging them.

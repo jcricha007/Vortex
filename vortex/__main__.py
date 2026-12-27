@@ -1,0 +1,104 @@
+"""Run from the checkout with python -m vortex."""
+import argparse
+import csv
+import itertools
+import json
+import os
+import sys
+from pathlib import Path
+
+# These grids consist of many small matrix products. Avoid thread fan-out.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
+from .case import Case, katana_sections, pyhyp_planform
+from .output import csv_text, records
+from .solver import Run
+
+
+def parser():
+    p = argparse.ArgumentParser(description="Vortex • isolated rotor CFD")
+    actions = p.add_subparsers(dest="command", required=True)
+    ui = actions.add_parser("serve", help="local browser workbench")
+    ui.add_argument("--port", type=int, default=0)
+    ui.add_argument("--no-browser", action="store_true")
+    run = actions.add_parser("run", help="one case or Cartesian sweep")
+    run.add_argument("case", type=Path)
+    run.add_argument("--out", type=Path, required=True, help="fresh output directory")
+    geometry = run.add_mutually_exclusive_group()
+    geometry.add_argument("--stations", type=Path, help="KATANA stations.csv to substitute")
+    geometry.add_argument("--pyhyp", type=Path, help="Rotor generator .dat with pitch in the sections")
+    run.add_argument("--radius-mm", type=float)
+    run.add_argument("--blades", type=int)
+    run.add_argument("--root-cutout", type=float, help="inner aerodynamic radius as r/R")
+    run.add_argument("--inflow", type=float, help="axial speed in m/s")
+    run.add_argument("--rpm", type=float, nargs="+")
+    run.add_argument("--collective", type=float, nargs="+", help="degrees")
+    run.add_argument("--cells", type=int, nargs="+", help="cells per radius")
+    run.add_argument("--max-steps", type=int)
+    return p
+
+
+def cases(args):
+    case = Case.read(args.case)
+    base = case.data()
+    if args.stations:
+        base["sections"], base["source_notes"] = katana_sections(
+            args.stations.read_text(encoding="utf-8-sig"))
+        base["name"] = "KATANA station study"
+    if args.pyhyp:
+        base.update(pyhyp_planform(args.pyhyp.read_text(encoding="utf-8-sig")))
+    if args.radius_mm is not None:
+        base["radius_m"] = args.radius_mm / 1000
+    if args.blades is not None:
+        base["blade_count"] = args.blades
+    if args.root_cutout is not None:
+        base["root_cutout"] = args.root_cutout
+    if args.inflow is not None:
+        base["axial_m_s"] = args.inflow
+    if args.max_steps is not None:
+        base["max_steps"] = args.max_steps
+    points = itertools.product(args.rpm or [case.rpm], args.collective or [base["collective_deg"]],
+                               args.cells or [case.cells_per_radius])
+    return [Case.parse(dict(base, rpm=rpm, collective_deg=pitch, cells_per_radius=n))
+            for rpm, pitch, n in points]
+
+
+def run_cases(args):
+    plan = cases(args)
+    args.out.mkdir(parents=True, exist_ok=False)
+    rows = []
+    for i, case in enumerate(plan, 1):
+        dest = args.out if len(plan) == 1 else args.out / f"point-{i:03d}"
+        print(f"[{i}/{len(plan)}] {case.rpm:g} rpm, {case.collective_deg:g} deg, "
+              f"{case.cells_per_radius} cells/R", flush=True)
+        result = Run(case).solve()
+        if dest != args.out:
+            dest.mkdir()
+        for name, text in records(result).items():
+            (dest / name).write_text(text, encoding="utf-8", newline="\n")
+        s = result["summary"]
+        print(json.dumps(s, indent=2, allow_nan=False))
+        for note in result["warnings"]:
+            print("  *", note)
+        rows.append({"point": i, "rpm": case.rpm, "collective_deg": case.collective_deg,
+                     "cells_per_radius": case.cells_per_radius, **s})
+        if len(plan) > 1:
+            (args.out / "sweep.csv").write_text(csv_text(rows), encoding="utf-8", newline="\n")
+    return 0 if all(row["converged"] for row in rows) else 2
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    try:
+        if args.command == "serve":
+            from .server import serve
+            serve(args.port, not args.no_browser)
+            return 0
+        return run_cases(args)
+    except (OSError, ValueError, ArithmeticError, csv.Error, RecursionError) as exc:
+        print(f"Vortex: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

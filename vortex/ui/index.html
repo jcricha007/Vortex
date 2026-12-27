@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Vortex · Rotor CFD</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wordmark">
+      <svg viewBox="-22 -22 44 44" aria-hidden="true">
+        <path id="blade" d="M-4 -4 Q-10 -12 -2 -20 Q10 -19 17 -10 Q5 -15 1 -5 Z"/>
+        <use href="#blade" transform="rotate(120)"/><use href="#blade" transform="rotate(240)"/>
+        <circle r="3.2"/>
+      </svg>
+      VORTEX <span>Rotor CFD</span>
+    </div>
+    <div class="actions">
+      <button id="open">Open case</button><input type="file" accept=".json" id="caseFile" hidden>
+      <button id="save">Save case</button>
+      <button id="download" disabled>Export run ↓</button>
+      <button id="theme" title="Switch theme" aria-label="Switch theme">◐</button>
+    </div>
+  </header>
+  <div class="workspace">
+    <aside>
+      <form id="form">
+        <fieldset id="inputs" disabled>
+          <section>
+            <h2>Operating point</h2>
+            <label class="wide">Load example
+              <select id="example">
+                <option value="hover">Two-blade hover</option>
+                <option value="propeller">Three-blade axial</option>
+                <option value="custom" disabled>Custom case</option>
+              </select>
+            </label>
+            <div class="pair">
+              <label>Speed <span>rpm</span><input id="rpm" type="number" step="any" required></label>
+              <label>Collective <span>°</span><input id="collective_deg" type="number" step="any" required></label>
+              <label>Inflow <span>m/s</span><input id="axial_m_s" type="number" step="any" required></label>
+              <label>Density <span>kg/m³</span><input id="density_kg_m3" type="number" step="any" required></label>
+            </div>
+          </section>
+          <section>
+            <div class="row">
+              <h2>Rotor</h2><button type="button" class="link" id="import">Import geometry</button>
+              <input type="file" accept=".csv,.dat" id="csvFile" hidden>
+            </div>
+            <p>KATANA stations.csv or pyHyp rotor .dat</p>
+            <div class="pair">
+              <label>Radius <span>mm</span><input id="radius" type="number" step="any" required></label>
+              <label>Blades<input id="blade_count" type="number" required></label>
+            </div>
+            <label class="wide">Root cutout <span>r/R</span><input id="root_cutout" type="number" step="any" min="0.05" max="0.70" required></label>
+            <table>
+              <thead><tr><th>r/R</th><th>Chord <span>mm</span></th><th>Twist <span>°</span></th><th></th></tr></thead>
+              <tbody id="stations"></tbody>
+            </table>
+            <button type="button" class="link" id="add">+ Add station</button>
+            <p id="source"></p>
+          </section>
+          <section>
+            <h2>Flow solver</h2>
+            <div class="pair">
+              <label>Cells / R<input id="cells_per_radius" type="number" min="8" max="40" required></label>
+              <label>Step limit<input id="max_steps" type="number" min="1" max="10000" required></label>
+            </div>
+            <details>
+              <summary>Fluid &amp; section model</summary>
+              <div class="pair">
+                <label>Viscosity <span>m²/s</span><input id="viscosity_m2_s" type="number" step="any" required></label>
+                <label>Sound <span>m/s</span><input id="speed_of_sound_m_s" type="number" step="any" required></label>
+              </div>
+              <label class="wide">Eddy viscosity / (ΩR²)<input id="eddy_viscosity_ratio" type="number" step="any" required></label>
+              <label class="wide">Section polar <span>α in °, Cl, Cd</span>
+                <textarea rows="5" id="polar" spellcheck="false" placeholder="Blank uses generic lift and drag"></textarea>
+              </label>
+              <p>One row per angle in ascending order, no header. One polar applies to every station.</p>
+            </details>
+          </section>
+        </fieldset>
+        <div id="runGroup">
+          <button id="run" type="submit" disabled>Run simulation</button>
+          <button id="stop" type="button" hidden>Stop run</button>
+          <progress id="progress" hidden></progress>
+          <div id="message" role="status"></div>
+        </div>
+      </form>
+    </aside>
+    <main>
+      <div class="title row">
+        <div>
+          <small>ISOLATED ROTOR &nbsp;/&nbsp; AXISYMMETRIC DISK</small>
+          <h1 id="caseTitle">Rotor study</h1>
+        </div>
+        <div id="status" role="status">Loading</div>
+      </div>
+      <div class="numbers" id="numbers"></div>
+      <section class="panel field">
+        <div class="row paneltop">
+          <h2>Wake field</h2>
+          <div class="row tools">
+            <label><input type="checkbox" id="vectors" checked>Vectors</label>
+            <select id="quantity" aria-label="Field component">
+              <option value="axial_m_s">Axial velocity</option>
+              <option value="radial_m_s">Radial velocity</option>
+              <option value="swirl_m_s">Swirl velocity</option>
+              <option value="pressure_Pa">Gauge pressure</option>
+            </select>
+          </div>
+        </div>
+        <canvas id="field" role="img" aria-label="Computed meridional field, mirrored at the shaft. Flow moves to the right."></canvas>
+        <div class="foot row"><span id="probe">Move over the field to probe a cell</span><span id="grid"></span></div>
+      </section>
+      <div class="charts">
+        <section class="panel"><div class="paneltop row"><h2>Blade loading</h2>
+          <select id="radial" aria-label="Ring quantity">
+            <option value="dT_dr_N_m">dT/dr · N/m</option><option value="alpha_deg">Angle of attack · °</option>
+            <option value="axial_m_s">Axial · m/s</option><option value="swirl_m_s">Swirl · m/s</option>
+            <option value="Re">Reynolds number</option><option value="dQ_Nm">Ring torque · N m</option>
+          </select>
+        </div><canvas id="loading" role="img" aria-label="Blade loading versus normalized radius"></canvas></section>
+        <section class="panel"><div class="paneltop row"><h2>Convergence</h2>
+          <div class="key"><span>Loads</span><span>Field</span></div>
+        </div><canvas id="history" role="img" aria-label="Relative changes of loads and velocities on a log scale"></canvas></section>
+      </div>
+      <div id="metrics"></div>
+      <div id="warnings" role="note"></div>
+      <footer>Incompressible actuator disk · Meridional mean flow · No individual blade surfaces or tip vortices</footer>
+    </main>
+  </div>
+</body>
+</html>

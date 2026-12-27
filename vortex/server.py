@@ -1,0 +1,113 @@
+"""Loopback-only workbench. No user-supplied filesystem paths or remote assets."""
+import base64
+import csv
+import json
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from .case import Case, katana_sections, pyhyp_planform
+from .output import archive
+from .solver import Run
+
+ROOT = Path(__file__).resolve().parent
+ASSETS = {
+    "/": ("text/html", ROOT / "ui" / "index.html"),
+    "/style.css": ("text/css", ROOT / "ui" / "style.css"),
+    "/app.js": ("text/javascript", ROOT / "ui" / "app.js"),
+    "/plots.js": ("text/javascript", ROOT / "ui" / "plots.js"),
+    "/hover.json": ("application/json", ROOT.parent / "examples" / "hover.json"),
+    "/propeller.json": ("application/json", ROOT.parent / "examples" / "propeller.json"),
+}
+ACTIVE = threading.Lock()
+LIMIT = 512 * 1024
+ERRORS = (ValueError, ArithmeticError, csv.Error, RecursionError)
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 10
+
+    def allowed(self):
+        host = f"127.0.0.1:{self.server.server_port}"
+        return self.headers.get("Host") == host and self.headers.get("Origin") in (None, "http://" + host)
+
+    def start(self, kind, size=None):
+        self.send_response(200)
+        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; "
+                         "object-src 'none'; base-uri 'none'; img-src 'self' data:")
+        if size is not None:
+            self.send_header("Content-Length", str(size))
+        self.end_headers()
+
+    def do_GET(self):
+        if not self.allowed():
+            return self.send_error(403)
+        if self.path not in ASSETS:
+            return self.send_error(404)
+        kind, path = ASSETS[self.path]
+        body = path.read_bytes()
+        self.start(kind, len(body))
+        self.wfile.write(body)
+
+    def event(self, **payload):
+        line = json.dumps(payload, allow_nan=False, separators=(",", ":")) + "\n"
+        self.wfile.write(line.encode())
+
+    def do_POST(self):
+        if not self.allowed() or self.headers.get_content_type() != "application/json":
+            return self.send_error(403)
+        if self.path not in ("/solve", "/stations", "/pyhyp", "/validate"):
+            return self.send_error(404)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return self.send_error(400)
+        if not 0 < length <= LIMIT or "Transfer-Encoding" in self.headers:
+            return self.send_error(413)
+        body = self.rfile.read(length)
+        self.start("application/x-ndjson")
+        try:
+            data = json.loads(body)
+            if self.path in ("/stations", "/pyhyp"):
+                if not isinstance(data, str):
+                    raise ValueError("Expected geometry text")
+                if self.path == "/pyhyp":
+                    return self.event(**pyhyp_planform(data))
+                sections, notes = katana_sections(data)
+                return self.event(sections=sections, source_notes=notes)
+            case = Case.parse(data)
+            if self.path == "/validate":
+                return self.event(case=case.data())
+            if not ACTIVE.acquire(blocking=False):
+                return self.event(error="A solve is in progress. Retry after it finishes.")
+            try:
+                def progress(step, monitor):
+                    self.event(step=step, monitor=monitor)
+
+                result = Run(case).solve(progress)
+                payload = base64.b64encode(archive(result)).decode("ascii")
+                self.event(result=result, archive=payload)
+            finally:
+                ACTIVE.release()
+        except ConnectionError:
+            return  # closing the tab or cancelling a solve stops the next progress write
+        except ERRORS as exc:
+            self.event(error=str(exc))
+
+
+def serve(port=0, launch=True):
+    if not 0 <= port <= 65535:
+        raise ValueError("Port must be in 0–65535")
+    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        print(f"Vortex at {url}  •  Ctrl+C to stop", flush=True)
+        if launch:
+            webbrowser.open(url)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass

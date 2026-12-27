@@ -1,0 +1,259 @@
+import {wake, loading, convergence} from "./plots.js";
+
+const $ = id => document.getElementById(id);
+const keys = ["rpm", "blade_count", "collective_deg", "axial_m_s", "density_kg_m3", "root_cutout",
+  "viscosity_m2_s", "speed_of_sound_m_s", "cells_per_radius", "max_steps", "eddy_viscosity_ratio"];
+let notes=[], result=null, zip=null, controller=null, live=[], exemplar="hover";
+
+function message(s, bad=false) {
+  $("message").textContent=s;
+  $("message").classList.toggle("bad", bad);
+}
+function status(s, good=false) {
+  $("status").textContent=s;
+  $("status").classList.toggle("ok", good);
+}
+function busy(on) {
+  $("inputs").disabled=on;
+  for (const id of ["open","save","run"]) $(id).disabled=on;
+  $("stop").hidden=!on || !controller;
+  $("run").hidden=!$("stop").hidden;
+  $("progress").hidden=$("stop").hidden;
+}
+function fail(e) {
+  if (e.name==="AbortError") {
+    message("Stopped. No partial solution saved.");
+    status("Stopped");
+  } else {
+    message(e.message,true);
+    if(!result) status("Check inputs");
+  }
+}
+function number(value, digits=2) {
+  return value == null ? "—" : value.toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits});
+}
+function display() {
+  const s = result?.summary;
+  const power = s?.shaft_power_W, kilo = Math.abs(power)>=1000;
+  const params=[
+    ["Thrust",s?.thrust_N, "N",2],["Shaft torque",s?.torque_Nm,"N·m",Math.abs(s?.torque_Nm)<1?4:2],
+    ["Shaft power",kilo?power/1000:power,kilo?"kW":"W",2],["Thrust coefficient",s?.CT,"Cₜ",6]
+  ];
+  $("numbers").replaceChildren(...params.map(([label,value,unit,digits])=>{
+    const block=document.createElement("div");
+    const key=document.createElement("label"), n=document.createElement("strong"), u=document.createElement("span");
+    key.textContent=label; n.textContent=number(value,digits); u.textContent=unit;
+    block.append(key,document.createElement("br"),n,u); return block;
+  }));
+  $("grid").textContent=s?number(s.grid_cells,0)+" cells · "+number(s.steps,0)+" steps":"";
+  $("download").disabled=!result;
+  $("metrics").replaceChildren();
+  $("warnings").replaceChildren();
+  if(s){
+    const stats=["Tip Mach "+number(s.tip_mach,3),"Disk load "+number(s.disk_loading_Pa,1)+" Pa",
+      "Cₚ "+number(s.CP,6), "Max |∇·u| "+s.max_divergence_s_inv.toExponential(1)+" /s"];
+    if(s.figure_of_merit!=null) stats.push("Hover FM "+number(s.figure_of_merit,3));
+    if(s.propulsive_efficiency!=null) stats.push("Propulsive η "+number(s.propulsive_efficiency,3));
+    for(const [parent,list] of [["metrics",stats],["warnings",result.warnings]]){
+      for(const text of list){
+        const item=document.createElement("span"); item.textContent=text; $(parent).append(item);
+      }
+    }
+  }
+  plots();
+}
+function plots(){
+  wake(result);
+  loading(result?.rings);
+  convergence(result?.history||live);
+}
+function invalidate(){
+  const dirty = result || live.length;
+  result=zip=null;
+  live=[];
+  if(dirty) display();
+  $("probe").textContent="Move over the field to probe a cell";
+  status("Ready to run");
+}
+function edit(){
+  invalidate();
+  if (exemplar!=="custom") {
+    exemplar="custom";
+    $("example").value="custom";
+    $("caseTitle").textContent="Custom rotor";
+  }
+  message("Inputs changed. Run to update results.");
+}
+function station(row) {
+  const tr=document.createElement("tr");
+  row.forEach((v,i)=>{
+    const input=document.createElement("input");
+    input.type="number"; input.step="any"; input.required=true;
+    input.value=i===1?Number((v*1000).toPrecision(14)):v;
+    input.setAttribute("aria-label",["Radius fraction","Chord in mm","Twist in degrees"][i]);
+    tr.insertCell().append(input);
+  });
+  const remove=document.createElement("button");
+  remove.type="button"; remove.textContent="×"; remove.setAttribute("aria-label","Remove station");
+  remove.onclick=()=>{
+    if($("stations").rows.length<=2) return message("At least two stations are required.",true);
+    tr.remove(); edit();
+  };
+  tr.insertCell().append(remove);
+  return tr;
+}
+
+function geometry(data) {
+  $("stations").replaceChildren(...data.sections.map(station));
+  notes=data.source_notes||[];
+  $("source").textContent=notes.join(" ");
+}
+function populate(data,kind="custom") {
+  exemplar=kind;
+  $("example").value=kind;
+  $("caseTitle").textContent=data.name;
+  for(const k of keys) $(k).value=data[k];
+  $("radius").value=Number((data.radius_m*1000).toPrecision(14));
+  $("polar").value=data.polar?.map(row=>row.join(", ")).join("\n")||"";
+  geometry(data);
+  invalidate();
+  message("Ready for a new solve.");
+}
+function readCase() {
+  const inputs = Object.fromEntries(keys.map(k=>[k,$(k).valueAsNumber]));
+  const sections = [...$("stations").rows].map(row=>{
+    const [r,c,t]=[...row.querySelectorAll("input")].map(e=>e.valueAsNumber);
+    return [r,c/1000,t];
+  });
+  const text=$("polar").value.trim();
+  const polar=text?text.split(/\r?\n/).map(line=>line.split(",").map(v=>v.trim()?Number(v):NaN)):null;
+  return {...inputs, schema:"vortex.case/1", name:$("caseTitle").textContent,
+    radius_m:$("radius").valueAsNumber/1000, sections, polar, source_notes:notes};
+}
+
+async function post(path, data, signal) {
+  const resp=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(data),signal});
+  if (!resp.ok) throw new Error("Request failed ("+resp.status+").");
+  return resp;
+}
+async function parse(path, payload) {
+  const obj=await (await post(path,payload)).json();
+  if(obj.error) throw new Error(obj.error);
+  return obj;
+}
+async function run() {
+  invalidate();
+  controller=new AbortController();
+  $("progress").max=$("max_steps").valueAsNumber||1;
+  $("progress").value=0;
+  status("Solving"); message("Building grid…"); busy(true);
+  try{
+    const response=await post("/solve",readCase(),controller.signal);
+    const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer="";
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done) break;
+      buffer+=value;
+      let end;
+      while((end=buffer.indexOf("\n"))>=0){
+        const event=JSON.parse(buffer.slice(0,end));
+        buffer=buffer.slice(end+1);
+        if(event.error) throw new Error(event.error);
+        if(event.monitor){
+          $("progress").value=event.step;
+          message("Step "+event.step+" / "+$("progress").max+" · "+number(event.monitor.thrust_N,2)+" N");
+          if(live.at(-1)?.step!==event.monitor.step) {
+            live.push(event.monitor);
+            convergence(live);
+          }
+        }
+        if(event.result) {
+          result=event.result;
+          zip=event.archive;
+        }
+      }
+    }
+    if(!result) throw new Error("Connection ended before the solve completed.");
+    const s=result.summary;
+    status(s.converged?"Converged":"Step limit",s.converged);
+    message(s.converged ? "Converged in "+s.steps+" steps." : "Step limit reached. Review drift before using results.", !s.converged);
+    display();
+  } catch(e) { fail(e); }
+  finally { controller=null; busy(false); }
+}
+
+function download(name,blob){
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+  link.href=url; link.download=name; link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+async function example(kind, solve=false){
+  busy(true);
+  try{
+    const response=await fetch("/"+kind+".json");
+    populate(await response.json(),kind);
+    if(solve) await run();
+  }catch(e){fail(e);}
+  finally{busy(false);}
+}
+$("inputs").oninput=e=>{if(!["example","csvFile"].includes(e.target.id)) edit();};
+$("example").onchange=e=>example(e.target.value);
+$("form").onsubmit=e=>{e.preventDefault(); if(!controller) run();};
+$("stop").onclick=()=>controller?.abort();
+$("add").onclick=()=>{
+  const rows=$("stations").rows;
+  const read=i=>[...rows[i].querySelectorAll("input")].map(node=>node.valueAsNumber);
+  let index=1, space=0;
+  for(let i=1;i<rows.length;i++){
+    const gap=read(i)[0]-read(i-1)[0];
+    if(gap>space) { index=i; space=gap; }
+  }
+  const lo=read(index-1), hi=read(index);
+  const mid=hi.map((v,i)=>Number(((v+lo[i])/2).toPrecision(9)));
+  mid[1]/=1000;
+  rows[index].before(station(mid)); edit();
+};
+$("save").onclick=async()=>{
+  try{
+    const data=(await parse("/validate",readCase())).case;
+    download("rotor.json",new Blob([JSON.stringify(data,null,2)+"\n"],{type:"application/json"}));
+  }catch(e){ fail(e); }
+};
+$("download").onclick=()=>{
+  const bytes=Uint8Array.from(atob(zip),c=>c.charCodeAt(0));
+  download("vortex-run.zip",new Blob([bytes],{type:"application/zip"}));
+};
+for(const [button,id] of [["open","caseFile"],["import","csvFile"]]){
+  $(button).onclick=()=>$(id).click();
+  $(id).onchange=async()=>{
+    const file=$(id).files[0]; if(!file)return;
+    busy(true);
+    try{
+      if(file.size>500000) throw new Error("File exceeds the 500 kB import limit.");
+      const text=await file.text();
+      if(id==="caseFile") populate((await parse("/validate",JSON.parse(text))).case);
+      else {
+        if(file.name.toLowerCase().endsWith(".dat")) {
+          const data=await parse("/pyhyp",text);
+          $("radius").value=Number((data.radius_m*1000).toPrecision(14));
+          for(const key of ["blade_count","root_cutout","collective_deg"]) $(key).value=data[key];
+          geometry(data); edit();
+          $("caseTitle").textContent=data.name;
+        } else {
+          geometry(await parse("/stations",text)); edit();
+          $("caseTitle").textContent="KATANA station study";
+        }
+      }
+    }catch(e){ fail(e); }
+    finally { $(id).value=""; busy(false); }
+  };
+}
+$("quantity").onchange=$("vectors").onchange=()=>wake(result);
+$("radial").onchange=()=>loading(result?.rings);
+$("theme").onclick=()=>{ document.documentElement.classList.toggle("light"); plots(); };
+new ResizeObserver(plots).observe(document.querySelector("main"));
+display();
+example("hover",true);
