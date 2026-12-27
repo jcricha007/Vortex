@@ -1,0 +1,70 @@
+# Steady blade loads for ANVIL
+
+This one-way workflow builds an ANVIL solid case from a converged Vortex run. It uses ANVIL's own solid mesh, material, support and load models. Run the bridge from the Vortex checkout using a Python environment that can import the structural application `anvil.solids`. The base Vortex solver still only needs NumPy.
+
+## Reproduce the helicopter example
+
+The first two commands use the [KATANA importer](katana.md) and a local sample project. KATANA CAD dependencies are required for the STEP export. Keep the complete export folder.
+
+```sh
+python -m vortex.katana ../Katana/samples/helicopter-blade.katana --katana-root ../Katana --collective 6 --cad --out results/heli
+python -m vortex run results/heli/case.json --out results/heli-run
+python -m anvil mesh-solid examples/anvil-helicopter-mesh.json --cad results/heli/cad/geometry.step --output results/meshes --timeout 240
+```
+
+Inspect the new ANVIL mesh. In the example the blade extends along +Y, the root is the face group `ymin` and the shaft is at the origin. Substitute the generated path to `mesh.json` below. The ideal clamp, 70 GPa isotropic modulus and 0.30 Poisson ratio are **illustrative inputs for checking the transfer**. Confirm the actual mounting and material for each part.
+
+```sh
+python -m vortex.anvil results/heli-run --katana results/heli --mesh PATH/TO/mesh.json --support ymin --young-pa 70e9 --poisson .30 --max-distance .010 --out results/heli-transfer
+```
+
+For an existing unloaded ANVIL solid case use `--template PATH/TO/solid-case.json` in place of the mesh, support and material options. The bridge preserves the template restraints and material. It rejects existing point forces and surface loads. Results go to a new directory.
+
+- `solid-case.json` is a native SI ANVIL solid case. Review the model, constrained faces and applied nodal forces in ANVIL before solving.
+- `transfer.json` lists the selected stage and blade, source and target hashes, frame, support count, load counts, strip distances, force amplification and six-component balance after ANVIL readback. Keep the warnings with the model.
+
+ANVIL can also generate a CalculiX input deck for review without starting a solver.
+
+```sh
+python -m anvil export-calculix results/heli-transfer/solid-case.json --output results/decks
+```
+
+## Source and target checks
+
+Use the complete run directory or extract a workbench run ZIP. The bridge rebuilds [integrated strip loads](blade-loads.md) from the solved rings, checks the chord, pitch, stage geometry, convergence, thrust, torque and exported strip vectors, and verifies the input digests. Older 0.5.2 runs lack digests and carry an extra warning. Never add the equivalent blade-root resultants to the same case.
+
+The default is stage 1 and all its blades. Use `--stage 2` for the second disk and `--blade 1` for the first blade. Blade order follows positive azimuth in the saved case. ANVIL 0.40.0 meshes one connected solid at a time. For a multi-body STEP select the corresponding body when meshing and the matching blade when transferring. Inspect the body positions since CAD body IDs need not follow blade order.
+
+- **KATANA** requires matching STEP content, millimetre source units, project geometry, CAD pose, clocking and projected sections. The bridge subtracts the stage origin, then maps Vortex positions and air-on-blade forces to KATANA axes as (-y, x, -z). Positions are already in metres. The transform reverses handedness, so moments are recomputed by the cross product in the target frame.
+- **Other meshes** require `--vortex-frame` instead of `--katana`. Align the mesh to the global Vortex axes in metres, including any stage offset. Confirm alignment independently because these meshes have no KATANA identity check.
+
+## Mapping and limits
+
+Each strip represents a point force at a straight radial reference line. By default the candidate set is the union of named exterior face groups, excluding all nodes with any restraint. Use `--region NAME` to limit it to a blade surface. Inspect the regions and choose `--max-distance` in metres small enough to exclude adjacent parts.
+
+For each strip, the nearest 128 eligible nodes within that distance form a patch. A weighted minimum-norm solve constrains the three force components and zero added moment about the strip point. Weights are 1 / (1 + 4 d² / L²), where L is the farthest patch distance. The bridge rejects fewer than three nodes, singular or poorly conditioned patches, and a sum of nodal force magnitudes above three times the strip force magnitude. It checks equilibrium for each patch and the accumulated case about the target origin.
+
+This distribution preserves resultant forces and moments. Local stress near load patches and supports depends on the chosen distribution and restraint. The model omits chordwise pressure, sectional pitching moments, centrifugal and inertial loading, sweep and coning effects on the load line, unsteady forces, deformation feedback and fatigue. A structural solution requires a separate solver run and engineering review.
+
+## Local check
+
+With KATANA 0.7.0 and ANVIL 0.40.0 the 325 mm sample at 3,000 rpm and 6 degrees collective converged using the generic section model. A 9 mm standard mesh trial failed the native element checks. The 4.5 mm thin-feature recipe passed on the paired STEP. Mesh sizing is specific to this geometry.
+
+| Quantity | Result |
+| --- | ---: |
+| Quadratic tetrahedra | 47,493 |
+| Mesh nodes | 86,342 |
+| Clamped nodes | 100 |
+| Loaded nodes across 12 strips | 1,536 |
+| Largest nearest-node distance | 2.410 mm |
+| Largest force amplification | 1.037 or less |
+| Axial force in KATANA axes | +5.888815 N |
+| Shaft moment in KATANA axes | -0.118905 N m |
+| Maximum component force discrepancy | 6.3e-15 N or less |
+| Maximum component moment discrepancy | 2.3e-16 N m or less |
+
+An independent check of the generated `model.inp` read the node coordinates, restraints and 4,608 concentrated force components. None loaded a clamped node. Summing the formatted deck entries reproduced the source forces within 1.2e-14 N and moments within 2.9e-15 N m.
+
+These figures check software transfer for this sample. The low-Reynolds-number section data, physical loading and structural response remain unvalidated. The CalculiX solver executable was unavailable during the check.
+
+For the optional native test set `VORTEX_ANVIL_MESH` to this mesh file, `VORTEX_ANVIL_RUN` to the solved run and `VORTEX_KATANA_EXPORT` to the matching export. Run `python -m unittest tests.test_anvil` in the ANVIL environment.

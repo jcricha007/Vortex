@@ -25,6 +25,11 @@ At cut radius a, sum the forces from all strips outside the cut. The moment abou
 
 In the [800 N pair example](controls.md#simultaneous-thrust-and-torque-balance), the upper and lower blades carry −225.09 N and −174.91 N axial force per blade. Flap moments at the active roots are +162.37 and +134.54 N m. The active root is the start of aerodynamic loading. A physical grip farther inboard needs a moment translation.
 
+## ANVIL
+
+Use the [ANVIL transfer](anvil.md) to map a converged run onto named solid mesh surfaces.
+The bridge checks each strip and the assembled load case after native readback.
+
 ## Limits
 
 This transfer assumes straight radial reference lines, with equal loading on the blades of each stage. It omits chordwise pressure distribution, sectional pitching moment, mass and centrifugal loads, deflection, sweep, coning and unsteady fluctuations. Use a separate mapping and equilibrium check when transferring these data to a structural mesh. These files provide no stress, fatigue or allowable-load assessment.
