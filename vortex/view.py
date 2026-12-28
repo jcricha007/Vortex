@@ -358,6 +358,120 @@ class View:
         interactor.Start()
 
 
+class ResponseView(View):
+    """Compare undeformed and incrementally displaced quadratic blade surfaces."""
+    channels = {"magnitude_mm":"Displacement", "axial_mm":"Axial",
+                "tangent_mm":"Tangential", "radial_mm":"Radial"}
+
+    def __init__(self,volume,scale=1.,field=None,offscreen=False):
+        self.mesh = mesh = volume.mesh
+        self.field = field or "magnitude_mm"
+        data = mesh.GetPointData()
+        displacement = data.GetArray("aero_increment_m")
+        if (displacement is None or displacement.GetNumberOfComponents()!=3
+                or any(key not in volume.fields for key in self.channels) or self.field not in self.channels):
+            raise ValueError("Use a Vortex solid response with magnitude_mm, axial_mm, tangent_mm or radial_mm")
+        if not 0 <= scale <= 100:
+            raise ValueError("Choose a deformation display factor in 0-100")
+        self.scale = scale
+        rpm = []
+        for name in ("aero_rpm","preload_rpm"):
+            values = mesh.GetFieldData().GetArray(name)
+            if values is None or values.GetNumberOfTuples()!=1 or not np.isfinite(values.GetTuple1(0)):
+                raise ValueError("Missing solid speed metadata")
+            rpm.append(values.GetTuple1(0))
+        from vtk.util.numpy_support import vtk_to_numpy
+        if not all(np.isfinite(vtk_to_numpy(data.GetArray(key))).all()
+                   for key in [*self.channels,"aero_increment_m"]):
+            raise ValueError("Nonfinite response field")
+        self.ren = vtk.vtkRenderer()
+        self.ren.SetBackground(.037,.070,.118)
+        self.win = vtk.vtkRenderWindow()
+        self.win.SetWindowName("Vortex   |   Blade response")
+        self.win.SetSize(1360,850)
+        self.win.SetOffScreenRendering(offscreen)
+        self.win.AddRenderer(self.ren)
+        self.label(.04,.924,"V O R T E X    /    BLADE RESPONSE",21,(.38,.91,.82),True)
+        self.label(.04,.882,f"Aerodynamic loads   {rpm[0]:g} rpm     /     Centrifugal preload   {rpm[1]:g} rpm",17)
+        self.caption = self.label(.04,.84,"",16,(.66,.78,.9))
+        self.label(.04,.064,"1   True scale      2   5x      3   10x      4   20x      /      F   Field      B   Reference      M   Mesh      R   Reset",15)
+        self.label(.04,.03,"KATANA frame    /    +Y radial, -Z axial, -X tangential    /    Static increment from aerodynamic loads",14,(.62,.74,.86))
+        surface_filter = vtk.vtkDataSetSurfaceFilter()
+        surface_filter.SetInputData(mesh)
+        surface_filter.SetNonlinearSubdivisionLevel(1)
+        surface_filter.Update()
+        self.skin = surface_filter.GetOutput()
+        self.reference = self.actor(self.skin,(.61,.76,.88))
+        self.reference.GetProperty().SetOpacity(.28)
+        self.reference.GetProperty().SetRepresentationToWireframe()
+        self.warp = vtk.vtkWarpVector()
+        self.warp.SetInputData(self.skin)
+        self.warp.SetInputArrayToProcess(0,0,0,vtk.vtkDataObject.FIELD_ASSOCIATION_POINTS,"aero_increment_m")
+        self.normals = vtk.vtkPolyDataNormals()
+        self.normals.SetInputConnection(self.warp.GetOutputPort())
+        self.normals.SetFeatureAngle(65)
+        self.response = self.actor(self.normals.GetOutput())
+        self.response.GetProperty().SetAmbient(.44)
+        self.response.GetProperty().SetDiffuse(.68)
+        self.bar = vtk.vtkScalarBarActor()
+        self.bar.SetNumberOfLabels(6)
+        self.bar.SetLabelFormat("%.4g")
+        self.bar.SetPosition(.855,.25)
+        self.bar.SetHeight(.52)
+        self.bar.SetWidth(.125)
+        self.bar.SetTitle("mm")
+        self.bar.UnconstrainedFontSizeOn()
+        for prop in [self.bar.GetTitleTextProperty(),self.bar.GetLabelTextProperty()]:
+            prop.SetFontFamilyToArial()
+            prop.SetFontSize(16)
+            prop.ItalicOff()
+            prop.ShadowOff()
+        self.ren.AddViewProp(self.bar)
+        self.update()
+        self.reset()
+
+    def reset(self):
+        bounds = np.array([self.skin.GetBounds(), self.normals.GetOutput().GetBounds()]).reshape(2,3,2)
+        low,high = bounds[:,:,0].min(axis=0),bounds[:,:,1].max(axis=0)
+        r = np.linalg.norm(high-low)
+        center = (low+high)/2
+        camera = self.ren.GetActiveCamera()
+        camera.SetFocalPoint(*center)
+        camera.SetPosition(*(center+r*np.array([1.8,-.65,.95])))
+        camera.SetViewUp(-.62,.27,1.)
+        camera.ParallelProjectionOn()
+        camera.SetParallelScale(.415*r)
+        camera.SetWindowCenter(.13,0)
+        self.ren.ResetCameraClippingRange()
+
+    def update(self):
+        self.warp.SetScaleFactor(self.scale)
+        self.normals.Update()
+        low,high = self.mesh.GetPointData().GetArray(self.field).GetRange()
+        self.lut = colors(low,high) if high>low else colors(low-1,high+1)
+        self.paint(self.response)
+        self.bar.SetLookupTable(self.lut)
+        self.caption.SetInput(f"{self.channels[self.field]}   {low:.4g} to {high:.4g} mm     /     Shape scale   {self.scale:g}x     /     Colors at true scale")
+        self.ren.ResetCameraClippingRange()
+
+    def key(self,key):
+        key = key.lower()
+        if key in ("1","2","3","4"):
+            self.scale = (1,5,10,20)[int(key)-1]
+        elif key=="f":
+            fields = list(self.channels)
+            self.field = fields[(fields.index(self.field)+1)%len(fields)]
+        elif key=="b":
+            self.reference.SetVisibility(not self.reference.GetVisibility())
+        elif key=="m":
+            prop = self.response.GetProperty()
+            prop.SetEdgeVisibility(not prop.GetEdgeVisibility())
+        self.update()
+        if key=="r":
+            self.reset()
+        self.win.Render()
+
+
 class BladeView(View):
     """Inspect the exact full-resolution artifacts from a geometry export."""
     def __init__(self, root, offscreen=False):
@@ -448,10 +562,23 @@ def main():
     parser.add_argument("--axis", choices=["x","y","z"], default="z")
     parser.add_argument("--position", type=float, help="plane offset in metres")
     parser.add_argument("--streams", action="store_true")
+    parser.add_argument("--deform", type=float, help="show the solid response with this displacement magnification")
     args = parser.parse_args()
     try:
         if args.snapshot and (args.snapshot.exists() or args.snapshot.suffix.lower() != ".png"):
             raise ValueError("Choose a new PNG path")
+        if args.deform is not None:
+            if args.position is not None or args.streams:
+                raise ValueError("Choose the solid response or a flow slice")
+            view = ResponseView(load(args.input),args.deform,args.field,args.snapshot is not None)
+            try:
+                if args.snapshot:
+                    view.snapshot(args.snapshot)
+                else:
+                    view.interact()
+            finally:
+                view.win.Finalize()
+            return
         if (args.input / "geometry.json").is_file():
             if args.field or args.position is not None or args.streams:
                 raise ValueError("A blade assembly has no flow fields")

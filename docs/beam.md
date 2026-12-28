@@ -79,7 +79,10 @@ prestressed solid. The outputs are incremental displacements averaged over tip
 face area. The beam comparison uses the same clamp, density and elastic modulus.
 The command writes comparison.json and tips.csv. A full mesh needs several GB
 of memory. For the optional integration test set VORTEX_SOLID_TRANSFER to the
-original transfer alongside the run and export paths.
+original transfer alongside the run and export paths. To [view deformation
+in 3D](viewer.md#blade-deflection), add `--vtk`. Set VORTEX_SOLID_RESULT to the
+resulting directory to check the saved case and volume digests in the integration
+test without repeating the solve.
 
 For the KATANA helicopter example the source loads came from 3,000 rpm at
 6° collective. The mesh had 47,493 quadratic tetrahedra, 86,342 nodes and
