@@ -90,6 +90,15 @@ ids.measurementFile.files=[{name:"bench.csv",text:async()=>[
 await ids.measurementFile.onchange();
 assert.equal(ids.measurementPanel.hidden,false,ids.message.textContent);
 assert.match(ids.measurementSummary.textContent,/1 compared/);
+await ids.compareRobin.onclick();
+assert.match(ids.measurementSummary.textContent,/ROBIN reference/);
+assert.equal(ids.measurementAxis.textContent,"Speed m/s");
+assert.equal(ids.measurementRows.children.length,2);
+ids.flightFile.files=[{name:"flight.csv",text:async()=>[
+  "point,rpm,speed_m_s,tilt_deg,collective_deg,cos_deg,sin_deg,quantity,measured,uncertainty,azimuth_deg",
+  "clocked,1250,2,0,8,0,0,blade_thrust_N,300,1,90"].join("\n")}];
+await ids.flightFile.onchange();
+assert.match(ids.measurementRows.children[0].children[0].textContent,/clocked/);
 ids.closeMeasurements.onclick();
 ids.flightSpeed.value="5";ids.flightHeight.value="1";
 await ids.flightRun.onclick();

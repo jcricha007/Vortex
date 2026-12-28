@@ -182,6 +182,13 @@
               <button class="wide" type="button" id="compareFile">Test stand CSV</button>
               <input id="measurementFile" type="file" accept=".csv" hidden>
               <details>
+                <summary>Forward flight and cyclic</summary>
+                <p>Replay recorded controls on the current rotor, or use the bundled ROBIN geometry and test conditions.</p>
+                <button class="wide" type="button" id="compareRobin">ROBIN reference · 2 conditions</button>
+                <button class="wide" type="button" id="compareFlight">Flight measurements CSV</button>
+                <input id="flightFile" type="file" accept=".csv" hidden>
+              </details>
+              <details>
                 <summary>Propeller database</summary>
                 <p>Load a new single-rotor case from an r/R, c/R, beta text file, or keep the current geometry.</p>
                 <div class="pair">
@@ -348,7 +355,7 @@
         </div>
         <div class="foot" id="measurementSummary"></div>
         <div class="studyScroll"><table><thead><tr>
-          <th>Row</th><th>rpm</th><th>Pitch °</th><th>J</th><th>Quantity</th><th>Measured</th>
+            <th>Row</th><th>rpm</th><th>Pitch °</th><th id="measurementAxis">J</th><th>Quantity</th><th>Measured</th>
           <th>Predicted</th><th>Error</th><th>Bias %</th><th>Band ±</th><th>Check</th>
         </tr></thead><tbody id="measurementRows"></tbody></table></div>
         <div class="foot" id="measurementWarnings"></div>

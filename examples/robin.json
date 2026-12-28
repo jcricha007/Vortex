@@ -1,0 +1,32 @@
+{
+  "schema": "vortex.case/1",
+  "name": "ROBIN measured controls",
+  "radius_m": 0.860552,
+  "blade_count": 4,
+  "rpm": 2000,
+  "collective_deg": 10.3,
+  "axial_m_s": 0,
+  "density_kg_m3": 1.225,
+  "viscosity_m2_s": 0.0000146,
+  "speed_of_sound_m_s": 340.3,
+  "sections": [
+    [
+      0.24,
+      0.066294,
+      4.08
+    ],
+    [
+      1,
+      0.066294,
+      -2
+    ]
+  ],
+  "cells_per_radius": 24,
+  "root_cutout": 0.24,
+  "eddy_viscosity_ratio": 0.0005,
+  "max_steps": 6500,
+  "wake_enabled": false,
+  "source_notes": [
+    "Mineck and Althoff NASA TM-2000-210286. NACA 0012 approximation with -8 deg linear twist and collective at 75% R. Rigid rotor comparison only."
+  ]
+}
