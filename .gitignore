@@ -6,3 +6,5 @@ results/
 build/
 dist/
 .pytest_cache/
+integration/valinor/bin/
+integration/valinor/obj/

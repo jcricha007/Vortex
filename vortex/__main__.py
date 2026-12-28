@@ -22,6 +22,8 @@ def parser():
     ui = actions.add_parser("serve", help="local browser workbench")
     ui.add_argument("--port", type=int, default=0)
     ui.add_argument("--no-browser", action="store_true")
+    ui.add_argument("--project",type=Path,help="open a Vortex case or VALINOR project without solving")
+    ui.add_argument("--document",help="Vortex case document ID within VALINOR")
     ui.add_argument("--katana-root", type=Path, help="trusted checkout containing katana_app")
     run = actions.add_parser("run", help="one case or Cartesian sweep")
     run.add_argument("case", type=Path)
@@ -142,7 +144,10 @@ def main(argv=None):
                 from .katana import use_checkout
                 use_checkout(args.katana_root)
             from .server import serve
-            serve(args.port, not args.no_browser)
+            if args.document and not args.project:
+                raise ValueError("--document requires --project")
+            from .valinor import startup
+            serve(args.port, not args.no_browser, startup(args.project,args.document) if args.project else None)
             return 0
         return run_cases(args)
     except (OSError, ValueError, ArithmeticError, csv.Error, RecursionError) as exc:

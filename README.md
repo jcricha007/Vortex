@@ -1,6 +1,6 @@
 # Vortex
 
-**Rotor CFD for hover and axial flight** · 0.5.9 engineering preview
+**Rotor CFD for hover and axial flight** · 0.5.10 engineering preview
 
 Vortex solves the axisymmetric incompressible flow around one rotor or a coaxial pair.
 Blade elements apply thrust and torque to the grid, and the local flow feeds
@@ -20,6 +20,10 @@ spectra and shaft orders. See [wake dynamics and refinement results](docs/wake.m
 
 The browser reconstructs the mean field in 3D. The optional [VTK viewer](docs/viewer.md)
 also reads **volumetric OpenFOAM and VTK results** directly.
+
+Open **Results** to [compare steady runs and signed blade motion](docs/results.md).
+Start Vortex with a saved case or [exchange portable VALINOR project copies](integration/valinor/README.md).
+The [engineering plan](docs/roadmap.md) separates numerical checks from measurement needs.
 
 ### Check a prediction
 

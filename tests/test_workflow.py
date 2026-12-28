@@ -150,6 +150,15 @@ class ServerTests(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_saved_case_launch(self):
+        from vortex.server import install_case
+        suffix=install_case(self.server,CASE.data())
+        self.assertRegex(suffix,r"^#case=[A-Za-z0-9_-]{32}$")
+        route="/startup/"+suffix.split("=")[1]
+        self.assertEqual(Case.parse(json.loads(self.request(route)[1])),CASE)
+        self.assertEqual(self.request(route,Origin="http://other.invalid")[0],403)
+        self.assertEqual(self.request("/startup/wrong")[0],404)
+
     def test_assets_and_restricted_origin(self):
         for path in ["/", "/app.js", "/plots.js", "/scene.js", "/controls.js", "/study.js", "/style.css",
                        "/spectrum.js", "/measure.js", "/hover.json", "/propeller.json", "/coaxial.json"]:
