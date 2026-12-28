@@ -60,6 +60,14 @@ Version 0.5.10 adds [tip and pitch diagnostics](discrepancies.md),
 [blade count and section choices](optimization.md#compare-blade-counts-and-aerodynamic-profiles),
 [results comparisons](results.md) and [VALINOR exchange](../integration/valinor/README.md).
 
+Version 0.5.11 adds [low-Re interpolation comparisons](sections.md#low-reynolds-interpolation-check),
+[shaft measurements](verification.md#shaft-torque-and-power),
+[static blade tests](beam.md#static-blade-and-material-checks) and
+[matched coaxial studies](coaxial.md#compare-with-isolated-rotors).
+The [study archive](../validation/README.md) separates numerical timings,
+measurement errors and demonstrations. Keep the generic and measured
+options available until the actual blade and profile set has independent checks.
+
 ## Next engineering checks
 
 1. Compare independent ROBIN motion and inflow records with the new fit.
@@ -78,8 +86,12 @@ Version 0.5.10 adds [tip and pitch diagnostics](discrepancies.md),
 5. Compare schedules against measured power, transient torque and actuator
    rate limits. [Regenerate candidate poses](katana.md#rebuild-a-scheduled-blade),
    then verify unsampled conditions and refined solids.
-6. Register Vortex in the VALINOR development catalog and test the editor
-   lifecycle with live KATANA and ANVIL document updates.
+6. Resolve stage thrust bias on the 80 mm coaxial case. Check numerical
+   diffusion, grid alignment, actual cutout and section data separately.
+   Keep stage errors visible when their signs offset in the total.
+
+Further VALINOR hosting work is deferred while rotor verification proceeds.
+Native OpenFOAM qualification remains a separate effort.
 
 ## Development and verification
 

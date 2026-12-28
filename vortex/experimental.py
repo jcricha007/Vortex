@@ -55,13 +55,13 @@ def _csv(text, name):
         raise ValueError("Invalid measured CSV") from exc
 
 
-def _knots(a, b, law):
+def _knots(a, b, law, pieces):
     """Encode the interpolation law in ordinary log-Re tables for all readers."""
     if law == "log":
         return np.array([a, b]), np.array([0., 1.])
     if law != "inverse-sqrt":
         raise ValueError("Choose log or inverse-sqrt Reynolds interpolation")
-    levels = np.geomspace(a, b, 9)
+    levels = np.geomspace(a, b, pieces+1)
     if np.any(np.diff(np.log(levels)) <= 0):
         raise ValueError("Reynolds sweeps too close for inverse-sqrt interpolation")
     # expm1 protects near-coincident levels. The endpoints are measured.
@@ -70,12 +70,12 @@ def _knots(a, b, law):
     return levels, weights
 
 
-def _holdouts(curves, lo, hi, law="log"):
+def _holdouts(curves, lo, hi, law="log", pieces=1):
     # Evaluate only at real withheld sample angles. Use adjacent sweeps as provided.
     checks = []
     for (a,left),(level,mid),(b,right) in zip(curves,curves[1:],curves[2:]):
         points = mid[(mid[:,0]>=lo) & (mid[:,0]<=hi)]
-        levels, weights = _knots(a, b, law)
+        levels, weights = _knots(a, b, law, pieces)
         w = np.interp(math.log(level), np.log(levels), weights)
         row = dict(reynolds=level, samples=len(points), lower=a, upper=b)
         for j,key in [(1,"cl"),(2,"cd")]:
@@ -113,7 +113,10 @@ def measured(text, name, law="log"):
         raise ValueError("No common angle interval across the sweeps")
     # The union retains every original breakpoint inside the shared interval.
     angles = sorted({alpha for _,alpha,_,_ in rows if lo<=alpha<=hi})
-    n = 1 + (len(curves)-1)*(8 if law == "inverse-sqrt" else 1)
+    # Keep ordinary station campaigns within KATANA's 32-level limit.
+    # Never drop an original sweep, even if the export must be omitted.
+    pieces = max(2,min(8,31//(len(curves)-1))) if law=="inverse-sqrt" else 1
+    n = 1 + (len(curves)-1)*pieces
     if len(angles)*n>32768:
         raise ValueError("Too many distinct angles for this many sweeps")
     grid, ranges, knots = [], [], []
@@ -121,7 +124,7 @@ def measured(text, name, law="log"):
         x,cl,cd=p.T
         values = np.array([np.interp(angles,x,cl), np.interp(angles,x,cd)])
         if i:
-            levels, weights = _knots(curves[i-1][0], re, law)
+            levels, weights = _knots(curves[i-1][0], re, law, pieces)
             for level, w in zip(levels[1:], weights[1:], strict=True):
                 y = (1-w)*previous + w*values
                 knots.append(float(level))
@@ -136,9 +139,9 @@ def measured(text, name, law="log"):
     suffix = "" if law == "log" else " | inverse-sqrt Re interpolation"
     return _result(grid, f"Measured | {label} | input SHA256 {digest}{suffix}",
                    [dict(radius=0,sha256=digest)], reynolds=knots,
-                   measured_reynolds=sorted(data), interpolation=law,
+                   measured_reynolds=sorted(data), interpolation=law, subdivisions=pieces,
                    common_alpha_deg=[float(lo),float(hi)], sweeps=ranges,
-                   holdouts=_holdouts(curves,lo,hi,law), log_holdouts=_holdouts(curves,lo,hi),
+                   holdouts=_holdouts(curves,lo,hi,law,pieces), log_holdouts=_holdouts(curves,lo,hi),
                    input_points=len(rows),
                    scope="One airfoil. Linear incidence. Mach and span held constant. "
                          "Only measured_reynolds identifies test sweeps.")

@@ -64,7 +64,9 @@ coefficients have a measured comparison here.
 At 32 cells/R, upper CT was 0.005190 (−12.03%) and lower CT was
 0.004061 (+6.86%). Together they were 4.63% low. The smaller combined
 error masks the stage disagreement. The lower CT rose between 24 and 32
-cells/R after falling from 8 to 24. Do not infer grid independence or
+cells/R after falling from 8 to 24. At 40 cells/R the pair settled but
+both isolated stages reached the step limit at 9,500 and again at 10,000.
+Their ratios remain withheld. Do not infer grid independence or
 select an optimum gap from this sweep.
 
 ## Earlier hover example

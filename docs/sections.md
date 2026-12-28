@@ -111,7 +111,9 @@ python -m vortex.airfoil --measured MH32.DRG --re-law inverse-sqrt --out results
 python -m vortex.sectionstudy results/fpv results/run3000 --data filled.csv --kind measured --source "Tunnel series" --re-law inverse-sqrt --out results/sections
 ```
 
-Each interval has eight log-spaced subintervals. The saved grid and the
+Each interval has two to eight log-spaced subintervals. Vortex reduces the
+count to fit KATANA’s 32-level limit when possible. If the table still
+exceeds it, Vortex keeps the full grid and omits the KATANA CSV. The saved grid and the
 withheld check both use this approximation to preserve interchange with
 standard polar readers. Only `measured_reynolds` or `station_test_levels`
 identify test levels. No extrapolation is added. Supply a complete measured
@@ -121,7 +123,11 @@ set for each KATANA profile. The common range must cover all operating points.
 | --- | ---: | ---: | ---: |
 | MH32 | 20 | 0.01537 → 0.01534 | 0.001263 → 0.001221 |
 | S5010 | 19 | 0.01822 → 0.01716 | 0.002377 → 0.001880 |
-| E387 | 65 | 0.00718 → 0.00596 | 0.000747 → 0.000567 |
+| E387 | 65 | 0.00718 → 0.00598 | 0.000747 → 0.000570 |
+
+KATANA 0.7.0 read all three expanded grids at 25, 25 and 31 Reynolds
+levels. The largest difference over 429 interior Cl/Cd queries was
+4.45 × 10⁻¹⁶ or less. This checks exchange precision only.
 
 These profiles informed the interpolation choice. Their lowest test Re
 is 59,500. None establishes accuracy at the much lower FPV Reynolds numbers.
