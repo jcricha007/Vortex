@@ -101,3 +101,44 @@ blade. The preload sweep isolates stiffness. It does not predict flight loads at
 the lower speeds. Spin softening, large-deformation equilibrium, laminate behavior,
 grip compliance and aerodynamic feedback are omitted. Check solid mesh convergence
 and measured deflections before drawing conclusions about hardware.
+
+## Mesh refinement and solver check
+
+Repeat the same mesh, transfer and solid workflow with different target
+sizes. Preserve the original STEP, clamp, load strips, speeds and material.
+Supply at least three transfer and result directory pairs in any order.
+
+```sh
+python -m vortex.convergence --level coarse/transfer coarse/response --level middle/transfer middle/response --level fine/transfer fine/response --cross-check --out results/mesh-study
+```
+
+The command checks provenance and equilibrium residuals. It sorts by target
+size, requires increasing node and element counts, then saves mesh-study.json
+and refinement.csv. Changes are relative to the finer prediction. A near-zero
+denominator leaves the percentage empty. Check the trend at every speed.
+
+| Target size (mm) | C3D10 elements | Nodes | 0 rpm (mm) | 1500 rpm (mm) | 3000 rpm (mm) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 6.25 | 23,135 | 44,527 | −6.43427 | −4.63050 | −2.52034 |
+| 5.25 | 34,246 | 63,980 | −6.41322 | −4.61672 | −2.51369 |
+| 4.50 | 47,493 | 86,342 | −6.40554 | −4.61078 | −2.51018 |
+| 4.00 | 63,048 | 112,157 | −6.39516 | −4.60435 | −2.50732 |
+
+In the helicopter study, the last axial change was 0.162%, 0.140% and 0.114%
+respectively. All three sequences were monotone. The last change was larger
+than the previous change at zero and 1500 rpm. These values measure sensitivity
+to remeshing and load redistribution. They give no formal continuum error bound.
+
+The optional cross-check uses the coarsest mesh at zero and maximum preload.
+It differentiates quadratic cardinal polynomials, assembles isotropic stiffness
+directly from tensor products and factors the reordered band with LAPACK
+Cholesky. It shares the ANVIL geometry, constraints, load vectors, four-point
+integration rule and tip averaging with the main sparse solve. Element forces
+are reassembled to check free-node equilibrium. The largest difference between
+the two axial tip results was below 0.000001 mm. Both methods use the same
+physical assumptions. No independent experimental deflection is available.
+
+The example required 4.88 GiB for the factor band alone. The default 6 GiB
+allocation guard applies only to this band. Leave additional memory for
+the mesh, load integration and solver workspace. Omit `--cross-check` for the
+refinement report alone. Set `--band-gib` to adjust that allocation limit.
