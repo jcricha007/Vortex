@@ -25,6 +25,26 @@ experimental inputs. Follow the coefficient definitions in each study.
 Propeller CT uses rotational frequency and diameter. Rotor CT uses disk area
 and tip speed. CT/σ also divides by rotor solidity.
 
+## Rebuild the project comparison
+
+The 2,800 rpm hover point has three structural meshes. The interactive
+comparison and VALINOR receipt use the 22,168-element run. The separate
+0.5.8 hover visualization uses the 32,207-element refinement. They share
+aerodynamic inputs. Check the solid identifier as well as the input digests.
+
+To reproduce the four-document transfer, extract the following in separate
+folders and follow the [project exchange instructions](../integration/valinor/README.md).
+
+| Archive | Member |
+| --- | --- |
+| 0.5.8 Hover | `helicopter/01-hover/run/case.json` |
+| 0.5.8 Hover | `helicopter/01-hover/blade.katana` |
+| Engineering Studies | `winner47/response/comparison.json` |
+| 0.5.10 Studies | `05-results/winner47-review59.json` |
+
+The finer report is also under `winner47/finer/response/comparison.json`
+in Engineering Studies. The local checker verifies these cross-archive links.
+
 ## Inventory
 
 | Archive | Contents |

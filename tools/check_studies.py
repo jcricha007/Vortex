@@ -70,6 +70,32 @@ def recompute(report):
     return count,len(common[("camber","prop_CT")])
 
 
+def check_transfer(folder,z):
+    """Match the tested document bytes, including the selected structural refinement."""
+    with (zipfile.ZipFile(folder/"Vortex-0.5.8-Hover.zip") as hover,
+          zipfile.ZipFile(folder/"Vortex-Engineering-Studies.zip") as history):
+        source = "helicopter/01-hover/"
+        fine = hover.read(source+"response/comparison.json")
+        require(fine==history.read("winner47/finer/response/comparison.json"),
+                "Unexpected hover refinement")
+        solid = history.read("winner47/response/comparison.json")
+        review = z.read("05-results/winner47-review59.json")
+        require(json.loads(review)["solid"]==json.loads(solid) and
+                json.loads(fine)["elements"]>json.loads(solid)["elements"],
+                "Unexpected structural mesh in project review")
+        inputs = {"case.json":hover.read(source+"run/case.json"),
+                  "blade.katana":hover.read(source+"blade.katana"),
+                  "comparison.json":solid,"winner47-review59.json":review}
+        rows = json.loads(z.read("06-projects/exchange60.json"))["rows"]
+        require(len(rows)==len(inputs) and {r["name"] for r in rows}==inputs.keys(),
+                "Different project inventory")
+        for row in rows:
+            raw = inputs[row["name"]]
+            require(len(raw)==row["bytes"] and
+                    digest(raw)==row["source_sha256"]==row["retrieved_sha256"],
+                    "Document round trip differs from study archives")
+
+
 def validate(folder=FOLDER, replay=False):
     index = json.loads((folder/"index.json").read_bytes())
     files = index["archives"]
@@ -85,9 +111,7 @@ def validate(folder=FOLDER, replay=False):
         for case in load("05-results/rotor-comparison.json")["reviews"]:
             require(case["inputs_sha256"]==case["solid"]["inputs_sha256"] and
                     case["rpm"]==case["solid"]["aero_rpm"],"Unmatched structural review")
-        project = load("06-projects/exchange60.json")["rows"]
-        require(len(project)==4 and all(x["source_sha256"]==x["retrieved_sha256"] for x in project),
-                "Document round trip differs")
+        check_transfer(folder,z)
         fpv = load("01-flow/FPV/report.json")["rows"]
         require(len(fpv)==8 and all((r["status"]!="eligible" and r["reversed_strips"]>0)
                 if r["model"]=="station" else r["reversed_strips"]==0 for r in fpv),
