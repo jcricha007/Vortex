@@ -184,7 +184,9 @@
               <details>
                 <summary>Forward flight and cyclic</summary>
                 <p>Replay recorded controls on the current rotor, or use the bundled ROBIN geometry and test conditions.</p>
-                <button class="wide" type="button" id="compareRobin">ROBIN reference · 2 conditions</button>
+                <label>Pitch uncertainty ± °<input id="flightControlError" type="number" step="any" min="0" max="60" placeholder="Optional"></label>
+                <p>Test all eight combinations of collective and cyclic offsets. NASA reports ±0.5° for ROBIN.</p>
+                <button class="wide" type="button" id="compareRobin">ROBIN reference · 12 conditions</button>
                 <button class="wide" type="button" id="compareFlight">Flight measurements CSV</button>
                 <input id="flightFile" type="file" accept=".csv" hidden>
               </details>
@@ -363,6 +365,7 @@
         <div class="studyScroll"><table><thead><tr>
             <th>Row</th><th>rpm</th><th>Pitch °</th><th id="measurementAxis">J</th><th>Quantity</th><th>Measured</th>
           <th>Predicted</th><th>Error</th><th>Bias %</th><th>Band ±</th><th>Check</th>
+          <th id="measurementCorners" hidden>Pitch sensitivity</th>
         </tr></thead><tbody id="measurementRows"></tbody></table></div>
         <div class="foot" id="measurementWarnings"></div>
       </section>

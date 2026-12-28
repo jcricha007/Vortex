@@ -176,7 +176,7 @@ class Handler(BaseHTTPRequestHandler):
                             case = Case.read(HOVER.with_name("robin.json"))
                             source = "ROBIN reference"
                             text = HOVER.with_name("robin.csv").read_text(encoding="utf-8")
-                        report = compare_flight(case, text, source)
+                        report = compare_flight(case, text, source, control_error_deg=data.get("control_error_deg",0.))
                         return self.event(report=report, csv=csv_text(report["rows"]))
                     if data.get("propeller") is True:
                         from .propbench import compare as compare_prop

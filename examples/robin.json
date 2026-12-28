@@ -27,6 +27,8 @@
   "max_steps": 6500,
   "wake_enabled": false,
   "source_notes": [
-    "Mineck and Althoff NASA TM-2000-210286. NACA 0012 approximation with -8 deg linear twist and collective at 75% R. Rigid rotor comparison only."
+    "Mineck and Althoff NASA TM-2000-210286, Table 4. https://ntrs.nasa.gov/citations/20000057579",
+    "Nominal 2000 rpm and speed from reported advance ratio. Additive cosine = -A1, sine = -B1, positive forward tilt = -shaft angle.",
+    "NACA 0012 approximation with -8 deg linear twist and collective at 75% R. Rigid rotor comparison only."
   ]
 }

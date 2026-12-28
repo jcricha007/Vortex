@@ -48,7 +48,51 @@ class ForwardTests(unittest.TestCase):
         c = Case.read("examples/robin.json")
         data = Path("examples/robin.csv").read_text()
         r = compare(c,data,"ROBIN")
-        self.assertAlmostEqual(r["points"]["ROBIN-0151"]["summary"]["advance_ratio"],.151,places=3)
-        self.assertAlmostEqual(r["rows"][1]["predicted"],.0110854,places=6)
-        self.assertGreater(r["rows"][1]["bias_pct"],70.)
-        self.assertTrue(r["points"]["ROBIN-0151"]["warnings"])
+        self.assertEqual(len(r["points"]),12)
+        self.assertEqual(r["statistics"]["CT_per_sigma"]["count"],8)
+        self.assertEqual([row["status"] for row in r["rows"]],["compared"]*8+["review"]+["failed"]*3)
+        self.assertTrue(all(row["predicted"] is None and "Mach" in row["warnings"]
+                            for row in r["rows"][-3:]))
+        self.assertEqual(r["rows"][4]["measured"],.0649)
+        self.assertEqual(r["rows"][7]["measured"],.0656)
+        self.assertAlmostEqual(r["points"]["ROBIN-051-mid"]["summary"]["freestream_advance_ratio"],.051)
+        s = r["points"]["ROBIN-151-mid"]["summary"]
+        self.assertAlmostEqual(s["freestream_advance_ratio"],.151)
+        self.assertLess(s["advance_ratio"],s["freestream_advance_ratio"])
+        self.assertAlmostEqual(s["CT"],.0110857,places=6)
+        self.assertGreater(r["rows"][7]["bias_pct"],70.)
+
+    def test_pitch_sensitivity(self):
+        from pathlib import Path
+        c = Case.read("examples/robin.json")
+        lines = Path("examples/robin.csv").read_text().splitlines()
+        data = csv(lines[5],lines[8],lines[9],lines[-1])
+        ref = compare(c,data,"nominal")
+        r = compare(c,data,"perturbed",control_error_deg=.5)
+        self.assertEqual(ref["statistics"],r["statistics"])
+        self.assertEqual([row["corner_count"] for row in r["rows"]],[8,6,0,0])
+        self.assertAlmostEqual(r["rows"][0]["corner_min"],.10409,places=5)
+        self.assertAlmostEqual(r["rows"][1]["corner_max"],.12050,places=5)
+        self.assertIsNone(r["rows"][2]["corner_min"])
+        self.assertEqual(r["points"]["ROBIN-232-high"]["control_corners"],[])
+        corners = r["points"]["ROBIN-151-mid"]["control_corners"]
+        self.assertEqual(sum(p["status"]=="review" for p in corners),2)
+
+    def test_pitch_sensitivity_channels(self):
+        from unittest.mock import patch
+        from vortex.forward import _replay
+        data = csv("a,1250,2,0,8,0,0,Mx_Nm,-18,1,",
+                   "a,1250,2,0,8,0,0,blade_thrust_N,300,,90")
+        with patch("vortex.forward._replay",wraps=_replay) as run:
+            rows = compare(self.c,data,"channels",24,control_error_deg=.1)["rows"]
+            self.assertEqual(run.call_count,9)
+        for row in rows:
+            self.assertEqual(row["corner_count"],8)
+            self.assertLess(row["corner_min"],row["predicted"])
+            self.assertGreater(row["corner_max"],row["predicted"])
+        for invalid in [-1,True,float("nan"),61]:
+            with self.assertRaises(ValueError):
+                compare(self.c,data,"invalid",control_error_deg=invalid)
+        out = compare(self.c,data,"invalid pitch",24,control_error_deg=60.)
+        self.assertEqual(out["rows"][0]["corner_count"],0)
+        self.assertIsNone(out["rows"][0]["corner_max"])

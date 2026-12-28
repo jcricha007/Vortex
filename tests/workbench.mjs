@@ -93,12 +93,19 @@ assert.match(ids.measurementSummary.textContent,/1 compared/);
 await ids.compareRobin.onclick();
 assert.match(ids.measurementSummary.textContent,/ROBIN reference/);
 assert.equal(ids.measurementAxis.textContent,"Speed m/s");
-assert.equal(ids.measurementRows.children.length,2);
+assert.equal(ids.measurementRows.children.length,12);
+assert.match(ids.measurementSummary.textContent,/8 compared/);
+assert.match(ids.measurementSummary.textContent,/1 for review · 3 failed/);
+assert.equal(ids.measurementCorners.hidden,true);
+ids.flightControlError.value="0.1";
 ids.flightFile.files=[{name:"flight.csv",text:async()=>[
   "point,rpm,speed_m_s,tilt_deg,collective_deg,cos_deg,sin_deg,quantity,measured,uncertainty,azimuth_deg",
   "clocked,1250,2,0,8,0,0,blade_thrust_N,300,1,90"].join("\n")}];
 await ids.flightFile.onchange();
 assert.match(ids.measurementRows.children[0].children[0].textContent,/clocked/);
+assert.equal(ids.measurementCorners.hidden,false);
+assert.match(ids.measurementRows.children[0].children.at(-1).textContent,/8\/8/);
+ids.flightControlError.value="";
 ids.closeMeasurements.onclick();
 ids.flightSpeed.value="5";ids.flightHeight.value="1";
 await ids.flightRun.onclick();
