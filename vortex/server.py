@@ -157,6 +157,14 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if self.path == "/schedule":
                     from .schedule import schedule,table
+                    if "designs" in data:
+                        from .design import study as compare_designs, points
+                        report = compare_designs(case,data.get("plan"),data["designs"],emit=self.event)
+                        trials = points(report)
+                        best = report["best"]
+                        return self.event(report=report,design_csv=table(report["rows"]),
+                                          csv=table(trials) if trials else None,
+                                          controls=table(report["studies"][best-1]["selected"]) if best else None)
                     report = schedule(case,data.get("plan"),emit=self.event)
                     return self.event(report=report,csv=table(report["rows"]+report["verification"]),
                                       controls=table(report["selected"]) if report["selected"] else None)

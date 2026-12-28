@@ -99,6 +99,48 @@ trials.csv for each rejection, schedule.json for both passes and controls.csv
 for the accepted settings. In the workbench, **Load** restores a single
 selected condition for a new solve.
 
+## Compare blade designs
+
+Enable **Compare blade designs** within the schedule panel. Each line
+adds root chord scale, tip chord scale and tip twist increment in degrees.
+The baseline is included automatically. The browser uses projected radial
+stations with a filled symmetric 12% section. For native KATANA polygons use
+the CLI with the original unmodified CAD export directory.
+
+```sh
+python -m vortex.design examples/propeller.json examples/schedule.json examples/designs.json --out results/design
+python -m vortex.design results/heli-run/case.json heli-schedule.json heli-designs.json --katana results/heli --out results/heli-design
+```
+
+Each geometry gets its own schedule search. At every aerodynamically
+eligible point Vortex integrates one blade's strip loads, applies them to
+the [rotating beam](beam.md), and checks the structural limits before
+building the path. The verification grid uses its own aerodynamic loads.
+The speed grid and command limits remain common to all designs. Each
+accepted schedule competes on upper shaft energy, then blade mass. A
+Pareto design has no competitor that reduces energy or mass without
+increasing the other. The search allows up to 23 additional variants and
+192 total search trims.
+
+Supply Young's modulus along the span, density and at least one limit in
+the beam object. The CLI accepts blade mass in kg, maximum resultant
+transverse displacement in m, absolute normal stress in Pa, resultant
+grip moment in N m and root tension in N. Check examples/designs.json
+for the input names. Add `max_grip_moment_nm`, `max_root_tension_N` or a
+support position `grip_m` as needed. The support defaults to the active
+root. Beam warnings about excessive displacement or slope disqualify
+the point. Stress here is a sampled beam normal stress, with no local
+stress concentration, shear failure or fatigue assessment.
+
+The native path verifies the original STEP, blade pose and assembly.
+It scales section polygons at constant thickness ratio and rotates them
+through the local pitch change. This estimates new shapes before CAD
+regeneration. Blade reference lines remain straight. Flow does not respond
+to elastic displacement. Inspect designs.csv for the trade, points.csv
+for rejected controls, design.json for detailed results and controls.csv
+for the accepted schedule. Regenerate altered shapes and check material,
+polar and solid-mesh assumptions before using a result.
+
 ## Decision rules
 
 The optimizer minimizes total shaft power subject to the limits, using the worst upper bound for an envelope. Starting with the original case, it tests positive and negative coordinate moves at half of each allowed span. It adopts the best improving move, or halves the step if none improves. The search stops when it reaches the budget or the next step drops below 1/128 of the span. It skips duplicates and records invalid inputs. While searching for a feasible point it minimizes summed relative limit violations at the worst condition. It applies the [operating study](studies.md) checks, including convergence, powered operation, reversed disk flow, polar bounds and confidence.
