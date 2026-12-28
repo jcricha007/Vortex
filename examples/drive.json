@@ -1,0 +1,10 @@
+{
+  "inertia_kg_m2": 0.0001,
+  "rpm_rate_s": 2200,
+  "pitch_rate_deg_s": 15,
+  "rpm_tau_s": 0.09,
+  "pitch_tau_s": 0.06,
+  "drive_Nm": 0.10,
+  "brake_Nm": 0.04,
+  "step_s": 0.002
+}

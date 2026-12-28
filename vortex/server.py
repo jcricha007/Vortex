@@ -157,16 +157,25 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if self.path == "/schedule":
                     from .schedule import schedule,table
+                    def response(report,**files):
+                        if data.get("drive") is not None:
+                            from .transient import replay
+                            try:
+                                transient = replay(report,data["drive"])
+                                files.update(drive_csv=table(transient.pop("trace")),transient=transient)
+                            except (ValueError,ArithmeticError) as exc:
+                                files.update(transient_error=str(exc))
+                        return self.event(report=report,**files)
                     if "designs" in data:
                         from .design import study as compare_designs, points
                         report = compare_designs(case,data.get("plan"),data["designs"],emit=self.event)
                         trials = points(report)
                         best = report["best"]
-                        return self.event(report=report,design_csv=table(report["rows"]),
+                        return response(report,design_csv=table(report["rows"]),
                                           csv=table(trials) if trials else None,
                                           controls=table(report["studies"][best-1]["selected"]) if best else None)
                     report = schedule(case,data.get("plan"),emit=self.event)
-                    return self.event(report=report,csv=table(report["rows"]+report["verification"]),
+                    return response(report,csv=table(report["rows"]+report["verification"]),
                                       controls=table(report["selected"]) if report["selected"] else None)
                 if self.path == "/optimize":
                     from .optimize import optimize
