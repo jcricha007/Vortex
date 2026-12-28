@@ -8,7 +8,7 @@ import numpy as np
 from vortex.case import Case
 from vortex.flight import analyze
 from vortex.forward import compare
-from vortex.motion import gradient
+from vortex.motion import gradient,peak_tip_speed
 
 
 class MotionTests(unittest.TestCase):
@@ -33,6 +33,30 @@ class MotionTests(unittest.TestCase):
         self.assertAlmostEqual(a[18]["flap_deg"],4.)
         self.assertAlmostEqual(a[0]["flap_rate_rad_s"],self.c.omega*math.radians(3))
         self.assertAlmostEqual(a[0]["flap_rate_rad_s"],-b[0]["flap_rate_rad_s"])
+
+    def test_advancing_tip_limit_between_samples(self):
+        c = replace(self.c,phase_deg=7.5)
+        r = analyze(c,35,samples=24)["summary"]
+        exact = math.hypot(c.tip_speed+35,r["induced_m_s"])/c.speed_of_sound_m_s
+        self.assertAlmostEqual(r["advancing_tip_mach"],exact)
+        with self.assertRaisesRegex(ValueError,"Mach"):
+            analyze(replace(c,speed_of_sound_m_s=331.),35,samples=24)
+
+    def test_continuous_tip_peak(self):
+        t = np.arange(65536)*(2*math.pi/65536)
+        x,y = np.cos(t),np.sin(t)
+        for sign in (-1,1):
+            c = replace(self.c,rotation=sign,axial_m_s=2.)
+            for v,induced,kx,flap in [(0,3,0,[1,0,0]),(25,5,1.2,[0,0,0]),
+                                      (0,3,0,[0,0,5]),(11,9,.75,[3,-6,4])]:
+                angles = np.deg2rad(flap)
+                cone,b,d = angles
+                rate = sign*c.omega*(d*x-b*y)
+                normal = c.axial_m_s+induced*(1+kx*x)+c.radius_m*rate+v*x*(cone+b*x+d*y)
+                dense = np.hypot(c.tip_speed+sign*v*y,normal).max()
+                peak = peak_tip_speed(c,v,induced,kx,angles)
+                self.assertGreaterEqual(peak+1e-10,dense)
+                self.assertAlmostEqual(peak,dense,places=6)
 
     def test_central_hinge(self):
         model = dict(inflow="linear",inertia_kg_m2=.04)
