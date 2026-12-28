@@ -10,6 +10,7 @@ from .anvil import read_run, verify_export
 from .case import number
 from .output import csv_text
 from .surface import assembly, analytic, rotate
+from . import structure
 
 
 def properties(points):
@@ -69,7 +70,7 @@ def _mesh(span, profiles, grip, loads, divisions):
     return x, (1-t)*profiles[i-1]+t*profiles[i]
 
 
-def solve(span, profiles, grip, loads, young, density, omega, divisions=32):
+def solve(span, profiles, grip, loads, young, density, omega, divisions=32, *, grip_stiffness=None):
     """Hermite beam elements. Each force row is radius, tangential force, axial force."""
     young, density = number(young, "Young modulus"), number(density, "density")
     grip, omega = number(grip, "clamp radius"), number(omega, "angular speed")
@@ -106,11 +107,17 @@ def solve(span, profiles, grip, loads, young, density, omega, divisions=32):
             local += length*w*(young*np.kron(np.outer(bend,bend), inertia)
                                + axial*np.kron(np.outer(slope,slope), np.eye(2)))
     displacement = np.zeros(ndof)
-    displacement[4:] = np.linalg.solve(matrix[4:,4:], rhs[4:])
+    springs = structure.grip(grip_stiffness)
+    start = 2 if springs else 4
+    if springs:
+        matrix[2:4,2:4] += np.diag(springs[::-1])
+    displacement[start:] = np.linalg.solve(matrix[start:,start:], rhs[start:])
     residual = matrix @ displacement - rhs
     if (not np.isfinite(residual).all()
-            or abs(residual[4:]).max() > 1e-5*max(1., abs(rhs).max())):
+            or abs(residual[start:]).max() > 1e-5*max(1., abs(rhs).max())):
         raise ValueError("Poorly conditioned beam. Check section thickness and station spacing")
+    if springs:
+        residual[2:4] -= displacement[2:4]*springs[::-1]
     rows = []
     state = displacement.reshape(-1,4)
     for i, r in enumerate(x):
@@ -129,7 +136,8 @@ def solve(span, profiles, grip, loads, young, density, omega, divisions=32):
     if ratio > .05 or slope_max > .1:
         warnings.append("Small deflection or slope threshold exceeded. Use a nonlinear analysis.")
     return dict(schema="vortex.beam/1", young_pa=young, density_kg_m3=density, omega_rad_s=omega,
-                elements=len(x)-1, grip_m=grip, modeled_mass_kg=float(mass), root_tension_N=float(tension[0]),
+                elements=len(x)-1, grip_m=grip, grip_Nm_rad=springs,
+                modeled_mass_kg=float(mass), root_tension_N=float(tension[0]),
                 reaction_tangent_N=float(residual[0]), reaction_axial_N=float(residual[1]),
                 reaction_flap_Nm=float(-residual[3]), reaction_edge_Nm=float(residual[2]),
                 bending_potential_J=float(.5*(displacement @ rhs)), peak_slope=slope_max,
@@ -137,8 +145,9 @@ def solve(span, profiles, grip, loads, young, density, omega, divisions=32):
 
 
 def analyze(run, *, katana=None, rectangle=None, stage=1, blade=1, grip_m=None,
-            young_pa, density, divisions=32, preload_rpm=None):
+            young_pa, density, divisions=32, preload_rpm=None, grip=None):
     rotor, _, strips, meta = read_run(run, stage, blade)
+    stiffness = grip
     grip = rotor.root*rotor.radius_m if grip_m is None else number(grip_m, "clamp radius")
     if grip > rotor.root*rotor.radius_m+1e-10:
         raise ValueError("The clamp cannot exclude an active strip")
@@ -173,13 +182,14 @@ def analyze(run, *, katana=None, rectangle=None, stage=1, blade=1, grip_m=None,
     rpm = rotor.rpm if preload_rpm is None else number(preload_rpm, "preload rpm")
     if not 0 <= rpm <= 100000:
         raise ValueError("Invalid centrifugal preload speed")
-    report = solve(span, profiles, grip, loads, young_pa, density, rpm*math.pi/30, divisions)
+    report = solve(span, profiles, grip, loads, young_pa, density, rpm*math.pi/30, divisions,
+                   grip_stiffness=stiffness)
     report.update(aero_rpm=rotor.rpm, preload_rpm=rpm)
     if rpm != rotor.rpm:
         report["warnings"].append("Aerodynamic strip loads held fixed as centrifugal preload changes.")
     report.update(stage=stage, blade=blade, section_model=source, katana=receipt,
                   inputs_sha256=meta["inputs_sha256"], rotor=rotor.name,
-                  scope="Linear straight solid beam, fixed clamp, steady aerodynamic loads, centrifugal tension.")
+                  scope="Linear straight solid beam, fixed grip translation, steady aerodynamic loads, centrifugal tension.")
     report["warnings"].extend(meta["warnings"])
     return report
 
@@ -190,6 +200,7 @@ def main():
     parser.add_argument("--young-pa", type=float, required=True)
     parser.add_argument("--density", type=float, required=True, help="homogeneous solid density in kg/m3")
     parser.add_argument("--grip-m", type=float, help="clamp radius, default active root")
+    parser.add_argument("--grip",type=float,nargs=2,metavar=("FLAP","EDGE"),help="N m/rad")
     parser.add_argument("--katana", type=Path, help="matching CAD export directory")
     parser.add_argument("--rectangle", type=float, nargs=2, help="tangential width and axial height in m")
     parser.add_argument("--stage", type=int, default=1)

@@ -16,6 +16,7 @@ from .case import number
 from .inertia import body_loads
 from .output import csv_text
 from .transfer import balance, in_frame
+from . import structure
 
 
 def _geometry(mesh):
@@ -43,11 +44,11 @@ def _strain(g):
     return b
 
 
-def _matrix(case, free, preload=None):
+def _matrix(case, free, preload=None, stiffness=None):
     """Four-point C3D10 material matrix or initial-stress stiffness for unit preload."""
     from scipy.sparse import coo_matrix, eye, kron
     from anvil.solids import elasticity
-    c = elasticity(case.material)
+    c = elasticity(case.material) if stiffness is None else stiffness
     geometric = preload is not None
     width = 10 if geometric else 30
     size = len(case.mesh.nodes)*(1 if geometric else 3)
@@ -78,7 +79,7 @@ def _matrix(case, free, preload=None):
     m = m+m.T
     if geometric:
         m = kron(m,eye(3),format="csr")
-    return m[free,:][:,free].tocsc()
+    return m.tocsc() if free is None else m[free,:][:,free].tocsc()
 
 
 def _solve(matrix, loads):
@@ -105,7 +106,7 @@ def _tip(mesh):
     return weights/weights.sum()
 
 
-def responses(case, density, speeds, progress=None, capture=None):
+def responses(case, density, speeds, progress=None, capture=None, *, grip=None, orthotropic=None):
     """Static solid increments. Vary centrifugal prestress with fixed aerodynamic force."""
     from anvil.solids import applied_forces
     mesh = case.mesh
@@ -120,24 +121,41 @@ def responses(case, density, speeds, progress=None, capture=None):
     body, audit = body_loads(mesh,density,spins[-1]*math.pi/30,[0.,0.,0.])
     if progress:
         progress("Assembling quadratic elements")
-    elastic = _matrix(case,free.ravel())
+    k = structure.grip(grip)
+    c = None if orthotropic is None else structure.material(orthotropic)
+    if k:
+        p,spring = structure.coupling(mesh,free,k)
+    def matrix(preload=None):
+        m = _matrix(case,None if k else free.ravel(),preload,c)
+        if not k:
+            return m
+        reduced = (p.T @ m @ p).tocsc()
+        return reduced+spring if preload is None else reduced
+    def force(load):
+        return p.T @ load.ravel() if k else load[free]
+    def expand(q):
+        if k:
+            return (p @ q).reshape(-1,3)
+        result = np.zeros_like(body)
+        result[free] = q
+        return result
+    elastic = matrix()
     if progress:
         progress(f"Solving {elastic.shape[0]} free degrees of freedom")
-    both, residuals = _solve(elastic,np.column_stack((aero[free],body[free])))
-    static = np.zeros_like(body)
-    static[free] = both[:,1]
-    geo = _matrix(case,free.ravel(),static) if spins[-1] else None
+    load = force(aero)
+    both, residuals = _solve(elastic,np.column_stack((load,force(body))))
+    static = expand(both[:,1])
+    geo = matrix(static) if spins[-1] else None
     rows=[]
     for rpm in spins:
         if progress:
             progress(f"Evaluating {rpm:g} rpm preload")
         if rpm:
             fraction = (rpm/spins[-1])**2
-            u, residual = _solve(elastic+fraction*geo,aero[free])
+            u, residual = _solve(elastic+fraction*geo,load)
         else:
             fraction, u, residual = 0., both[:,0], residuals[0]
-        field = np.zeros_like(body)
-        field[free] = u
+        field = expand(u)
         if capture:
             capture(mesh,rpm,field,static*fraction)
         # The KATANA radial axis is +Y. Tangential and axial directions are -X and -Z.
@@ -145,12 +163,19 @@ def responses(case, density, speeds, progress=None, capture=None):
         rows.append(dict(preload_rpm=rpm,solid_axial_m=float(-z),solid_tangent_m=float(-x),
                          solid_radial_m=float(y),centrifugal_N=float(body[:,1].sum()*fraction),
                          preload_tip_radial_m=float((tip @ static)[1]*fraction),
-                         residual=float(residual),aero_work_J=float(.5*(u @ aero[free]))))
-    return dict(nodes=len(mesh.nodes),elements=len(mesh.tetrahedra),free_dofs=int(free.sum()),
+                         residual=float(residual),aero_work_J=float(.5*(u @ load))))
+        if k:
+            rows[-1].update(grip_x_rad=float(u[-2]),grip_z_rad=float(u[-1]),
+                            grip_energy_J=float(.5*np.dot(k,u[-2:]**2)),
+                            preload_grip_x_rad=float(fraction*both[-2,1]),
+                            preload_grip_z_rad=float(fraction*both[-1,1]))
+    return dict(nodes=len(mesh.nodes),elements=len(mesh.tetrahedra),free_dofs=int(elastic.shape[0]),
+                grip_Nm_rad=k,orthotropic=orthotropic,
                 mass_kg=audit["mass_kg"],preload_residual=float(residuals[1]),rows=rows)
 
 
-def compare(run, katana, transfer, density, speeds, divisions=64, progress=None, capture=None):
+def compare(run, katana, transfer, density, speeds, divisions=64, progress=None, capture=None,
+            *,grip=None,orthotropic=None):
     """Match a single uncombined ANVIL transfer to the steady aerodynamic run."""
     audit = json.loads((transfer/"transfer.json").read_bytes())
     raw = (transfer/"solid-case.json").read_bytes()
@@ -180,9 +205,12 @@ def compare(run, katana, transfer, density, speeds, divisions=64, progress=None,
     young = case.material.young_modulus_pa
     if not isinstance(speeds,(list,tuple)) or not 1<=len(speeds)<=16:
         raise ValueError("Supply one to sixteen preload speeds")
-    beams = {rpm:analyze(run,katana=katana,young_pa=young,density=density,grip_m=0.,
+    if orthotropic is not None:
+        structure.material(orthotropic)
+    span_young = young if orthotropic is None else orthotropic["E_pa"][1]
+    beams = {rpm:analyze(run,katana=katana,young_pa=span_young,density=density,grip_m=0.,grip=grip,
                          divisions=divisions,preload_rpm=rpm) for rpm in speeds}
-    result = responses(case,density,speeds,progress,capture)
+    result = responses(case,density,speeds,progress,capture,grip=grip,orthotropic=orthotropic)
     for row in result["rows"]:
         beam = beams[row["preload_rpm"]]
         row.update(beam_root_tension_N=beam["root_tension_N"],beam_mass_kg=beam["modeled_mass_kg"])
@@ -198,6 +226,12 @@ def compare(run, katana, transfer, density, speeds, divisions=64, progress=None,
                   balance=check,young_pa=young,poisson=case.material.poisson_ratio,density_kg_m3=density,
                   aero_rpm=rotor.rpm,divisions=divisions,warnings=meta["warnings"],
                   scope="ANVIL C3D10, SciPy static solve with initial stress. Fixed aero. Tip face mean.")
+    result["beam_span_modulus_pa"] = span_young
+    if orthotropic is not None:
+        result["warnings"].append("Solid uses orthotropic constants. Beam uses span modulus only.")
+    if grip and any(math.hypot(row["grip_x_rad"]+row["preload_grip_x_rad"],
+                              row["grip_z_rad"]+row["preload_grip_z_rad"])>.1 for row in result["rows"]):
+        result["warnings"].append("Grip rotation exceeds 0.1 rad. Check nonlinear response.")
     return result
 
 
@@ -208,6 +242,8 @@ def main():
     p.add_argument("--density",required=True,type=float)
     p.add_argument("--speeds",nargs="+",required=True,type=float)
     p.add_argument("--divisions",type=int,default=64)
+    p.add_argument("--grip",type=float,nargs=2,metavar=("FLAP","EDGE"),help="N m/rad")
+    p.add_argument("--orthotropic",type=Path,help="local engineering constants JSON")
     p.add_argument("--vtk",action="store_true",help="write a quadratic volume with displacement at each speed")
     p.add_argument("--out",required=True,type=Path)
     args = vars(p.parse_args())
@@ -222,6 +258,10 @@ def main():
         if export_fields:
             import vtk
             from .displacement import write_response
+        if args["orthotropic"] is not None:
+            args["orthotropic"] = json.loads(args["orthotropic"].read_text(encoding="utf-8-sig"))
+            if not isinstance(args["orthotropic"],dict):
+                raise ValueError("Choose an engineering constants object")
         r = compare(**args,progress=lambda s:print(s,flush=True),capture=capture if export_fields else None)
         out.mkdir(parents=True)
         if export_fields:
