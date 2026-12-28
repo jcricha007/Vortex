@@ -33,6 +33,41 @@ python -m vortex.airfoil --xfoil low.pol medium.pol high.pol --out results/xfoil
 
 The generated Vortex grid uses log-Re interpolation and flags out-of-range queries. The KATANA CSV preserves all supplied Reynolds bounds and repeats the Mach-independent values at the Mach endpoints. The builder omits the KATANA CSV when the expanded grid exceeds KATANA's dimensions. With the FPV sample, five stations and five Reynolds levels, the native KATANA interpolator agreed with Vortex at three interior points to within 1e-12. This checks data exchange only.
 
+## Compute KATANA station polars
+
+With optional [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil) in the
+active environment, use the original KATANA CAD export directory and its
+converged runs. This example requests additional incidence coverage so the
+new loading can move the operating point.
+
+```sh
+python -m vortex.sectionmodel results/fpv results/run3000 results/run2400 results/run4500 --alpha -12 12 --replay --out results/profile-study
+```
+
+The generator verifies each unposed station against its CAD digest and
+normalizes by local chord. It retains the actual thickness and trailing
+edge. By default it evaluates the medium and small networks at Mach zero
+and Ncrit 9. Select another pair with `--models` or change `--ncrit` for
+an appropriate tunnel condition. The first supplies Cl and Cd. The grid
+keeps the lower confidence of each pair. A confidence value estimates
+model behavior and cannot establish physical accuracy. Both networks
+share the same underlying approach.
+
+Inspect models.csv for paired predictions and original request membership,
+model.json for geometry fingerprints and disagreements, and replay.csv for
+the new operating envelope. case.json applies the computed grid to the first
+run. Import grid.csv in the workbench only for the corresponding geometry.
+Review any local reverse flow, clamping or low confidence before using
+these results in design studies.
+
+The KATANA 0.7.0 FPV example with NeuralFoil 0.4.9 produced 750 rows at five
+stations, six Reynolds numbers and 25 angles. Two of the original 150 queries
+and 66 of the expanded 750 were below 0.8 confidence. At Re 10,533 and 3°,
+the medium model gave Cl/Cd pairs 0.0495/0.0473 at 47% span and
+0.0979/0.0433 at 81%. At 12 cells/R the three replays covered all strip
+queries but had local reversed flow at 95.8% span. The 2,400 rpm run also
+had low interpolated confidence. All three remain under review.
+
 ## Measured low-Reynolds polars
 
 Import a UIUC LSAT drag file (.DRG or .txt) or a single-profile CSV with header
