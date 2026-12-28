@@ -345,9 +345,14 @@
               <label class="wide"><input id="schDesign" type="checkbox"> Compare blade designs</label>
               <div id="schDesignInputs" hidden>
                 <p>Include the original blade and one variant per line. The beam assumes solid NACA 0012 sections. Use the CLI with the original CAD for a KATANA blade.</p>
-                <label class="wide">Root chord ×, tip chord ×, tip twist Δ°
-                  <textarea id="schVariants" rows="3" placeholder="1, 1.25, 0&#10;1, 0.9, -0.5"></textarea>
+                <label class="wide">Root chord ×, tip chord ×, tip twist Δ°, optional blades and airfoil
+                  <textarea id="schVariants" rows="3" placeholder="1, 1.25, 0&#10;1, 0.9, -0.5, 3, ClarkY"></textarea>
                 </label>
+                <label class="wide">Named airfoils · optional JSON
+                  <textarea id="schAirfoils" rows="2" placeholder='{"Sample":{"source":"Illustration","zero_lift_deg":[[0.5,-1]]}}'></textarea>
+                </label>
+                <label class="wide">All blades, maximum g <input id="schRotorMass" type="number" min="0" step="any"></label>
+                <p>Airfoils change lift and drag inputs only. Mass excludes hub hardware.</p>
                 <p>Replace the example material with the spanwise properties. Enter at least one limit. Leave both grip fields empty for a rigid clamp.</p>
                 <div class="pair">
                   <label>Span E · GPa<input id="schE" type="number" value="70" step="any"></label>
@@ -481,7 +486,7 @@
         <div class="foot" id="driveStatus" hidden></div>
         <button id="driveCSV" hidden>Response CSV</button>
         <div id="schDesignTable" class="studyScroll" hidden><table><thead><tr>
-          <th>Design</th><th>Root ×</th><th>Tip ×</th><th>Twist Δ°</th><th>Blade g</th>
+          <th>Design</th><th>Root ×</th><th>Tip ×</th><th>Twist Δ°</th><th>Blades</th><th>Airfoil</th><th>Set g</th><th>Blade g</th>
           <th>Max mm</th><th>Max MPa</th><th>Elastic °</th><th>Upper Wh</th><th>Selection</th>
         </tr></thead><tbody id="schDesignRows"></tbody></table></div>
         <div class="studyScroll"><table><thead><tr>

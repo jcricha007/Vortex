@@ -1,0 +1,31 @@
+{
+  "rpms": [
+    4800
+  ],
+  "collective_deg": [
+    -4.0,
+    5.0
+  ],
+  "tolerance_N": 0.005,
+  "max_power_W": 55,
+  "max_tip_mach": 0.3,
+  "thrust_pct": 1,
+  "power_pct": 0.5,
+  "max_rpm_step": 250,
+  "max_pitch_step_deg": 3,
+  "verify_cells_per_radius": 20,
+  "conditions": [
+    {
+      "axial_m_s": 4.5,
+      "density_kg_m3": 1.25,
+      "thrust_N": 3.8,
+      "duration_s": 30
+    },
+    {
+      "axial_m_s": 5.5,
+      "density_kg_m3": 1.19,
+      "thrust_N": 3.8,
+      "duration_s": 60
+    }
+  ]
+}

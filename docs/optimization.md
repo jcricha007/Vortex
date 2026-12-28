@@ -311,3 +311,28 @@ on model bias, and leaves the original search winner unchanged.
 For the example at the original operating condition, 16, 20 and 24 cells/R with
 an assumed 0.1% error per reading give a saving range of −0.0128 to +0.1405 W.
 The nominal 0.0646 W saving is unresolved even before allowing for airfoil uncertainty.
+
+## Compare blade counts and aerodynamic profiles
+
+```sh
+python -m vortex.design examples/propeller.json examples/family-schedule.json examples/rotor-family.json --out results/family
+```
+
+Vary blade_count and airfoil alongside the root and tip chord scales and
+twist. The original configuration remains design 1. A named airfoil needs
+a source and a single polar, polar_grid or zero_lift_deg curve. The last
+option changes the lift reference while retaining generic drag. The
+illustrative MildCamber curve has no experimental basis. All variants
+repeat the same requested duty cycle with independent control trim and
+finer-grid checks when enabled.
+
+In **Compare blade designs**, a fourth column sets blade count and a fifth
+selects a named aerodynamic model from the airfoils object. Paste the object
+itself in the optional airfoil field. The original three columns still work.
+The beam uses a common solid NACA 0012 section scaled to chord. An aerodynamic
+override does not reshape the structural profile. Rebuild native KATANA
+variants that change count or section before importing them separately.
+
+Blade mass and stresses remain per blade. The optional max_rotor_mass_kg
+limit and energy versus mass ranking use the complete blade set without
+the hub. Ties in upper shaft work use blade set mass then design index.
