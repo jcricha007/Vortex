@@ -38,7 +38,7 @@ def naca(code):
     return zero_lift(x,z)
 
 
-def outline(text):
+def _profile(text):
     """Unposed XY profile in Selig order, or KATANA profiles-xy CSV."""
     if not isinstance(text,str) or len(text)>500000:
         raise ValueError("Supply an airfoil file under 500 kB")
@@ -88,7 +88,11 @@ def outline(text):
     bottom=np.interp(grid,lower,z[le:])
     if np.min(top-bottom)<-1e-6 or not .001<=np.max(top-bottom)<=.5:
         raise ValueError("Check profile thickness, crossings and upper surface first")
-    mean=(top+bottom)/2
+    return np.column_stack((x,z)),grid,(top+bottom)/2
+
+
+def outline(text):
+    _,grid,mean = _profile(text)
     return zero_lift(grid,mean-grid*mean[-1])
 
 
@@ -234,6 +238,7 @@ def main():
     group.add_argument("--xfoil",type=Path,nargs="+",help="fixed Re, Mach 0 XFOIL polar files")
     group.add_argument("--measured",type=Path,help="single-airfoil sweep CSV or UIUC LSAT DRG")
     p.add_argument("--re",type=float,nargs="+",help="smooth plate drag levels, Cd0 anchored at Re 100000")
+    p.add_argument("--re-law", choices=("log","inverse-sqrt"), default="log")
     p.add_argument("--cd0",type=float,default=.012)
     p.add_argument("--quadratic",type=float,default=.018)
     p.add_argument("--out",type=Path,required=True)
@@ -241,11 +246,13 @@ def main():
     try:
         if args.out.exists():
             raise ValueError("Choose an unused output directory")
+        if args.re_law != "log" and not args.measured:
+            raise ValueError("Use --re-law with measured data")
         if args.measured:
             from .experimental import measured
             if args.re or args.cd0 != .012 or args.quadratic != .018:
                 raise ValueError("Measured sweeps supply Reynolds levels and drag")
-            result=measured(args.measured.read_bytes().decode("utf-8"),args.measured.name)
+            result=measured(args.measured.read_bytes().decode("utf-8"),args.measured.name,args.re_law)
         elif args.xfoil:
             if args.re or args.cd0 != .012 or args.quadratic != .018:
                 raise ValueError("XFOIL supplies Reynolds levels and drag")

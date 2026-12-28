@@ -52,7 +52,7 @@ $("gridFile").onchange=async()=>{
   try {
     if(file.size>4000000) throw new Error("Polar file exceeds 4 MB.");
     const text=await file.text();
-    const payload=file.name.toLowerCase().endsWith(".json")?{grid:JSON.parse(text).grid}:{text,source:file.name};
+    const payload=file.name.toLowerCase().endsWith(".json")?{grid:JSON.parse(text).grid}:{text,source:file.name,re_law:$("measuredLaw").value||"log"};
     const imported=await parse("/polar",payload);
     useGrid(imported.grid);
     if(imported.holdouts){
@@ -61,6 +61,11 @@ $("gridFile").onchange=async()=>{
         (checks.length?"Largest held-out mean absolute errors · Cl "+
          number(Math.max(...checks.map(x=>x.cl_mae)),4)+" · Cd "+number(Math.max(...checks.map(x=>x.cd_mae)),5):
          "No interior Reynolds level with measurements in range.");
+      if(checks.length && imported.interpolation==="inverse-sqrt"){
+        const base=imported.log_holdouts.filter(x=>x.samples);
+        $("gridSource").textContent+=" · Standard log Re on the same sweeps · Cl "+
+          number(Math.max(...base.map(x=>x.cl_mae)),4)+" · Cd "+number(Math.max(...base.map(x=>x.cd_mae)),5);
+      }
     }
     edit();
   } catch(e){fail(e);}
