@@ -171,6 +171,14 @@ assert.equal(ids.differenceRows.children.length,1);
 assert.match(ids.studyStatus.textContent,/Numerical sensitivity/);
 assert.doesNotMatch(ids.studyStatus.textContent,/power #/);
 ids.studyY.value="thrust_rms_N";ids.studyY.onchange();
+ids.propDiameter.value="254";
+ids.propGeometry.files=[{name:"checks.txt",text:async()=>"r/R c/R beta\n.2 .12 18\n1 .05 8"}];
+await ids.propGeometry.onchange();
+assert.equal(ids.radius.valueAsNumber,127);
+ids.propTable.files=[{name:"sample.dat",text:async()=>"RPM CT CP\n4200 .1 .05"}];
+await ids.propTable.onchange();
+assert.equal(ids.measurementRows.children.length,2,ids.message.textContent);
+assert.match(ids.measurementSummary.textContent,/rev\/s/);
 if(process.env.VORTEX_KATANA_SAMPLES){
   const file=process.env.VORTEX_KATANA_SAMPLES+"/fpv-tri-blade.katana";
   ids.csvFile.files=[{name:"blade.katana",text:async()=>readFileSync(file,"utf8")}];

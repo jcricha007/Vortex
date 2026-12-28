@@ -71,7 +71,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         if self.path not in ("/solve", "/wake", "/stations", "/pyhyp", "/validate", "/polar",
                              "/geometry", "/trim", "/study", "/study-point", "/study-plan", "/measure",
-                             "/airfoil", "/katana", "/flight", "/optimize"):
+                             "/airfoil", "/katana", "/flight", "/optimize", "/prop-geometry"):
             return self.send_error(404)
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -83,6 +83,13 @@ class Handler(BaseHTTPRequestHandler):
         self.start("application/x-ndjson")
         try:
             data = json.loads(body)
+            if self.path == "/prop-geometry":
+                from .propbench import geometry
+                if not isinstance(data, dict):
+                    raise ValueError("Supply geometry, diameter and blade count")
+                prop = geometry(data.get("text"), data.get("diameter_m"), data.get("blades"),
+                                name=data.get("name", "Imported propeller"))
+                return self.event(case=prop.data())
             if self.path == "/airfoil":
                 from .airfoil import generate
                 if not isinstance(data,dict) or set(data)-{"code","text","cd0","quadratic","reynolds"}:
@@ -156,6 +163,10 @@ class Handler(BaseHTTPRequestHandler):
                     from .measure import HOVER, compare
                     from .output import csv_text
                     source, text = data.get("source"), data.get("text")
+                    if data.get("propeller") is True:
+                        from .propbench import compare as compare_prop
+                        report = compare_prop(case, text, source, data.get("rpm"), self.event)
+                        return self.event(report=report, csv=csv_text(report["rows"]))
                     if data.get("benchmark") is True:
                         source, text = HOVER.name, HOVER.read_bytes().decode("utf-8")
                     report = compare(case, text, source, self.event)

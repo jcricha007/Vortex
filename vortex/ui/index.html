@@ -172,6 +172,20 @@
               <button class="wide" type="button" id="compareHover">NASA hover · 3 points</button>
               <button class="wide" type="button" id="compareFile">Test stand CSV</button>
               <input id="measurementFile" type="file" accept=".csv" hidden>
+              <details>
+                <summary>Propeller database</summary>
+                <p>Load a new single-rotor case from an r/R, c/R, beta text file, or keep the current geometry.</p>
+                <div class="pair">
+                  <label>Diameter · mm<input id="propDiameter" type="number" step="any" placeholder="254"></label>
+                  <label>Blades<input id="propBlades" type="number" step="any" value="2"></label>
+                </div>
+                <button type="button" class="wide" id="propLoad">Load propeller geometry</button>
+                <input type="file" id="propGeometry" accept=".txt,.dat" hidden>
+                <p>Static tables supply rpm. For a wind tunnel table, enter the test speed printed in the filename.</p>
+                <label class="wide">Tunnel rpm<input id="propRPM" type="number" step="any" placeholder="Blank for static"></label>
+                <button type="button" class="wide" id="propCompare">Compare performance table</button>
+                <input type="file" id="propTable" accept=".txt,.dat" hidden>
+              </details>
               <p>For NASA, select the Caradonna-Tung hover example first.</p>
             </details>
           </section>
@@ -314,7 +328,7 @@
         </div>
         <div class="foot" id="measurementSummary"></div>
         <div class="studyScroll"><table><thead><tr>
-          <th>Row</th><th>rpm</th><th>Pitch °</th><th>Quantity</th><th>Measured</th>
+          <th>Row</th><th>rpm</th><th>Pitch °</th><th>J</th><th>Quantity</th><th>Measured</th>
           <th>Predicted</th><th>Error</th><th>Bias %</th><th>Band ±</th><th>Check</th>
         </tr></thead><tbody id="measurementRows"></tbody></table></div>
         <div class="foot" id="measurementWarnings"></div>

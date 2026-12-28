@@ -98,6 +98,25 @@ following.
   KATANA's helicopter, tail rotor and three-blade propeller samples also ran
   with explicit operating points. These checks cover geometry transfer only.
 
+## Propeller measurements
+
+Use **Compare measurements → Propeller database** to import a whitespace-delimited `r/R c/R beta` geometry file with measured diameter in mm and blade count. The new single rotor assumes zero added collective, positive rotation, 1.225 kg/m³ air and a generic section model. Review these settings first. An existing case can be used directly. Static rows supply `RPM CT CP`. Wind tunnel rows supply `J CT CP eta` and need the test rpm from the file name.
+
+For these tables n is revolutions per second and D is diameter in metres. The comparison derives prop_CT = T/(ρ n² D⁴), prop_CP = P/(ρ n³ D⁵), V = J n D and efficiency = J prop_CT/prop_CP. The separate rotor convention in the normal solver summary uses disk area and tip speed. Retain the prop_ prefix when exchanging coefficients.
+
+### Reproduce the independent APC check
+
+Use the [UIUC Propeller Database Volume 1](https://m-selig.ae.illinois.edu/props/volume-1/propDB-volume-1.html), compiled by Gavin Ananda from Brandt and Selig's propeller tests. Download the [approximate APC Slow Flyer 10×4.7 geometry](https://m-selig.ae.illinois.edu/props/volume-1/data/apcsf_10x4.7_geom.txt), [static measurements](https://m-selig.ae.illinois.edu/props/volume-1/data/apcsf_10x4.7_static_kt0835.txt) and [4,014 rpm sweep](https://m-selig.ae.illinois.edu/props/volume-1/data/apcsf_10x4.7_kt0836_4014.txt). The [geometry appendix](https://m-selig.ae.illinois.edu/props/volume-1/Brandt_2005_UIUC-MS-Thesis_Appendix.pdf) reports a true diameter of 10.00 inches.
+
+```sh
+python -m vortex.propbench --geometry apcsf_10x4.7_geom.txt --diameter-m .254 --blades 2 apcsf_10x4.7_static_kt0835.txt --out results/static
+python -m vortex.propbench --case results/static/case.json --rpm 4014 apcsf_10x4.7_kt0836_4014.txt --out results/tunnel
+```
+
+The CLI saves a replayable case at the first condition, a source fingerprint and detailed CSV and JSON residuals. Positive measured points use the steady study checks. Review rows retain predictions but stay out of error statistics. Nonpositive measured thrust or power is excluded before solving.
+
+At 12 cells/R the generic section model hit its lift cap for all 16 static conditions. Six wind tunnel points passed screening, eight needed review and three had nonpositive measured thrust. Over the six screened points (J = 0.142–0.325) the mean prediction errors were −0.05030 for prop_CT and −0.02783 for prop_CP. This substantial underprediction rules out treating the generic model as calibrated for this propeller. Check section camber, Reynolds coverage and geometry independently before attributing the errors to any one cause.
+
 ## Next measurements
 
 Prioritize lift and drag data for the actual section at representative Reynolds
