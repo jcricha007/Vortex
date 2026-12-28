@@ -49,6 +49,8 @@ and [structurally constrained design studies](optimization.md#compare-blade-desi
 ## Next engineering checks
 
 1. Compare independent ROBIN motion and inflow records with the new fit.
+   [Check omitted samples](flight.md#check-the-measured-trace-before-fitting)
+   before extending motion beyond the first harmonic.
    The 50.8 mm offset alone leaves the CT/σ bias near +0.0415. Measure blade
    mass moments and check pitch and lift references before revising the model.
 2. Match a particular APC blade revision to its own tunnel measurements.
@@ -58,7 +60,8 @@ and [structurally constrained design studies](optimization.md#compare-blade-desi
 4. Check predicted grip rotation and blade bending against measured loads,
    coupon constants and deflections. Test sensitivity to support footprint.
 5. Compare schedules against measured power, transient torque and actuator
-   rate limits. Verify candidates on unsampled conditions and refined solids.
+   rate limits. [Regenerate candidate poses](katana.md#rebuild-a-scheduled-blade),
+   then verify unsampled conditions and refined solids.
 
 ## Development and verification
 

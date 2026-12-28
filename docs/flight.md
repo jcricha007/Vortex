@@ -197,6 +197,40 @@ For independent scoring, use azimuth-resolved `flap_deg`, `tip_induced_m_s`
 or `hinge_flap_Nm` in the main measurements CSV. A fitted input cannot
 also be a scored channel for that point.
 
+## Check the measured trace before fitting
+
+```sh
+python -m vortex.motion_check examples/c8534-approx.csv --max-order 4 --out results/motion
+```
+
+Use the observations format above. The check fits each point separately.
+Each blade model uses a constant plus cosine and sine pairs through the given
+order (1–6). Disk velocity always uses a plane. For each sample it predicts
+the omitted value using only the others. **summary.csv** compares the fit
+and held-out RMS in degrees or m/s. **holdout.csv** gives each prediction
+and its signed error (prediction minus observation). **motion.json** includes
+the coefficients and input digest. An unsupported order is withheld if
+there are too few samples, the fit is rank deficient or the estimated upper
+bound on the condition number after any omission exceeds 100.
+
+The example contains 24 approximate visual readings at 15° intervals from
+the black corrected flight-test trace on [page 7 of Ormiston's 2004
+UH-60 workshop presentation](https://rotorcraft.arc.nasa.gov/Research/Programs/UH-60%20pdfs/Airloads_WkshpFinal.pdf#page=7).
+Counter C8534 is at 158 knots. The readings are rounded to 0.1° and have
+additional plot-reading uncertainty. Use them only to check the fit.
+
+| Highest harmonic | Fit RMS | Held-out RMS | Largest held-out error magnitude |
+| ---: | ---: | ---: | ---: |
+| 1 | 0.76° | 0.87° | 1.72° |
+| 2 | 0.32° | 0.40° | 0.73° |
+| 3 | 0.11° | 0.16° | 0.35° |
+| 4 | 0.08° | 0.13° | 0.30° |
+
+Neighboring points on one trace are correlated. This checks interpolation
+within a revolution. It cannot validate the flight solver, other rotors or
+unseen operating points. In particular, keep this trace separate from ROBIN.
+The flight model still uses the first harmonic only.
+
 ## Scope and checks
 
 - This is a separate screening calculation. The axial flow grid, 3D wake and ANVIL transfer retain their original meaning.
