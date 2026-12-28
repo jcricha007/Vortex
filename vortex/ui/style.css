@@ -58,6 +58,9 @@ aside p:empty { display:none }
 #flightProbe { width:100%; padding:0; accent-color:var(--main) }
 #flightWarnings { color:var(--warm); line-height:1.6 }
 #optimization { margin-bottom:16px }
+#coveragePanel { margin-bottom:16px; padding:12px 16px }
+#coverageNotes { padding-inline:0; line-height:1.6; overflow-wrap:anywhere }
+#coverageRows .excluded { color:var(--warm) }
 #optimization .paneltop { flex-wrap:wrap }
 #optStatus { line-height:1.6; overflow-wrap:anywhere }
 #optRows .winner { background:var(--active); color:var(--main) }

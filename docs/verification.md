@@ -117,6 +117,8 @@ The CLI saves a replayable case at the first condition, a source fingerprint and
 
 At 12 cells/R the generic section model hit its lift cap for all 16 static conditions. Six wind tunnel points passed screening, eight needed review and three had nonpositive measured thrust. Over the six screened points (J = 0.142–0.325) the mean prediction errors were −0.05030 for prop_CT and −0.02783 for prop_CP. This substantial underprediction rules out treating the generic model as calibrated for this propeller. Check section camber, Reynolds coverage and geometry independently before attributing the errors to any one cause.
 
+On the first wind tunnel condition (J = 0.142), the predicted prop_CT was 0.04969, 0.05006 and 0.05040 at 12, 16 and 24 cells per radius. This grid change is small compared with the discrepancy to the measured 0.0994. All three solutions converged without clipping. Check [section coverage](sections.md#section-data-coverage) and the assumed airfoil model before interpreting the result.
+
 ## Next measurements
 
 Prioritize lift and drag data for the actual section at representative Reynolds

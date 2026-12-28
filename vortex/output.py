@@ -56,6 +56,9 @@ def records(result):
         "field.vtk": vtk(result["field"]),
     }
     c = result["case"]
+    if "coverage" in result:
+        files["polar-coverage.json"] = json.dumps(result["coverage"], indent=2, allow_nan=False)+"\n"
+        files["polar-strips.csv"] = csv_text(result["coverage"]["strips"])
     for i, stage in enumerate(result["stages"][1:], 2):
         data = stage["rings"]
         files[f"rings-{i}.csv"] = csv_text([dict(zip(data, v)) for v in zip(*data.values(), strict=True)])

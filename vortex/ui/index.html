@@ -422,6 +422,17 @@
           <div class="foot row"><span id="probe">Move over the field to probe a cell</span><span id="grid"></span></div>
         </div>
       </section>
+      <section class="panel" id="coveragePanel" hidden>
+        <details>
+          <summary>Section data coverage</summary>
+          <div class="foot" id="coverageNotes"></div>
+          <div class="studyScroll"><table><thead><tr>
+            <th>Rotor</th><th>r/R</th><th>Re</th><th>Mach</th><th>α °</th>
+            <th>Strip N</th><th>Strip N m</th><th>Check</th>
+          </tr></thead><tbody id="coverageRows"></tbody></table></div>
+          <button class="link" id="coverageSave">Save coverage and requested polar levels</button>
+        </details>
+      </section>
       <div class="charts">
         <section class="panel"><div class="paneltop row"><h2>Blade loading</h2>
           <select id="stage" aria-label="Load stage" hidden><option value="0">Upper</option><option value="1">Lower</option></select>
