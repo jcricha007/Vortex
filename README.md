@@ -33,6 +33,8 @@ to verify the archive and reproduce the three published hover comparison runs.
 
 Replay [blade motion and disk measurements](docs/flight.md#offset-hinge-and-independent-measurements)
 or [reduce wind-tunnel forces](docs/sections.md#low-reynolds-reference-and-balance-data).
+Check [blade compliance, grip rotation and torsion](docs/beam.md#static-blade-and-material-checks)
+with a pose-matched KATANA test sheet.
 Explore [grip stiffness and directional materials](docs/beam.md#grip-flexibility-and-directional-stiffness)
 on an ANVIL solid and inspect the incremental displacement in 3D.
 

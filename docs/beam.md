@@ -1,5 +1,61 @@
 # Rotating blade bending estimate
 
+## Static blade and material checks
+
+Create a test sheet from the exact KATANA export and a material card.
+The [example](../examples/static-blade.json) contains illustrative inputs.
+Each row carries the CAD pose digest. The reader also checks the STEP,
+station assembly, blade hand and case before solving on blade one.
+
+```sh
+python -m vortex.stiffness results/heli examples/static-blade.json --out results/sheet
+python -m vortex.stiffness results/heli material.json --readings tests.csv --source "Specimen and test revision" --out results/check
+python -m tools.stiffness_study --out results/independent.json
+```
+
+Edit a copy of template.csv. Use one unique test name per reading. Radii
+are in metres from the shaft. Enter the actual load and gauge locations,
+including the clamp location for grip rotation. Record signed increments
+from the unloaded state. Keep the band blank when the uncertainty is unknown.
+A blank measurement produces a prediction only. Check the local axes before
+entering data. With the first blade along +X, the positive directions are
++Z for flap and +Y for edge. Grip slope is positive toward the loaded axis.
+
+| Channel | Load | Reading and optional absolute band |
+| --- | --- | --- |
+| flap_mm, edge_mm | Force in N | Displacement in mm |
+| grip_flap_deg, grip_edge_deg | Force in N | Root slope in degrees |
+| twist_deg | Pure spanwise torque in N·m | Rotation in degrees from a torsionally fixed clamp |
+
+The nonrotating beam includes optional concentric bands and independent
+grip stiffnesses. Torsion uses the same chord⁴ law as static elastic trim,
+with a separately supplied reference GJ. The inferred GJ is a calibration
+estimate. Compare a different reading after fixing the input. No bend–twist
+coupling, local bearing stress or laminate failure is resolved. The 325 mm
+KATANA example predicted 1.6505 mm flap and 0.1207 mm edge motion under
+separate 1 N tip loads. A 0.002 N·m torque gave 0.3718° twist. No specimen
+readings were supplied for this example.
+
+### Published checks
+
+- The glass/epoxy cantilever in [Abhinay and Rao, Table 4](https://www.ijera.com/papers/Vol4_issue9/Version%206/T4906142147.pdf)
+  uses a 700 × 24 × 16 mm beam and 53 GPa. All five reported displacements
+  differ from the beam calculation by less than 0.0001 mm. They track the
+  closed form to the reported precision. Treat this as a consistency check.
+- For the three IM7/8552 laminates in [Babuska, Table 3.2](https://digital.lib.washington.edu/bitstreams/4a6e1c2c-b732-4199-a485-271c0d6407bf/download),
+  using tensile modulus in place of cantilever modulus would reduce
+  predicted deflection by 14.7–18.4% under the same geometry and force.
+  Identify the test method when supplying constants.
+- The 75% load readings in [ECN-C-00-055, Table 5.5-8](https://publications.tno.nl/publication/34628012/vs1e80/c00055.pdf#page=70)
+  provide a separate blade check. Calibrate a uniform rigidity at 7.65 m
+  on blade 66 before fatigue. At the withheld 12.65 m tip the prediction
+  is 380.2 vs 504 mm flap and 91.1 vs 94 mm edge. A two-zone fit splits
+  the loaded span halfway and uses both blade 66 readings. On blade 67
+  before fatigue it predicts 504 vs 502 mm flap and 94 vs 102 mm edge.
+  The specimens share a design. No stiffness beyond the load point is
+  identifiable, and the absent post-fatigue tip stays excluded. These
+  results illustrate transfer within this test family only.
+
 Use a converged steady run with its original case, summary, rings and blade-load files.
 The command checks these against each other before integrating a single blade's strip loads.
 Stages and blades are numbered from one. Use a fresh output directory.
