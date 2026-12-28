@@ -74,6 +74,20 @@ def select(rows,plan):
     return list(min(previous,key=lambda v:v[:2])[1]),""
 
 
+def margins(row,required,plan):
+    factor = 1-plan.get("thrust_pct",0.)/100
+    lower = row["thrust_N"]*factor-plan.get("thrust_N",0.)
+    upper = row["power_W"]*(1+plan.get("power_pct",0.)/100)+plan.get("power_W",0.)
+    failures = []
+    if lower<required or lower>required+factor*plan["tolerance_N"]+1e-12:
+        failures.append("thrust target")
+    if upper>plan.get("max_power_W",math.inf):
+        failures.append("power allowance")
+    if row["tip_mach"]>plan.get("max_tip_mach",math.inf):
+        failures.append("tip Mach")
+    return lower,upper,failures
+
+
 def _point(case,plan,index,rpm,trial,emit,inspect,verify):
     p = plan["conditions"][index-1]
     tol = plan["tolerance_N"]
@@ -97,19 +111,11 @@ def _point(case,plan,index,rpm,trial,emit,inspect,verify):
         actual = Case.parse(result["case"])
         measures = stats(result,actual,plan)
         row.update({k:measures[k] for k in ("status","reason","warnings","thrust_N","power_W","torque_Nm","tip_mach")})
-        lower = row["thrust_N"]*factor-plan.get("thrust_N",0.)
-        upper = row["power_W"]*(1+plan.get("power_pct",0.)/100)+plan.get("power_W",0.)
+        lower,upper,failures = margins(row,p["thrust_N"],plan)
         hours = p["duration_s"]/3600
         row.update(collective_deg=actual.collective_deg,iterations=len(result["trim"]["trials"]),
                    thrust_lower_N=lower,power_upper_W=upper,upper_Wh=upper*hours,energy_Wh=row["power_W"]*hours)
         if row["status"]=="eligible":
-            failures = []
-            if lower<p["thrust_N"] or abs(row["thrust_N"]-target)>tol/2:
-                failures.append("thrust target")
-            if upper>plan.get("max_power_W",math.inf):
-                failures.append("power allowance")
-            if row["tip_mach"]>plan.get("max_tip_mach",math.inf):
-                failures.append("tip Mach")
             if inspect:
                 values,violations = inspect(actual,result)
                 row.update(values)
