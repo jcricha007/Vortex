@@ -218,3 +218,32 @@ The example required 4.88 GiB for the factor band alone. The default 6 GiB
 allocation guard applies only to this band. Leave additional memory for
 the mesh, load integration and solver workspace. Omit `--cross-check` for the
 refinement report alone. Set `--band-gib` to adjust that allocation limit.
+
+## Nested materials on a quadratic solid
+
+Use the same verified run, KATANA export and aero-only transfer as the uniform
+comparison. Supply the core density and a layered specification. Both models
+use the same clamp or the same two rotational springs. Distributed contact is
+not part of this solid comparison.
+
+```sh
+python -m vortex.solid results/run results/katana results/transfer --density 550 --speeds 0 1500 3000 --layered examples/solid-bands.json --out results/bands
+```
+
+Each band has a spanwise effective modulus from the beam layup. Specify
+the remaining engineering constants separately in KATANA axes, with span
+along Y. E_xz_pa is the common transverse modulus. G_pa uses XY, YZ, ZX.
+The Poisson ratios use XY, XZ, YZ. The core uses core_E_pa and core_nu.
+These illustrative equivalent properties omit off-axis coupling, interfaces
+and ply failure. A full laminate law would require additional constants.
+
+The solid evaluates stiffness at four integration points per tetrahedron.
+Interpolate corresponding CAD vertices along the span. Scale about the
+section area centroid and use edge crossings to identify each band. The
+outer material extends to the actual mesh surface if it exceeds the linear
+interpolation. Inspect outside_section_points, the population of each band,
+beam and solid mass and the signed tip components across several refinements.
+An unsampled band stops analysis. Centrifugal forces use the element mean
+of the four sampled densities. The implementation retains the normal
+quadratic shape function mass integration within that element. Use
+conforming band meshes for local stresses before attempting a strength check.

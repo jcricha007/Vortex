@@ -59,14 +59,15 @@ def _matrix(case, free, preload=None, stiffness=None):
     for ids, g, w in _geometry(case.mesh):
         b = _strain(g)
         sl = slice(k,k+len(ids))
+        local_c = c[sl] if c.ndim==4 else c
         if geometric:
             u = preload[ids].reshape(len(ids),1,30,1)
-            stress = (c @ (b @ u))[...,0]
+            stress = (local_c @ (b @ u))[...,0]
             sigma = stress[:,:,[0,3,5,3,1,4,5,4,2]].reshape(len(ids),4,3,3)
             local = g @ sigma @ g.transpose(0,1,3,2)
             vertices[sl] = ids
         else:
-            local = b.transpose(0,1,3,2) @ (c @ b)
+            local = b.transpose(0,1,3,2) @ (local_c @ b)
             vertices[sl] = (ids[:,:,None]*3+np.arange(3)).reshape(-1,30)
         values[sl] = (local*w[:,:,None,None]).sum(axis=1)
         k += len(ids)
@@ -106,7 +107,7 @@ def _tip(mesh):
     return weights/weights.sum()
 
 
-def responses(case, density, speeds, progress=None, capture=None, *, grip=None, orthotropic=None):
+def responses(case, density, speeds, progress=None, capture=None, *, grip=None, orthotropic=None, bands=None):
     """Static solid increments. Vary centrifugal prestress with fixed aerodynamic force."""
     from anvil.solids import applied_forces
     mesh = case.mesh
@@ -118,11 +119,16 @@ def responses(case, density, speeds, progress=None, capture=None, *, grip=None, 
         free[support.node, np.array(support.dofs)-1] = False
     tip = _tip(mesh)
     aero = applied_forces(case)
-    body, audit = body_loads(mesh,density,spins[-1]*math.pi/30,[0.,0.,0.])
+    body, audit = body_loads(mesh,density,spins[-1]*math.pi/30,[0.,0.,0.],
+                             element_density=bands[1] if bands is not None else None)
     if progress:
         progress("Assembling quadratic elements")
     k = structure.grip(grip)
     c = None if orthotropic is None else structure.material(orthotropic)
+    if bands is not None:
+        if c is not None:
+            raise ValueError("Select homogeneous orthotropy or layered material")
+        c = bands[0]
     if k:
         p,spring = structure.coupling(mesh,free,k)
     def matrix(preload=None):
@@ -175,7 +181,7 @@ def responses(case, density, speeds, progress=None, capture=None, *, grip=None, 
 
 
 def compare(run, katana, transfer, density, speeds, divisions=64, progress=None, capture=None,
-            *,grip=None,orthotropic=None):
+            *,grip=None,orthotropic=None,layered=None):
     """Match a single uncombined ANVIL transfer to the steady aerodynamic run."""
     audit = json.loads((transfer/"transfer.json").read_bytes())
     raw = (transfer/"solid-case.json").read_bytes()
@@ -208,9 +214,18 @@ def compare(run, katana, transfer, density, speeds, divisions=64, progress=None,
     if orthotropic is not None:
         structure.material(orthotropic)
     span_young = young if orthotropic is None else orthotropic["E_pa"][1]
+    bands,shells = None,None
+    if layered is not None:
+        if orthotropic is not None:
+            raise ValueError("Select either a single directional material or a band definition")
+        from .solid_layers import sample
+        from .surface import assembly
+        bands = sample(case.mesh,assembly(rotor,katana/"cad")[0],layered,density)
+        shells = layered["shells"]
+        span_young = layered["core_E_pa"]
     beams = {rpm:analyze(run,katana=katana,young_pa=span_young,density=density,grip_m=0.,grip=grip,
-                         divisions=divisions,preload_rpm=rpm) for rpm in speeds}
-    result = responses(case,density,speeds,progress,capture,grip=grip,orthotropic=orthotropic)
+                         divisions=divisions,preload_rpm=rpm,shells=shells) for rpm in speeds}
+    result = responses(case,density,speeds,progress,capture,grip=grip,orthotropic=orthotropic,bands=bands)
     for row in result["rows"]:
         beam = beams[row["preload_rpm"]]
         row.update(beam_root_tension_N=beam["root_tension_N"],beam_mass_kg=beam["modeled_mass_kg"])
@@ -227,6 +242,16 @@ def compare(run, katana, transfer, density, speeds, divisions=64, progress=None,
                   aero_rpm=rotor.rpm,divisions=divisions,warnings=meta["warnings"],
                   scope="ANVIL C3D10, SciPy static solve with initial stress. Fixed aero. Tip face mean.")
     result["beam_span_modulus_pa"] = span_young
+    if bands is not None:
+        result["layers"] = bands[2]
+        result["core_density_kg_m3"] = result.pop("density_kg_m3")
+        result["core_E_pa"] = result.pop("beam_span_modulus_pa")
+        result["core_nu"] = layered["core_nu"]
+        result.pop("young_pa")
+        result.pop("poisson")
+        result["warnings"].append("Equivalent material bands. Check resolution before interpreting tip response.")
+        if bands[2]["outside_section_points"]:
+            result["warnings"].append("Some mesh samples lie outside the interpolated CAD profile.")
     if orthotropic is not None:
         result["warnings"].append("Solid uses orthotropic constants. Beam uses span modulus only.")
     if grip and any(math.hypot(row["grip_x_rad"]+row["preload_grip_x_rad"],
@@ -244,6 +269,7 @@ def main():
     p.add_argument("--divisions",type=int,default=64)
     p.add_argument("--grip",type=float,nargs=2,metavar=("FLAP","EDGE"),help="N m/rad")
     p.add_argument("--orthotropic",type=Path,help="local engineering constants JSON")
+    p.add_argument("--layered",type=Path,help="nested materials JSON with core E and Poisson ratio")
     p.add_argument("--vtk",action="store_true",help="write a quadratic volume with displacement at each speed")
     p.add_argument("--out",required=True,type=Path)
     args = vars(p.parse_args())
@@ -258,6 +284,10 @@ def main():
         if export_fields:
             import vtk
             from .displacement import write_response
+        if args["layered"] is not None:
+            args["layered"] = json.loads(args["layered"].read_text(encoding="utf-8-sig"))
+            if not isinstance(args["layered"],dict):
+                raise ValueError("Choose a band definition object")
         if args["orthotropic"] is not None:
             args["orthotropic"] = json.loads(args["orthotropic"].read_text(encoding="utf-8-sig"))
             if not isinstance(args["orthotropic"],dict):
