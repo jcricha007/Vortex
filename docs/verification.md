@@ -156,6 +156,35 @@ The result supports testing section camber first. Residual bias and the actual
 section polars remain open. The baseline stays available in comparison.json.
 The BEMT columns in the CSV omit invalid or limited annular totals.
 
+## Reproduce all eight APC tables
+
+Save the [UIUC Volume 1](https://m-selig.ae.illinois.edu/props/volume-1/propDB-volume-1.html)
+APC Slow Flyer 10×4.7 geometry, static data and seven powered tunnel sweeps in
+one folder using the published filenames. Use E63 and Clark Y as above.
+
+```sh
+python -m vortex.campaign uiuc e63.dat clarky.dat --out results/uiuc
+```
+
+All nine input tables are checked against normalized SHA-256 fingerprints
+before solving. The historical 10-inch, two-blade geometry is fixed. Profile
+files and their raw hashes appear in the alternative case. The comparisons
+use the published approximate station table, with no inferred production
+revision. An APC PE0 from another year cannot replace that table.
+
+Across 129 measured operating points, 18 lacked positive measured thrust or
+power. The generic model passed the comparison screens at 38 points and
+the camber correction at 54. Only 28 passed both, all from tunnel sweeps.
+Mean absolute errors on those same points were 0.05646 and 0.00532 for
+propeller CT, and 0.03101 and 0.00324 for CP, respectively. Both scores use
+the n,D convention. These are absolute coefficient differences.
+The camber correction improves predictions on this subset. The remaining
+points, including the static sweep, limit the conclusion. Inspect coverage.csv
+and rows.csv before reporting a mean. No measurements enter the controller.
+
+See the [rotor discrepancy checks](discrepancies.md) for the separate ROBIN
+and FPV studies.
+
 ## APC station and pitch audit
 
 Open **Propeller database** and choose a PE0 from [APC geometry data](https://www.apcprop.com/propeller-technical-data/).
