@@ -164,6 +164,12 @@
                 <label>Height · R<input id="flightHeight" type="number" step="any" placeholder="Free air"></label>
               </div>
               <label class="wide">Samples per turn<input id="flightSteps" type="number" step="any" value="72"></label>
+              <div class="pair">
+                <label>Cosine cyclic · °<input id="flightCos" type="number" step="any" value="0"></label>
+                <label>Sine cyclic · °<input id="flightSin" type="number" step="any" value="0"></label>
+              </div>
+              <label class="wide"><input id="flightTrim" type="checkbox"> Trim hub Mx and My</label>
+              <p>Trim starts at the entered cyclic angles. Collective stays fixed and thrust can change.</p>
               <button class="wide" id="flightRun" type="button">Compare inflow</button>
             </details>
             <details id="measurementSetup">
@@ -311,6 +317,7 @@
           <button class="link" id="flightClose">Close</button>
         </div>
         <div class="foot" id="flightTitle"></div>
+        <div class="foot" id="flightControls"></div>
         <div class="studyScroll"><table><thead><tr>
           <th>Condition</th><th>Thrust N</th><th>Shaft W</th><th>Induced m/s</th>
           <th>Torque N m</th><th>Mx N m</th><th>My N m</th><th>Tip Mach</th>
