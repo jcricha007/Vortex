@@ -58,9 +58,37 @@ only two levels no such check is possible.
 The MH32 example spans Re 59,500 to 298,800 and −3.77° to 11.55°. Holding out
 Re 99,400 gave mean absolute errors of 0.0170 in Cl and 0.00171 in Cd over ten
 angles. These quantify interpolation for that profile only. The FPV sample needs
-matching sections down to about Re 1,524. The importer accepts measurements
+matching sections. Its original 3000 rpm run sampled down to Re 1,693, with
+an acquisition margin down to about Re 1,524. The importer accepts measurements
 there when supplied. Using an unrelated airfoil or extending the endpoints
 would conceal the missing data.
+
+## KATANA station measurements
+
+First export with `vortex.katana --cad` and solve one or more steady runs
+using the same posed rotor. The following example includes three speeds.
+
+```sh
+python -m vortex.sectionstudy results/fpv results/run3000 results/run2400 results/run4500 --out results/request
+python -m vortex.sectionstudy results/fpv results/run3000 results/run2400 results/run4500 --data filled.csv --kind measured --source "Tunnel and test series" --out results/sections
+python -m vortex run results/sections/case.json --out results/recheck
+```
+
+The request includes normalized, unposed station coordinates and a blank
+Cl/Cd template. Keep the station number and original KATANA profile digest
+with each reading. Give calculated data the `computed` label. Each station
+requires at least two Reynolds sweeps and two angles per sweep. The importer
+combines the common range across profiles using linear incidence and log-Re
+interpolation. It rejects incomplete data or ranges missing any observed
+query. Review the withheld-sweep errors in polar.json. The exported case uses
+the first run and a Mach-independent grid. Check coverage again after solving.
+
+The KATANA FPV tri-blade example at 2400, 3000 and 4500 rpm had five
+distinct section profiles and sampled Re 1,355 to 16,417. With acquisition
+margin this calls for six Reynolds levels, 1,219 to 18,059, and incidence
+1° to 5°. Span interpolation assigns about 85% of the summed absolute torque
+to the 47% and 81% stations. These weights prioritize tests and do not
+estimate coefficient errors. The template contains no invented coefficients.
 
 ## Section data coverage
 
