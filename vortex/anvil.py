@@ -72,16 +72,24 @@ def read_run(run, stage=1, blade=None):
 
 def verify_cad(folder, rotor, provenance):
     """Require the same KATANA export, SI scale, aerodynamic projection and CAD pose."""
+    receipt = verify_export(folder, rotor)
+    step = receipt["step_sha256"]
+    if (provenance.get("step_sha256") != step or provenance.get("cad_sha256", step) != step
+            or provenance.get("geometry", {}).get("step_units") != "mm"):
+        raise ValueError("Mesh and KATANA export must use the same millimetre STEP file")
+    return receipt
+
+
+def verify_export(folder, rotor):
+    """Validate the KATANA source and pose independently of a downstream solid mesh."""
     receipt = _json(folder / "katana.json")
     manifest = _json(folder / "cad" / "manifest.json")
     original = Case.read(folder / "case.json")
     step = _digest((folder / "cad" / "geometry.step").read_bytes())
     if (receipt["schema"] != "vortex.katana/1" or receipt["step_sha256"] != step
             or manifest["type"] != "katana.cad-handoff" or manifest["units"] != "mm"
-            or manifest["files"]["geometry.step"]["sha256"] != step
-            or provenance.get("step_sha256") != step or provenance.get("cad_sha256", step) != step
-            or provenance.get("geometry", {}).get("step_units") != "mm"):
-        raise ValueError("Mesh and KATANA export must use the same millimetre STEP file")
+            or manifest["files"]["geometry.step"]["sha256"] != step):
+        raise ValueError("KATANA export must match the original millimetre STEP file")
     keys = ("sections", "radius_m", "root_cutout", "blade_count", "collective_deg", "rotation", "phase_deg")
     assembly = manifest["assembly"]
     if (any(getattr(rotor, k) != getattr(original, k) for k in keys)

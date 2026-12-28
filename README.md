@@ -40,7 +40,8 @@ Use [Compare measurements](docs/verification.md#comparing-measured-runs) for a t
 Transfer a converged run to an [ANVIL structural case](docs/anvil.md) with an equilibrium check
 for each blade strip and for the complete set of applied loads.
 Include optional [centrifugal and inertial loads](docs/anvil.md#combined-rotating-loads)
-using solid density. For time-varying aerodynamic reactions, inspect
+using solid density. Estimate [rotating blade bending](docs/beam.md) with section
+polygons from the matching KATANA export. For time-varying aerodynamic reactions, inspect
 [blade-root spectra and rainflow counts](docs/wake.md#root-histories-and-fatigue-preparation).
 
 At 1,250 rpm and 8° collective the reference case predicts a thrust coefficient
