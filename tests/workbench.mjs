@@ -98,10 +98,15 @@ assert.match(ids.measurementSummary.textContent,/8 compared/);
 assert.match(ids.measurementSummary.textContent,/1 for review · 3 failed/);
 assert.equal(ids.measurementCorners.hidden,true);
 ids.flightControlError.value="0.1";
+ids.flightObservations.files=[{text:async()=>[
+  "point,azimuth_deg,r_over_R,flap_deg,induced_m_s",
+  "clocked,0,1,1,5","clocked,90,1,1,4","clocked,180,1,1,3","clocked,270,1,1,4"].join("\n")}];
 ids.flightFile.files=[{name:"flight.csv",text:async()=>[
   "point,rpm,speed_m_s,tilt_deg,collective_deg,cos_deg,sin_deg,quantity,measured,uncertainty,azimuth_deg",
   "clocked,1250,2,0,8,0,0,blade_thrust_N,300,1,90"].join("\n")}];
 await ids.flightFile.onchange();
+assert.match(ids.measurementSummary.textContent,/Fitted motion/);
+ids.flightObservations.files=[];
 assert.match(ids.measurementRows.children[0].children[0].textContent,/clocked/);
 assert.equal(ids.measurementCorners.hidden,false);
 assert.match(ids.measurementRows.children[0].children.at(-1).textContent,/8\/8/);

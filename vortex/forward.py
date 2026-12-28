@@ -21,6 +21,7 @@ CONTROLS = ["rpm","speed_m_s","tilt_deg","collective_deg","cos_deg","sin_deg"]
 HEADER = ["point",*CONTROLS,"quantity","measured","uncertainty","azimuth_deg"]
 HUB = ("CT","CT_per_sigma","thrust_N","shaft_power_W","torque_Nm","Mx_Nm","My_Nm")
 BLADE = {"blade_thrust_N":"thrust_N","root_flap_Nm":"root_flap_Nm","root_edge_Nm":"root_edge_Nm"}
+BLADE.update({k:k for k in ("flap_deg","tip_induced_m_s","hinge_flap_Nm")})
 
 
 def _records(text):
@@ -117,7 +118,7 @@ def _control_check(case, rows, samples, error_deg,model):
     return corners
 
 
-def compare(case,text,source,samples=144,*,control_error_deg=0.,model=None):
+def compare(case,text,source,samples=144,*,control_error_deg=0.,model=None,observations=None):
     model = motion.settings(model)
     if not isinstance(source,str) or not source.strip() or len(source)>300:
         raise ValueError("Supply a source name up to 300 characters")
@@ -130,8 +131,15 @@ def compare(case,text,source,samples=144,*,control_error_deg=0.,model=None):
     groups,points = {},{}
     for r in rows:
         groups.setdefault(r["point"],[]).append(r)
+    fitted = None
+    if observations is not None:
+        from .observations import fit
+        fitted = fit(observations,groups,model)
     for label,group in groups.items():
-        point,traces = _solve(case,group[0],samples,model)
+        local = fitted["fits"][label]["model"] if fitted else model
+        if local["flap_deg"] is not None and any(r["quantity"]=="flap_deg" for r in group):
+            raise ValueError("Do not score prescribed flap against flap observations")
+        point,traces = _solve(case,group[0],samples,local)
         points[label] = point
         for r in group:
             predicted = _prediction(r,point,traces)
@@ -143,11 +151,12 @@ def compare(case,text,source,samples=144,*,control_error_deg=0.,model=None):
             if control_error_deg:
                 r.update(control_error_deg=control_error_deg,corner_count=0,corner_min=None,corner_max=None)
         if control_error_deg:
-            point["control_corners"] = (_control_check(case,group,samples,control_error_deg,model)
+            point["control_corners"] = (_control_check(case,group,samples,control_error_deg,local)
                                         if point["status"]=="compared" else [])
     return dict(schema="vortex.forward/1",case=case.data(),source=source,samples=samples,
-                control_error_deg=control_error_deg,
-                motion=model,convention=model["inflow"].title()+" inflow · Recorded pitch schedule · Positive tilt into the disk",
+                control_error_deg=control_error_deg,observations=fitted,motion=model,
+                convention=("Point-specific observations" if fitted else model["inflow"].title()+" inflow")+
+                           " · Recorded pitch schedule · Positive tilt into the disk",
                 sha256=hashlib.sha256(text.encode()).hexdigest(),points=points,rows=rows,
                 statistics=statistics_for(rows,(*HUB,*BLADE)),
                 scope="Prescribed controls and aerodynamic moments. Hinge reactions and vehicle trim excluded.")
@@ -160,6 +169,7 @@ def main():
     p.add_argument("--samples",type=int,default=144)
     p.add_argument("--cells",type=int)
     motion.arguments(p)
+    p.add_argument("--observations",type=Path,help="Independent flap or disk inflow measurements by point")
     p.add_argument("--control-error-deg",type=float,default=0.,
                    help="replay all eight +/- pitch combinations on compared conditions")
     p.add_argument("--out",type=Path,required=True)
@@ -169,7 +179,8 @@ def main():
         if args.cells is not None:
             c=replace(c,cells_per_radius=args.cells)
         r=compare(c,args.data.read_bytes().decode(),args.data.name,args.samples,
-                  control_error_deg=args.control_error_deg,model=motion.options(args))
+                  control_error_deg=args.control_error_deg,model=motion.options(args),
+                  observations=args.observations.read_text(encoding="utf-8") if args.observations else None)
         args.out.mkdir(parents=True)
         (args.out/"forward.json").write_text(json.dumps(r,indent=2,allow_nan=False)+"\n",encoding="utf-8")
         (args.out/"residuals.csv").write_text(csv_text(r["rows"]),encoding="utf-8",newline="")

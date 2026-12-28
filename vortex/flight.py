@@ -26,6 +26,12 @@ def _point(case, speed, height, samples, cos_deg=0., sin_deg=0., model=None):
     axial = case.axial_m_s
     cosine,sine = np.cos(theta),np.sin(theta)
     fixed = np.deg2rad(model["flap_deg"] or [0.,0.,0.])
+    hinge = model["hinge_m"]
+    if hinge>case.root*case.radius_m:
+        raise ValueError("The flap hinge must be at or inside the active blade root")
+    if model["first_moment_kg_m"] and model["inertia_kg_m2"]>model["first_moment_kg_m"]*(case.radius_m-hinge):
+        raise ValueError("Blade inertia and first moment imply mass beyond the tip")
+    gx,ky = model["gradient_xy"] or (0.,0.)
     def evaluate(vi,terms=fixed):
         # Equivalent free-air inflow vi. Ground reduces induced power at equal
         # thrust. Apply the ratio to induced velocity, never to profile drag.
@@ -33,11 +39,11 @@ def _point(case, speed, height, samples, cos_deg=0., sin_deg=0., model=None):
         if height is not None and (vi or not speed):
             fraction -= (1/(4*height))**2 * (vi**2/(vi**2+speed**2) if speed else 1.)
         induced = vi*fraction
-        kx = motion.gradient(speed,axial+induced) if model["inflow"]=="linear" else 0.
+        kx = motion.gradient(speed,axial+induced) if model["inflow"]=="linear" else gx
         beta = terms[0]+terms[1]*cosine+terms[2]*sine
         rate = case.rotation*case.omega*(terms[2]*cosine-terms[1]*sine)
-        induced_field = induced*(1+kx*cosine[:,None]*disk.r/case.radius_m)
-        normal = axial+induced_field+rate[:,None]*disk.r+(speed*cosine*beta)[:,None]
+        induced_field = induced*(1+(kx*cosine+ky*sine)[:,None]*disk.r/case.radius_m)
+        normal = axial+induced_field+rate[:,None]*(disk.r-hinge)+(speed*cosine*beta)[:,None]
         loads = disk.loads(normal,swirl,offset)
         thrust = float(loads["dT_N"].sum(axis=1).mean())
         momentum = 2*case.density_kg_m3*area*vi*math.hypot(speed, axial+vi)
@@ -56,7 +62,7 @@ def _point(case, speed, height, samples, cos_deg=0., sin_deg=0., model=None):
     iterations, balance = 0,None
     if model["inertia_kg_m2"] is not None:
         vi,fixed,iterations,balance = motion.harmonic_balance(
-            evaluate,case,disk,theta,vi,model["inertia_kg_m2"])
+            evaluate,case,disk,theta,vi,model)
     residual,induced,fraction,loads,kx,beta,rate,induced_field = evaluate(vi,fixed)
     t = loads["dT_N"]/case.blade_count
     q = case.rotation*loads["dQ_Nm"]/case.blade_count
@@ -71,12 +77,13 @@ def _point(case, speed, height, samples, cos_deg=0., sin_deg=0., model=None):
     power = torque*case.rotation*case.omega
     if not all(map(math.isfinite, (total, power, residual))) or total <= 0 or power <= 0 or abs(residual) > 1e-8*max(total, 1.):
         raise ValueError("Powered blade loads and momentum did not converge")
-    tip_induced = induced*(1+kx*cosine)
-    mach = motion.peak_tip_speed(case,speed,induced,kx,fixed)/case.speed_of_sound_m_s
+    tip_induced = induced*(1+kx*cosine+ky*sine)
+    amplitude = math.hypot(kx,ky)
+    mach = motion.peak_tip_speed(case,speed,induced,kx,fixed,ky,hinge)/case.speed_of_sound_m_s
     if mach > .65:
         raise ValueError("Advancing tip Mach exceeds 0.65")
     warnings = []
-    if kx>1:
+    if amplitude>1:
         warnings.append("Linear inflow predicts a local upwash region.")
     if model["inertia_kg_m2"] is not None or model["flap_deg"] is not None:
         warnings.append("Flapping loads and moments are aerodynamic only. Hinge reactions are excluded.")
@@ -98,7 +105,8 @@ def _point(case, speed, height, samples, cos_deg=0., sin_deg=0., model=None):
                    induced_m_s=induced, induced_power_W=float(np.sum(loads["dT_N"]*induced_field)/samples),
                    ground_factor=fraction, inflow_gradient=kx,flap_deg=np.rad2deg(fixed).tolist(),
                    balance_iterations=iterations, balance_residual_Nm=balance,
-                   tip_induced_min_m_s=induced*(1-kx),tip_induced_max_m_s=induced*(1+kx),
+                   lateral_gradient=ky,hinge_m=hinge,
+                   tip_induced_min_m_s=induced*(1-amplitude),tip_induced_max_m_s=induced*(1+amplitude),
                    advance_ratio=speed/case.tip_speed, momentum_residual_N=residual,
                    advancing_tip_mach=mach, min_Re=float(loads["Re"].min()),
                    Mx_Nm=float(-case.blade_count*np.mean(radial_thrust*np.sin(theta))),
@@ -109,6 +117,7 @@ def _point(case, speed, height, samples, cos_deg=0., sin_deg=0., model=None):
     rows = [dict(time_s=float(phase[i]/case.omega), azimuth_deg=float(np.degrees(theta[i])%360),
                  flap_deg=float(np.degrees(beta[i])),flap_rate_rad_s=float(rate[i]),
                  tip_induced_m_s=float(tip_induced[i]),
+                 hinge_flap_Nm=float(radial_thrust[i]-hinge*blade_t[i]),
                  cyclic_deg=float(cyclic[i]), pitch_offset_deg=float(case.collective_deg+cyclic[i]),
                  thrust_N=float(blade_t[i]), torque_Nm=float(blade_q[i]),
                  root_flap_Nm=float(flap[i]), root_edge_Nm=float(edge[i]),
@@ -174,7 +183,7 @@ def _balance(evaluate, start, limit, radius):
 def analyze(case, speed_m_s=0., height_R=None, samples=72, *, cos_deg=0., sin_deg=0., trim=False,model=None):
     model = motion.settings(model)
     if trim and model["inertia_kg_m2"] is not None:
-        raise ValueError("Free central hinges already balance first-harmonic moments. Disable hub trim.")
+        raise ValueError("Disable hub trim when solving articulated blade motion.")
     if len(case.stages()) != 1:
         raise ValueError("Use a single rotor for forward flight analysis")
     speed = number(speed_m_s, "In-plane airspeed")

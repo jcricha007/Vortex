@@ -12,7 +12,8 @@ export function setupMeasurements(api){
     const stats=Object.entries(report.statistics).map(([q,s])=>
       q+" · "+s.count+" compared · bias "+fmt(s.bias)+" · RMSE "+fmt(s.rmse));
     if(flight){
-      stats.push(report.motion.inertia_kg_m2?"Central hinge · "+fmt(report.motion.inertia_kg_m2)+" kg m²":
+      stats.push(report.observations?"Fitted motion or inflow · "+Object.keys(report.observations.fits).length+" points":
+        report.motion.inertia_kg_m2?"Hinge at "+fmt(report.motion.hinge_m*1000)+" mm · "+fmt(report.motion.inertia_kg_m2)+" kg m²":
         report.motion.flap_deg?"Flap angles "+report.motion.flap_deg.map(fmt).join(", ")+"°":"Rigid");
       const count=status=>report.rows.filter(r=>r.status===status).length;
       stats.push(count("review")+" for review · "+count("failed")+" failed");
@@ -49,6 +50,11 @@ export function setupMeasurements(api){
       if(forward){
         request.forward=true;
         request.motion=readMotion();
+        const observations=$("flightObservations").files?.[0];
+        if(observations){
+          if(observations.size>500000) throw new Error("Choose a motion CSV under 500 kB.");
+          request.observations=await observations.text();
+        }
         const control=$("flightControlError");
         if(!control.reportValidity()) return;
         if(control.value!=="") request.control_error_deg=control.valueAsNumber;

@@ -135,7 +135,7 @@ Induced velocity varies as the mean times 1 + k (r/R) cos ψ, with
 k = (15π/32) tan(χ/2) and skew χ from the in-plane and total normal
 mean velocities. The thrust balance uses disk-mean momentum. Induced power
 integrates each strip force times its local induced velocity. A local
-upwash region triggers a warning. Lateral gradients are omitted.
+upwash region triggers a warning. The analytic model omits lateral gradients.
 
 For small angles, the additional normal velocity is r β̇ + V β cos ψ.
 See [NASA's relative velocity calculation](https://ntrs.nasa.gov/citations/19910005490).
@@ -143,7 +143,7 @@ Given a **per-blade** flap inertia, the central-hinge option balances thrust
 and the mean and first harmonics of the [flap moment equation](https://ntrs.nasa.gov/citations/19930094488)
 I Ω² (β″ + β) = M with derivatives in rotor phase. The first harmonics
 cancel on the left. Hub trim is disabled for a free hinge. Reported moments
-are aerodynamic. Gravity, offset hinges, stiffness, lag and higher harmonics
+are aerodynamic. Gravity, hinge springs, lag and higher harmonics
 are omitted. Inputs and solutions are limited to 12° peak flapping.
 
 At 144 samples and 24 cells/R, using illustrative inertias of 0.04 and
@@ -158,6 +158,44 @@ a gradient, Vortex checks the stationary points of the squared relative speed
 using the tangent half-angle substitution. This catches peaks between output
 samples even for an offset starting phase. The load integration still depends
 on azimuth resolution.
+
+## Offset hinge and independent measurements
+
+Set **Hinge radius** in mm in the workbench or `--hinge-m` in metres.
+For an offset e, flap-rate velocity uses (r − e) β̇ and aerodynamic hinge
+moment integrates thrust with arm r − e. Supply both blade inertia I and first
+mass moment S about that hinge when solving flap motion. The small-angle
+[centrifugal restoring term](https://ntrs.nasa.gov/citations/19800006879)
+is Ω² (I + e S) β. The first harmonics retain Ω² e S after cancellation of
+angular inertia. A zero offset recovers the central-hinge solution.
+
+NASA reports e = 2 in and a zero first-harmonic trim target for ROBIN. The
+control table does not give a measured motion history. With the documented
+offset and illustrative I = 0.04 kg m² and S = 0.075 kg m, mean CT/σ bias
+on the same eight common points was +0.04156. The solved first harmonics
+at μ = 0.151, middle loading were −1.00° cosine and −0.62° sine. The model
+misses the trim target with these assumptions.
+
+```sh
+python -m vortex.forward examples/robin.json examples/robin.csv --cells 24 --inflow linear --hinge-m 0.0508 --inertia-kg-m2 0.04 --first-moment-kg-m 0.075 --out results/offset
+```
+
+To prescribe measured motion, select the optional observations file before
+loading flight measurements or pass `--observations observations.csv`. Use
+the header `point,azimuth_deg,r_over_R,flap_deg,induced_m_s`. Provide at
+least four samples per fitted channel for each point. Leave unused channels
+blank. Flap uses absolute azimuth. For velocity supply radius fraction and
+normal induction on the disk, excluding freestream and blade motion. Choose
+rigid blades for measured flap and uniform inflow for measured induction.
+
+The least-squares fit uses a constant plus cosine and sine for flap, or
+a plane in x/R and y/R for induction. Its slopes divided by the fitted
+mean replace the analytic gradients. Momentum still sets the operating
+mean. Inspect observation hashes, per-point coefficients, residual RMS and
+conditioning in forward.json. Every pitch perturbation keeps the same fit.
+For independent scoring, use azimuth-resolved `flap_deg`, `tip_induced_m_s`
+or `hinge_flap_Nm` in the main measurements CSV. A fitted input cannot
+also be a scored channel for that point.
 
 ## Scope and checks
 
