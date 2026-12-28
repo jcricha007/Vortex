@@ -10,7 +10,7 @@ from .anvil import read_run, verify_export
 from .case import number
 from .output import csv_text
 from .surface import assembly, analytic, rotate
-from . import structure
+from . import structure,layup
 
 
 def properties(points):
@@ -70,7 +70,8 @@ def _mesh(span, profiles, grip, loads, divisions):
     return x, (1-t)*profiles[i-1]+t*profiles[i]
 
 
-def solve(span, profiles, grip, loads, young, density, omega, divisions=32, *, grip_stiffness=None):
+def solve(span, profiles, grip, loads, young, density, omega, divisions=32, *, grip_stiffness=None,
+          shells=None,contact=None):
     """Hermite beam elements. Each force row is radius, tangential force, axial force."""
     young, density = number(young, "Young modulus"), number(density, "density")
     grip, omega = number(grip, "clamp radius"), number(omega, "angular speed")
@@ -80,8 +81,13 @@ def solve(span, profiles, grip, loads, young, density, omega, divisions=32, *, g
     if loads.ndim != 2 or loads.shape[1] != 3 or not len(loads):
         raise ValueError("Expected at least one transverse point load")
     x, sections = _mesh(np.asarray(span, float), np.asarray(profiles, float), grip, loads, divisions)
+    section = layup.section(young,density,shells)
+    bed = layup.support(contact,x[-1]-grip)
+    if bed and grip_stiffness is not None:
+        raise ValueError("Choose distributed contact or a point grip")
     ndof = len(x)*4
     matrix = np.zeros((ndof, ndof))
+    foundation = np.zeros_like(matrix) if bed else None
     rhs = np.zeros(ndof)
     for r, ft, fz in loads:
         j = int(np.argmin(abs(x-r)))*4
@@ -96,19 +102,27 @@ def solve(span, profiles, grip, loads, young, density, omega, divisions=32, *, g
         a, b = sections[i:i+2]
         a0, am, a1 = (properties(ring)[0] for ring in (a, (a+b)/2, b))
         area = np.array([a0, 4*am-3*a0-a1, 2*(a1+a0-2*am)])
-        mass += density*length*(area @ [1., .5, 1/3])
-        terms = density*omega**2*length*np.convolve(area, [x[i],length])/np.arange(1,5)
+        mass += section["density"]*length*(area @ [1., .5, 1/3])
+        terms = section["density"]*omega**2*length*np.convolve(area, [x[i],length])/np.arange(1,5)
         tension[i] = tension[i+1]+terms.sum()
         local = matrix[4*i:4*i+8,4*i:4*i+8]
         for u, w in zip((points+1)/2, weights/2):
             _, _, inertia = properties((1-u)*a+u*b)
             slope, bend = _basis(u, length)
             axial = tension[i]-terms @ (u**np.arange(1,5))
-            local += length*w*(young*np.kron(np.outer(bend,bend), inertia)
+            local += length*w*(section["EI_pa"]*np.kron(np.outer(bend,bend), inertia)
                                + axial*np.kron(np.outer(slope,slope), np.eye(2)))
+        if bed and x[i]<grip+bed[0]:
+            # Only integrate the part of this Hermite element inside the grip.
+            overlap = min(length,grip+bed[0]-x[i])
+            for u,w in zip((points+1)*overlap/(2*length),weights/2):
+                shape = [1-3*u*u+2*u**3,length*u*(1-u)**2,3*u*u-2*u**3,length*u*u*(u-1)]
+                foundation[4*i:4*i+8,4*i:4*i+8] += overlap*w*np.kron(np.outer(shape,shape),np.diag(bed[1:]))
     displacement = np.zeros(ndof)
     springs = structure.grip(grip_stiffness)
-    start = 2 if springs else 4
+    start = 0 if bed else 2 if springs else 4
+    if bed:
+        matrix += foundation
     if springs:
         matrix[2:4,2:4] += np.diag(springs[::-1])
     displacement[start:] = np.linalg.solve(matrix[start:,start:], rhs[start:])
@@ -118,6 +132,11 @@ def solve(span, profiles, grip, loads, young, density, omega, divisions=32, *, g
         raise ValueError("Poorly conditioned beam. Check section thickness and station spacing")
     if springs:
         residual[2:4] -= displacement[2:4]*springs[::-1]
+    if bed:
+        # Condense the distributed forces and nodal couples to the grip origin.
+        support = -(foundation@displacement).reshape(-1,4)
+        residual[:2] = support[:,:2].sum(axis=0)
+        residual[2:4] = support[:,2:4].sum(axis=0)+(x-grip)@support[:,:2]
     rows = []
     state = displacement.reshape(-1,4)
     for i, r in enumerate(x):
@@ -125,7 +144,9 @@ def solve(span, profiles, grip, loads, young, density, omega, divisions=32, *, g
         j = min(i, len(x)-2)
         bend = _basis(float(i-j), x[j+1]-x[j])[1]
         curvature = bend @ state[j:j+2].reshape(4,2)
-        stress = tension[i]/area - young*(yz @ curvature)
+        uniform = tension[i]/(area*section["EA_pa"])
+        bending = yz @ curvature
+        stress = np.array([modulus*(uniform-scale*bending) for scale,modulus in section["bands"]])
         rows.append(dict(radius_m=float(r), area_m2=float(area), tension_N=float(tension[i]),
                          tangent_m=float(state[i,0]), axial_m=float(state[i,1]),
                          tangent_slope=float(state[i,2]), axial_slope=float(state[i,3]),
@@ -136,7 +157,11 @@ def solve(span, profiles, grip, loads, young, density, omega, divisions=32, *, g
     if ratio > .05 or slope_max > .1:
         warnings.append("Small deflection or slope threshold exceeded. Use a nonlinear analysis.")
     return dict(schema="vortex.beam/1", young_pa=young, density_kg_m3=density, omega_rad_s=omega,
-                elements=len(x)-1, grip_m=grip, grip_Nm_rad=springs,
+                elements=len(x)-1, grip_m=grip, grip_Nm_rad=springs,shells=shells,contact=contact,
+                axial_modulus_pa=section["EA_pa"],bending_modulus_pa=section["EI_pa"],
+                effective_density_kg_m3=section["density"],
+                support_energy_J=float(.5*displacement@foundation@displacement) if bed else
+                    float(.5*np.dot(displacement[2:4]**2,springs[::-1])) if springs else 0.,
                 modeled_mass_kg=float(mass), root_tension_N=float(tension[0]),
                 reaction_tangent_N=float(residual[0]), reaction_axial_N=float(residual[1]),
                 reaction_flap_Nm=float(-residual[3]), reaction_edge_Nm=float(residual[2]),
@@ -145,12 +170,15 @@ def solve(span, profiles, grip, loads, young, density, omega, divisions=32, *, g
 
 
 def analyze(run, *, katana=None, rectangle=None, stage=1, blade=1, grip_m=None,
-            young_pa, density, divisions=32, preload_rpm=None, grip=None):
+            young_pa, density, divisions=32, preload_rpm=None, grip=None,shells=None,contact=None):
     rotor, _, strips, meta = read_run(run, stage, blade)
     stiffness = grip
     grip = rotor.root*rotor.radius_m if grip_m is None else number(grip_m, "clamp radius")
     if grip > rotor.root*rotor.radius_m+1e-10:
         raise ValueError("The clamp cannot exclude an active strip")
+    bed = layup.support(contact,rotor.radius_m-grip)
+    if bed and grip+bed[0]>rotor.root*rotor.radius_m+1e-10:
+        raise ValueError("Distributed contact must stay inside the inactive root")
     if katana and rectangle is not None:
         raise ValueError("Choose only one beam section source")
     receipt = None
@@ -183,13 +211,13 @@ def analyze(run, *, katana=None, rectangle=None, stage=1, blade=1, grip_m=None,
     if not 0 <= rpm <= 100000:
         raise ValueError("Invalid centrifugal preload speed")
     report = solve(span, profiles, grip, loads, young_pa, density, rpm*math.pi/30, divisions,
-                   grip_stiffness=stiffness)
+                   grip_stiffness=stiffness,shells=shells,contact=contact)
     report.update(aero_rpm=rotor.rpm, preload_rpm=rpm)
     if rpm != rotor.rpm:
         report["warnings"].append("Aerodynamic strip loads held fixed as centrifugal preload changes.")
     report.update(stage=stage, blade=blade, section_model=source, katana=receipt,
                   inputs_sha256=meta["inputs_sha256"], rotor=rotor.name,
-                  scope="Linear straight solid beam, fixed grip translation, steady aerodynamic loads, centrifugal tension.")
+                  scope="Linear straight beam, steady aerodynamic loads and centrifugal tension. Review support and material inputs.")
     report["warnings"].extend(meta["warnings"])
     return report
 
@@ -198,7 +226,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("--young-pa", type=float, required=True)
-    parser.add_argument("--density", type=float, required=True, help="homogeneous solid density in kg/m3")
+    parser.add_argument("--density", type=float, required=True, help="core or homogeneous density in kg/m3")
+    parser.add_argument("--layup",type=Path,help="reinforcement shells and optional contact JSON")
     parser.add_argument("--grip-m", type=float, help="clamp radius, default active root")
     parser.add_argument("--grip",type=float,nargs=2,metavar=("FLAP","EDGE"),help="N m/rad")
     parser.add_argument("--katana", type=Path, help="matching CAD export directory")
@@ -210,6 +239,12 @@ def main():
     args = vars(parser.parse_args())
     out = args.pop("out")
     try:
+        path = args.pop("layup")
+        if path:
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
+            if not isinstance(data,dict) or not data or set(data)-{"shells","contact"}:
+                raise ValueError("Specify shells or contact in the layup file")
+            args.update(data)
         report = analyze(**args)
         out.mkdir(parents=True)
         (out/"beam.json").write_text(json.dumps(report, indent=2, allow_nan=False)+"\n", encoding="utf-8")

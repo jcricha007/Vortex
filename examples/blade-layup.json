@@ -1,0 +1,9 @@
+{
+  "shells": [
+    {"inner_scale": 0.94, "E1_pa": 125000000000, "E2_pa": 9000000000, "G12_pa": 4500000000,
+     "nu12": 0.29, "angle_deg": 45, "density_kg_m3": 1580},
+    {"inner_scale": 0.68, "E1_pa": 125000000000, "E2_pa": 9000000000, "G12_pa": 4500000000,
+     "nu12": 0.29, "angle_deg": 0, "density_kg_m3": 1580}
+  ],
+  "contact": {"length_m": 0.015, "flap_N_m2": 2000000000, "edge_N_m2": 4000000000}
+}
