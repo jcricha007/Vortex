@@ -41,12 +41,14 @@ def plan(katana,runs):
                 if not all(map(math.isfinite,row.values())) or row["Re"]<1:
                     raise ValueError("Invalid operating sample")
                 samples.append(dict(run=i,**row))
+    if len(sections)!=len(first.sections):
+        raise ValueError("KATANA profile count differs from the blade stations")
     offset = receipt["root_offset_mm"]*.001/first.radius_m
     for index,s in enumerate(sections):
         s.update(index=index,span=s["radius"],radius=offset+(1-offset)*s["radius"])
         s["chord_mm"] = first.sections[index][1]*1000
     axis = np.array([s["radius"] for s in sections])
-    if np.any(np.diff(axis)<=0) or len(axis)!=len(first.sections) or not np.allclose(
+    if np.any(np.diff(axis)<=0) or not np.allclose(
             axis,np.asarray(first.sections)[:,0],atol=1e-10,rtol=0):
         raise ValueError("Section radii must match the projected KATANA geometry")
     weights = np.zeros((len(samples),len(axis)))
@@ -190,6 +192,8 @@ def main():
             (args.out/name).write_bytes(shape.encode())
         (args.out/"request.json").write_text(json.dumps(request,indent=2,allow_nan=False)+"\n",encoding="utf8")
         (args.out/"template.csv").write_text(template(request),encoding="utf8",newline="")
+        from .sectiontest import balance_template
+        (args.out/"balance-template.csv").write_text(balance_template(request),encoding="utf8",newline="")
         print("Requested Reynolds levels",request["requested_Re"])
         if result:
             (args.out/"grid.csv").write_text(result.pop("csv"),encoding="utf8",newline="")

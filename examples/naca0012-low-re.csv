@@ -1,0 +1,8 @@
+reference,reynolds,alpha_deg,channel,value,method
+Zhou2010,5300,0,cd,0.056,reported
+Zhou2010,10500,0,cd,0.038,reported
+Zhou2010,51000,0,cd,0.035,reported
+Ohtake2007,10000,5,cl,0.19,plot
+Ohtake2007,10000,10,cl,0.49,plot
+Ohtake2007,30000,5,cl,0.40,plot
+Ohtake2007,30000,10,cl,0.60,plot
