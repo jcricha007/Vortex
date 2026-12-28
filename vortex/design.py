@@ -78,6 +78,13 @@ def assessor(base,native,spec):
 
     def inspect(design,result):
         span,rings = _posed(base,design,native)
+        if "elastic" in result:
+            info = result["elastic"]
+            r = np.r_[design.root,info["r_over_R"]]
+            angle = np.interp(span/design.radius_m,r,np.r_[0.,info["twist_deg"]])
+            delta = np.deg2rad(-design.rotation*angle)
+            x,y = np.cos(delta),np.sin(delta)
+            rings = rings@np.stack([x,y,-y,x],axis=1).reshape(-1,2,2)
         _,strips,_ = blade_loads(result)
         loads = [(r["r_m"],r["dr_m"]*r["tangent_N_m"],r["dr_m"]*r["axial_N_m"])
                  for r in strips if r["blade"]==1]
@@ -112,8 +119,11 @@ def rank(rows):
 
 def study(case,plan,spec,katana=None,emit=None):
     validate(case,plan)
-    if not isinstance(spec,dict) or set(spec)!={"beam","variants"}:
+    if not isinstance(spec,dict) or set(spec)-{"beam","variants","elastic"} or not {"beam","variants"}<=spec.keys():
         raise ValueError("Provide beam settings and geometry variants")
+    if "elastic" in spec:
+        from .elastic import validate as check
+        check(spec["elastic"])
     variants = spec["variants"]
     if (not isinstance(variants,list) or not 1<=len(variants)<=23
             or (1+len(variants))*len(plan["rpms"])*len(plan["conditions"])>192):
@@ -148,9 +158,11 @@ def study(case,plan,spec,katana=None,emit=None):
             if i>1 and native is not None:
                 notes = [n for n in case.source_notes if not n.startswith(("Initial CAD pose ","KATANA "))]
                 design = replace(design,source_notes=[*notes,"Screening variant. Regenerate the KATANA geometry before export."])
-            r = schedule(design,plan,progress,inspect)
+            r = schedule(design,plan,progress,inspect,spec.get("elastic"))
             row.update(status=r["status"],reason=r["reason"],upper_Wh=r["upper_Wh"],energy_Wh=r["energy_Wh"])
             if r["selected"]:
+                if r["elastic"]:
+                    row["peak_twist_deg"] = max(p["peak_twist_deg"] for p in r["selected"])
                 for field in CAPS.values():
                     row[field] = max(p[field] for p in r["selected"])
             studies.append(r)
@@ -163,7 +175,8 @@ def study(case,plan,spec,katana=None,emit=None):
                 geometry_hash=receipt["geometry_hash"] if receipt else None,
                 section_model="Transformed KATANA polygons" if native else "Assumed solid NACA 0012",
                 rows=rows,studies=studies,best=best["design"] if best else None,
-                scope="Steady one-way loads, linear beam and centrifugal tension. Rebuild altered CAD and check section data before use.")
+                scope=("Steady torsional feedback. " if spec.get("elastic") else "Steady one-way loads. ")+
+                      "Linear bending and centrifugal tension. Rebuild altered CAD and check section data before use.")
 
 
 def points(report):

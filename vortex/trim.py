@@ -24,7 +24,9 @@ def adjust(case, control, value):
     return replace(case, secondary=secondary)
 
 
-def trim(case, settings, progress=None):
+def trim(case, settings, progress=None, *, elastic=None):
+    if elastic is not None:
+        from .elastic import ElasticRun
     if isinstance(settings, dict) and settings.get("control") == "both_collectives":
         from .balance import balance
         return balance(case, settings, progress)
@@ -52,7 +54,8 @@ def trim(case, settings, progress=None):
             if progress:
                 progress(index, x, step)
         monitor(0, None)
-        result = Run(candidate).solve(monitor)
+        solver = Run(candidate) if elastic is None else ElasticRun(candidate,elastic)
+        result = solver.solve(monitor)
         s = result["summary"]
         if not s["converged"]:
             raise ValueError(f"Trim trial {index} at {x:g} hit the step limit. No solution accepted.")
@@ -61,7 +64,7 @@ def trim(case, settings, progress=None):
                        **{k:s[k] for k in ("thrust_N","torque_Nm","shaft_power_W")}})
         if abs(error) <= tol:
             result["trim"] = dict(settings=settings, initial_case=case.data(), trials=trials,
-                                  setting=x, error=error, model="steady disk")
+                                  setting=x, error=error, model="steady disk" if elastic is None else "elastic disk")
             return error, result
         return error, None
 

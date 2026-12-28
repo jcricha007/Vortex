@@ -175,6 +175,49 @@ for rejected controls, design.json for detailed results and controls.csv
 for the accepted schedule. [Rebuild the selected blade in KATANA](katana.md#rebuild-a-scheduled-blade)
 and check material, polar and solid-mesh assumptions before using a result.
 
+## Static aeroelastic trim
+
+Enable **Couple elastic twist to loads** under **Compare blade designs**, or
+use this example with the same duty cycle as the rigid study.
+
+```sh
+python -m vortex.design examples/propeller.json examples/schedule.json examples/elastic-designs.json --out results/elastic
+```
+
+Specify the elastic axis as a fraction of chord measured aft from the
+leading edge. Each control trial recomputes the section-normal force per
+blade from thrust, torque and the current pitch. The model places the
+force at quarter chord. With the elastic axis farther aft, positive
+normal force increases pitch. At quarter chord the model recovers the
+rigid solution. It assumes zero intrinsic section pitching moment.
+
+Set a reference torsional rigidity GJ in N m² and the corresponding chord.
+The example assumes geometrically similar sections, scaling GJ with
+the fourth power of chord. This input is independent of the bending
+layup. For each strip pair the flexibility is the integral of 1/GJ
+from the active root to the nearer strip center. Vortex integrates this
+exactly on each linear chord interval. Each flow step relaxes 25% of the
+remaining twist correction. The solution requires a maximum correction
+of 0.0001° or less at three successive flow checks, alongside the normal
+load and field checks. Review fitted twist, torque and residuals in the
+selected rows. A design exceeding its twist cap cannot be selected.
+
+The deformed pitch feeds the next load evaluation and rotates the beam
+sections before bending checks. Bending does not move the flow grid.
+The result describes a static loaded shape. **Load rigid case** restores
+the unloaded geometry and selected command for a separate calculation.
+CAD regeneration and transient replay require a rigid report. Dynamic
+flutter, bend–twist coupling, torsional failure and coupled volume-mesh
+motion remain outside this model.
+
+In the KATANA example at 2,800 rpm, using the illustrative composite
+and grip from [the beam study](beam.md#composite-section-and-distributed-grip),
+an axis at 35% chord and GJ = 0.42 N m² at 30 mm, the original and
+narrower blades gave upper shaft energies of 1.160 and 1.133 Wh.
+Peak additional twists were 0.514° and 0.552°. The two cases used generic
+aerodynamic coefficients, the same target thrusts and a 16 cells/R
+verification grid. Confirm actual rigidity and pitch moments experimentally.
+
 ## Decision rules
 
 The optimizer minimizes total shaft power subject to the limits, using the worst upper bound for an envelope. Starting with the original case, it tests positive and negative coordinate moves at half of each allowed span. It adopts the best improving move, or halves the step if none improves. The search stops when it reaches the budget or the next step drops below 1/128 of the span. It skips duplicates and records invalid inputs. While searching for a feasible point it minimizes summed relative limit violations at the worst condition. It applies the [operating study](studies.md) checks, including convergence, powered operation, reversed disk flow, polar bounds and confidence.

@@ -88,7 +88,7 @@ def margins(row,required,plan):
     return lower,upper,failures
 
 
-def _point(case,plan,index,rpm,trial,emit,inspect,verify):
+def _point(case,plan,index,rpm,trial,emit,inspect,verify,elastic=None):
     p = plan["conditions"][index-1]
     tol = plan["tolerance_N"]
     factor = 1-plan.get("thrust_pct",0.)/100
@@ -107,11 +107,17 @@ def _point(case,plan,index,rpm,trial,emit,inspect,verify):
                          cells_per_radius=grid,wake_enabled=False)
         low,high = plan["collective_deg"]
         result = trim(design,dict(control="collective_deg",metric="thrust_N",target=target,
-                                  low=low,high=high,tolerance=tol/2),monitor)
+                                  low=low,high=high,tolerance=tol/2),monitor,
+                      **({"elastic":elastic} if elastic is not None else {}))
         actual = Case.parse(result["case"])
         measures = stats(result,actual,plan)
         row.update({k:measures[k] for k in ("status","reason","warnings","thrust_N","power_W","torque_Nm","tip_mach")})
         lower,upper,failures = margins(row,p["thrust_N"],plan)
+        if elastic is not None:
+            info = result["elastic"]
+            row.update({k:v for k,v in info.items() if k!="spec"})
+            if info["peak_twist_deg"]>elastic["max_twist_deg"]:
+                failures.append("elastic twist")
         hours = p["duration_s"]/3600
         row.update(collective_deg=actual.collective_deg,iterations=len(result["trim"]["trials"]),
                    thrust_lower_N=lower,power_upper_W=upper,upper_Wh=upper*hours,energy_Wh=row["power_W"]*hours)
@@ -127,23 +133,26 @@ def _point(case,plan,index,rpm,trial,emit,inspect,verify):
     return row
 
 
-def schedule(case,plan,emit=None,inspect=None):
+def schedule(case,plan,emit=None,inspect=None,elastic=None):
     validate(case,plan)
+    if elastic is not None:
+        from .elastic import validate as check
+        check(elastic)
     rows = []
     for index in range(1,len(plan["conditions"])+1):
         for rpm in sorted(plan["rpms"]):
-            rows.append(_point(case,plan,index,rpm,len(rows)+1,emit,inspect,False))
+            rows.append(_point(case,plan,index,rpm,len(rows)+1,emit,inspect,False,elastic))
     path,reason = select(rows,plan)
     selected = [rows[i-1] for i in path]
     checks = []
     if selected and plan.get("verify_cells_per_radius"):
         for r in selected:
-            checks.append(_point(case,plan,r["condition"],r["rpm"],r["trial"],emit,inspect,True))
+            checks.append(_point(case,plan,r["condition"],r["rpm"],r["trial"],emit,inspect,True,elastic))
         valid,reason = select(checks,plan)
         selected = checks if valid else []
         if not valid:
             reason = "Finer grid. "+reason
-    return dict(schema="vortex.schedule/1",case=case.data(),plan=plan,rows=rows,verification=checks,
+    return dict(schema="vortex.schedule/1",case=case.data(),plan=plan,rows=rows,verification=checks,elastic=elastic,
                 search_trials=path,selected=selected,reason=reason,status="selected" if selected else "withheld",
                 energy_Wh=sum(r["energy_Wh"] for r in selected) if selected else None,
                 upper_Wh=sum(r["upper_Wh"] for r in selected) if selected else None,

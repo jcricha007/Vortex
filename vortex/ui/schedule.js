@@ -41,7 +41,11 @@ function variants(){
   if($("schFlap").value.trim()||$("schEdge").value.trim()){
     beam.grip_Nm_rad=[$("schFlap").valueAsNumber,$("schEdge").valueAsNumber];
   }
-  return {beam,variants};
+  if(!$("elasticCheck").checked) return {beam,variants};
+  const elastic={axis_xc:$("elasticAxis").valueAsNumber,reference_chord_m:$("elasticChord").valueAsNumber*.001,
+    reference_GJ_Nm2:$("elasticRigidity").valueAsNumber,max_twist_deg:$("elasticLimit").valueAsNumber};
+  if(!Object.values(elastic).every(Number.isFinite)) throw new Error("Fill all torsion settings.");
+  return {beam,variants,elastic};
 }
 
 export function setupSchedule(api){
@@ -49,6 +53,7 @@ export function setupSchedule(api){
   $("scheduleClose").onclick=$("scheduleSetup").oninput=()=>{panel.hidden=true;};
   $("schDesign").onchange=()=>{$("schDesignInputs").hidden=!$("schDesign").checked;};
   $("driveCheck").onchange=()=>{$("driveInputs").hidden=!$("driveCheck").checked;};
+  $("elasticCheck").onchange=()=>{$("elasticInputs").hidden=!$("elasticCheck").checked;};
   function save(id,name,data,type="text/csv"){
     $(id).disabled=!data;
     $(id).onclick=()=>api.download(name,new Blob([data],{type}));
@@ -74,7 +79,7 @@ export function setupSchedule(api){
       for(const r of report.rows){
         const tr=document.createElement("tr");
         for(const [v,scale] of [[r.design,1],[r.root_chord_scale,1],[r.tip_chord_scale,1],[r.tip_twist_deg,1],
-              [r.blade_mass_kg,1000],[r.deflection_m,1000],[r.peak_normal_pa,1e-6],[r.upper_Wh,1]]){
+              [r.blade_mass_kg,1000],[r.deflection_m,1000],[r.peak_normal_pa,1e-6],[r.peak_twist_deg,1],[r.upper_Wh,1]]){
           tr.insertCell().textContent=v==null?"–":fmt(v*scale);
         }
         tr.insertCell().textContent=r.design===report.best?"Selected":r.reason||(r.pareto?"Pareto":"Eligible");
@@ -95,7 +100,7 @@ export function setupSchedule(api){
       for(const x of [r.condition,r.axial_m_s,r.density_kg_m3,r.duration_s,r.rpm,r.collective_deg,
                       r.thrust_lower_N,r.power_upper_W,r.upper_Wh]) tr.insertCell().textContent=fmt(x);
       const use=document.createElement("button");
-      use.textContent="Load";use.type="button";
+      use.textContent=schedule.elastic?"Load rigid case":"Load";use.type="button";
       use.onclick=()=>{
         if(api.active()) return;
         const {rpm,collective_deg,axial_m_s,density_kg_m3,cells_per_radius}=r;
@@ -125,6 +130,7 @@ export function setupSchedule(api){
         rpm_tau_s:$("driveLag").valueAsNumber,pitch_tau_s:$("drivePitchLag").valueAsNumber,
         drive_Nm:$("driveQ").valueAsNumber,brake_Nm:$("driveBrake").valueAsNumber,step_s:$("driveDt").valueAsNumber};
       if($("schDesign").checked) request.designs=variants();
+      if(request.designs?.elastic&&request.drive) throw new Error("Choose a rigid schedule for drive replay or turn off replay.");
       await api.stream("/schedule",request,event=>{
         if(event.report){render(event);done=true;return;}
         status.textContent=(event.design?"Design "+event.design+" · ":"")+
