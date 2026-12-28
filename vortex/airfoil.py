@@ -232,6 +232,7 @@ def main():
     group.add_argument("--dat",type=Path)
     group.add_argument("--katana",type=Path)
     group.add_argument("--xfoil",type=Path,nargs="+",help="fixed Re, Mach 0 XFOIL polar files")
+    group.add_argument("--measured",type=Path,help="single-airfoil sweep CSV or UIUC LSAT DRG")
     p.add_argument("--re",type=float,nargs="+",help="smooth plate drag levels, Cd0 anchored at Re 100000")
     p.add_argument("--cd0",type=float,default=.012)
     p.add_argument("--quadratic",type=float,default=.018)
@@ -240,7 +241,12 @@ def main():
     try:
         if args.out.exists():
             raise ValueError("Choose an unused output directory")
-        if args.xfoil:
+        if args.measured:
+            from .experimental import measured
+            if args.re or args.cd0 != .012 or args.quadratic != .018:
+                raise ValueError("Measured sweeps supply Reynolds levels and drag")
+            result=measured(args.measured.read_bytes().decode("utf-8"),args.measured.name)
+        elif args.xfoil:
             if args.re or args.cd0 != .012 or args.quadratic != .018:
                 raise ValueError("XFOIL supplies Reynolds levels and drag")
             result=xfoil_family(args.xfoil)

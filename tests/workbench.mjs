@@ -131,6 +131,13 @@ assert.equal(ids.polar.disabled,true);
 assert.equal(ids.saveGrid.hidden,false);
 ids.clearGrid.onclick();
 assert.equal(ids.polar.disabled,false);
+ids.gridFile.files=[{name:"tunnel.csv",text:async()=>[
+  "reynolds,alpha_deg,cl,cd","2000,-1,0,.05","2000,2,.2,.06",
+  "4000,-1,0,.03","4000,2,.2,.04","8000,-1,0,.02","8000,2,.2,.03"].join("\n")}];
+await ids.gridFile.onchange();
+assert.match(ids.gridSource.textContent,/held-out mean absolute errors/);
+assert.equal(ids.zeroLift.disabled,true);
+ids.clearGrid.onclick();
 ids.example.value="coaxial";
 await ids.example.onchange({target:ids.example});
 await ids.inspect.onclick();
