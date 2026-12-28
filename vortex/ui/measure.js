@@ -6,9 +6,11 @@ export function setupMeasurements(api){
   const panel=$("measurementPanel");
   function render({report,csv}){
     const flight=report.schema==="vortex.forward/1";
+    const shaft=report.schema==="vortex.shaft/1";
     const sensitivity=flight && report.control_error_deg>0;
     $("measurementCorners").hidden=!sensitivity;
-    $("measurementAxis").textContent=flight?"Speed m/s":"J";
+    $("measurementBand").textContent=shaft?"Band (lo to hi)":"Band ±";
+    $("measurementAxis").textContent=flight?"Speed m/s":shaft?"Axial m/s":"J";
     const stats=Object.entries(report.statistics).map(([q,s])=>
       q+" · "+s.count+" compared · bias "+fmt(s.bias)+" · RMSE "+fmt(s.rmse));
     if(flight){
@@ -25,9 +27,9 @@ export function setupMeasurements(api){
       const check=r.status!=="compared"||r.within_band==null?r.status:r.within_band?"In band":"Outside band";
       tr.className=r.within_band===false||r.status!=="compared"?"excluded":"";
       tr.title=r.warnings;
-      const label=r.point==null?r.sample:r.point+(r.azimuth_deg==null?"":" · "+fmt(r.azimuth_deg)+"°");
-      for(const cell of [label,r.rpm,r.collective_deg,flight?r.speed_m_s:r.J,r.quantity,r.measured,r.predicted,r.error,
-        r.bias_pct,r.uncertainty,check]) tr.insertCell().textContent=typeof cell==="string"?cell:fmt(cell);
+      const label=shaft?r.run:r.point==null?r.sample:r.point+(r.azimuth_deg==null?"":" · "+fmt(r.azimuth_deg)+"°");
+      for(const cell of [label,r.rpm,r.collective_deg,flight?r.speed_m_s:shaft?r.axial_m_s:r.J,r.quantity,r.measured,r.predicted,r.error,
+        r.bias_pct,shaft?fmt(r.lower)+" to "+fmt(r.upper):r.uncertainty,check]) tr.insertCell().textContent=typeof cell==="string"?cell:fmt(cell);
       if(sensitivity){
         const cell=tr.insertCell();
         cell.textContent=r.status!=="compared"?"Skipped":r.corner_count===0?"0/8 eligible":
@@ -41,7 +43,7 @@ export function setupMeasurements(api){
       new Blob([JSON.stringify(report,null,2)+"\n"],{type:"application/json"}));
     panel.hidden=false;
   }
-  async function compare(file,propeller=false,forward=false){
+  async function compare(file,propeller=false,forward=false,shaft=false){
     if(api.active()) return;
     api.start();
     try{
@@ -59,6 +61,7 @@ export function setupMeasurements(api){
         if(!control.reportValidity()) return;
         if(control.value!=="") request.control_error_deg=control.valueAsNumber;
       }
+      if(shaft) request.shaft=true;
       if(propeller){
         request.propeller=true;
         request.rpm=$("propRPM").value.trim() ? $("propRPM").valueAsNumber : null;
@@ -87,6 +90,12 @@ export function setupMeasurements(api){
     const file=$("flightFile").files[0];
     if(file) await compare(file,false,true);
     $("flightFile").value="";
+  };
+  $("shaftCompare").onclick=()=>$("shaftFile").click();
+  $("shaftFile").onchange=async()=>{
+    const file=$("shaftFile").files[0];
+    if(file) await compare(file,false,false,true);
+    $("shaftFile").value="";
   };
   $("compareFile").onclick=()=>$("measurementFile").click();
   $("measurementFile").onchange=async()=>{

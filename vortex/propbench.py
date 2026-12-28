@@ -134,7 +134,17 @@ def compare(case, text, source, rpm=None, emit=None):
                              flagged_sections=coverage.get("flagged"), flagged_thrust_share=coverage.get("thrust_share"),
                              flagged_torque_share=coverage.get("torque_share"),
                              section_limits=" | ".join(coverage.get("reasons", {}))))
+    from .shaft import equivalent
+    shaft = []
+    for r in rows:
+        if r["quantity"]=="prop_CP":
+            shaft.append(dict(sample=r["sample"], rpm=r["rpm"], J=r["J"], status=r["status"],
+                              reference=equivalent(r["measured"], r["rpm"], case),
+                              predicted=equivalent(r["predicted"], r["rpm"], case)
+                              if r["predicted"] is not None else None))
     return dict(schema="vortex.propbench/1", version=__version__, case=case.data(), source=source,
+                shaft_at_case_density=shaft,
+                shaft_scope="Torque and mechanical power both derived from prop_CP at case density.",
                 sha256=hashlib.sha256(text.encode()).hexdigest(), solves=len(cache), rows=rows,
                 convention="n in rev/s, D in m. CT=T/(rho n^2 D^4), CP=P/(rho n^3 D^5), J=V/(nD)",
                 statistics=statistics_for(rows, ("prop_CT", "prop_CP", "eta")))

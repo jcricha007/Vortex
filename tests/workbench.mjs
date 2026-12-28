@@ -111,6 +111,12 @@ ids.measurementFile.files=[{name:"bench.csv",text:async()=>[
 await ids.measurementFile.onchange();
 assert.equal(ids.measurementPanel.hidden,false,ids.message.textContent);
 assert.match(ids.measurementSummary.textContent,/1 compared/);
+ids.shaftFile.files=[{name:"shaft.csv",text:async()=>[
+  "run,radius_m,blade_count,rotation,rpm,collective_deg,axial_m_s,density_kg_m3,raw_Nm,tare_Nm,net_band_Nm,rpm_band,dyno_W,dyno_band_W",
+  "A,1.143,2,1,1250,8,0,1.225,60.5,.5,1,2,7854,50"].join("\n")}];
+await ids.shaftFile.onchange();
+assert.match(ids.measurementSummary.textContent,/derived_W/);
+assert.match(ids.measurementSummary.textContent,/dyno_W/);
 await ids.compareRobin.onclick();
 assert.match(ids.measurementSummary.textContent,/ROBIN reference/);
 assert.equal(ids.measurementAxis.textContent,"Speed m/s");
