@@ -20,7 +20,7 @@ LIMITS = ("min_thrust_N", "max_power_W", "max_abs_torque_Nm", "max_tip_mach")
 
 
 def setup(case, plan):
-    fields = {"bounds", "budget", "verify_cells_per_radius", "match_thrust", *LIMITS}
+    fields = {"bounds", "budget", "verify_cells_per_radius", "match_thrust", "uncertainty", *LIMITS}
     if not isinstance(plan, dict) or set(plan) - fields:
         raise ValueError("Expected bounds, budget and rotor limits")
     bounds = plan.get("bounds")
@@ -42,6 +42,9 @@ def setup(case, plan):
             raise ValueError("Use increasing collective bounds from -60 to 60 degrees")
         if not 0 < number(match["tolerance_N"], "Thrust tolerance") < plan["min_thrust_N"]:
             raise ValueError("Use a positive matching tolerance smaller than the required thrust")
+    if "uncertainty" in plan:
+        from .uncertainty import scenarios
+        scenarios(case,plan)
     for key in LIMITS[1:]:
         if plan.get(key) is not None and number(plan[key], key) < 0:
             raise ValueError("Use nonnegative limits")
@@ -257,6 +260,13 @@ def optimize(case, plan, *, emit=None, out=None):
     if "match_thrust" in plan:
         checkpoint()
         report["matched_thrust"] = _compare(case, report, emit, out)
+        if "uncertainty" in plan:
+            from .uncertainty import assess
+            checkpoint()
+            sensitivity = assess(case,report,emit)
+            report["uncertainty"] = sensitivity
+            if out:
+                (out/"sensitivity.csv").write_text(csv_text(sensitivity["rows"]),encoding="utf-8",newline="\n")
     report["complete"] = True
     checkpoint()
     return report
@@ -280,6 +290,9 @@ def main():
                       f"{match['saving_W']:.6g} W ({match['saving_percent']:.5g}%).")
             else:
                 print("Equal-thrust comparison withheld.", match["reason"])
+        if "uncertainty" in report:
+            status = report["uncertainty"]
+            print("Sensitivity",status["status"],status["lower_W"],status["upper_W"],"W")
     except (ValueError, OSError, ArithmeticError) as exc:
         p.error(str(exc))
 

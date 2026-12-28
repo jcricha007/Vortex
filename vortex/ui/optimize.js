@@ -18,6 +18,9 @@ function planFor(c){
   if($("optMatch").checked){
     plan.match_thrust={bounds_deg:[$("optLow").valueAsNumber,$("optHigh").valueAsNumber],
       tolerance_N:$("optTolerance").valueAsNumber};
+    if($("optErrorW").value.trim()||$("optErrorPct").value.trim()){
+      plan.uncertainty={power_W:Number($("optErrorW").value),power_pct:Number($("optErrorPct").value)};
+    }
   }
   for(const [id,key] of [["optPower","max_power_W"],["optTorque","max_abs_torque_Nm"],["optMach","max_tip_mach"]]){
     if($(id).value.trim()) plan[key]=$(id).valueAsNumber;
@@ -64,6 +67,14 @@ export function setupOptimization(api){
         "No design selected. Review the trial limits and convergence.");
     if(winner) rows.children[report.best-1].className="winner";
     if(report.matched_thrust) showComparison(report.matched_thrust);
+    if(report.uncertainty){
+      const u=report.uncertainty;
+      $("optSensitivity").hidden=false;
+      $("optSensitivity").textContent=u.status==="withheld"?
+        "Power sensitivity withheld. "+u.rows.find(r=>r.status==="withheld").reason:
+        "Power range · "+fmt(u.lower_W)+" to "+fmt(u.upper_W)+" W · "+u.status+
+        " across "+u.rows.length+" comparisons. Excludes model bias.";
+    }
     $("optCSV").disabled=$("optJSON").disabled=false;
     $("optCSV").onclick=()=>api.download("trials.csv",new Blob([csv],{type:"text/csv"}));
     $("optJSON").onclick=()=>api.download("optimization.json",
@@ -86,11 +97,13 @@ export function setupOptimization(api){
       const c=api.readCase(),plan=planFor(c);
       $("optUse").disabled=$("optCSV").disabled=$("optJSON").disabled=true;
       rows.replaceChildren();panel.hidden=false;comparison.hidden=true;
+      $("optSensitivity").hidden=true;
       status.textContent="Checking constraints for "+c.name;
       await api.stream("/optimize",{case:c,plan},event=>{
         if(event.report){render(event);done=true;return;}
         if(event.matching){
-          status.textContent="Matching "+event.matching+" thrust · trim trial "+event.trial+
+          const at=event.scenario?"Scenario "+event.scenario+"/"+event.scenarios+" · "+event.grid+" cells/R · ":"";
+          status.textContent=at+"Matching "+event.matching+" thrust · trim trial "+event.trial+
             " at "+fmt(event.collective_deg)+"° · solver step "+event.step;
           return;
         }

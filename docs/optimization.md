@@ -73,4 +73,45 @@ At 4,800 rpm the selected rotor produces slightly less thrust at the original pi
 | 20 | 38.0239 | 37.9600 | 0.0639 |
 | 24 | 37.9673 | 37.9027 | 0.0646 |
 
-At 24 cells per radius the baseline trimmed to −0.20049° and the selected rotor to −0.11005°. The power difference is about 0.17% at equal thrust. This small predicted change needs independent low-Reynolds polars and test data before adopting a new blade shape.
+At 24 cells per radius the baseline trimmed to -0.20049° and the selected rotor to -0.11005°. The power difference is about 0.17% at equal thrust. This small predicted change needs independent low-Reynolds polars and test data before adopting a new blade shape.
+
+### Power uncertainty
+
+For an equal-thrust comparison, enter an absolute or relative power error per
+reading in the workbench. The analysis repeats both trims on the search and
+verification grids while holding the selected design fixed. The command-line
+plan also accepts extra resolutions and paired environmental conditions.
+An example using an illustrative 0.1% power bound is
+
+```json
+{
+  "uncertainty": {
+    "power_pct": 0.1,
+    "power_W": 0,
+    "grids": [20],
+    "conditions": [{"density_kg_m3": 1.22, "axial_m_s": 5.02}]
+  }
+}
+```
+
+The listed conditions augment the original operating point. Omitted environmental
+values retain their original settings. All requested grids run at each point.
+The nominal pair is reused. Allow up to 40 additional steady solves per other
+combination, with up to twelve combinations total. Keep the trim bounds wide
+enough to reach the target in every comparison.
+
+Each difference is baseline power minus selected power. Its reading allowance
+is twice the absolute error plus the relative error times the sum of powers.
+Each side also contributes its actual absolute thrust residual times the largest
+absolute slope between neighboring power and thrust observations during trim.
+This empirical allowance is an estimate. A nonzero residual with no usable
+slope withholds the comparison. See sensitivity.csv and the paired trial histories
+in optimization.json. The final range spans the smallest lower and largest upper
+values. Any failed pair withholds the range. A range containing zero makes the
+power ranking unresolved. This screening exercise covers sampled conditions
+and specified errors only. It provides no statistical confidence level or bound
+on model bias, and leaves the original search winner unchanged.
+
+For the example at the original operating condition, 16, 20 and 24 cells/R with
+an assumed 0.1% error per reading give a saving range of −0.0128 to +0.1405 W.
+The nominal 0.0646 W saving is unresolved even before allowing for airfoil uncertainty.
