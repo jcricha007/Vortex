@@ -18,6 +18,13 @@ and [steady load transfer to ANVIL](anvil.md). The local helicopter example chec
 chain from CAD pose to discrete nodal equilibrium. Independent airfoil data, measured
 rotor torque and a supported structural benchmark are still needed to assess accuracy.
 
+Version 0.5.4 adds [combined body and aerodynamic loading](anvil.md#combined-rotating-loads),
+[Reynolds-dependent polar generation](sections.md#reynolds-dependent-generation),
+[root histories and rainflow counts](wake.md#root-histories-and-fatigue-preparation),
+[uniform inflow and ground proximity](flight.md) and [bounded design searches](optimization.md).
+Next checks include matched-thrust rotor measurements, validated low-Reynolds section data,
+a structural response benchmark with known restraints, and independent forward-flight loads.
+
 ## Development and verification
 
 The 0.5 series implements [section physics](sections.md), [coaxial disks](coaxial.md),

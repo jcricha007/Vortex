@@ -1,6 +1,6 @@
 # Vortex
 
-**Rotor CFD for hover and axial flight** · 0.5.3 engineering preview
+**Rotor CFD for hover and axial flight** · 0.5.4 engineering preview
 
 Vortex solves the axisymmetric incompressible flow around one rotor or a coaxial pair.
 Blade elements apply thrust and torque to the grid, and the local flow feeds
@@ -19,8 +19,14 @@ also reads **volumetric OpenFOAM and VTK results** directly.
 
 ### From a blade design to an operating point
 
+Use [Optimize rotor](docs/optimization.md) to search chord, twist, speed and pitch
+at a required thrust. Check the selected design on a finer grid. Use
+[Forward flight & ground effect](docs/flight.md) for a separate single-rotor
+uniform-inflow comparison with advancing and retreating blade loads.
+
 Open a [KATANA project](docs/katana.md) with its posed blade sections or import a station table.
-The [airfoil polar builder](docs/sections.md) accepts section coordinates and four-digit NACA codes.
+The [airfoil polar builder](docs/sections.md#reynolds-dependent-generation) accepts section
+coordinates, four-digit NACA codes and fixed-Reynolds XFOIL tables.
 
 Use **Check blades** to examine geometry and **Trim to a target** for thrust or
 torque. On counter-rotating pairs, [balance both targets](docs/controls.md#simultaneous-thrust-and-torque-balance)
@@ -33,6 +39,9 @@ describes the screening rules, limits, exports and repeatable command-line workf
 Use [Compare measurements](docs/verification.md#comparing-measured-runs) for a test stand CSV or the three NASA hover points.
 Transfer a converged run to an [ANVIL structural case](docs/anvil.md) with an equilibrium check
 for each blade strip and for the complete set of applied loads.
+Include optional [centrifugal and inertial loads](docs/anvil.md#combined-rotating-loads)
+using solid density. For time-varying aerodynamic reactions, inspect
+[blade-root spectra and rainflow counts](docs/wake.md#root-histories-and-fatigue-preparation).
 
 At 1,250 rpm and 8° collective the reference case predicts a thrust coefficient
 of **0.004895**, 6.65% above the measured 0.00459. At 5° the bias grows to

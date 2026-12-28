@@ -176,6 +176,24 @@
             </details>
           </section>
           <section>
+            <details id="optSetup">
+              <summary>Optimize rotor</summary>
+              <p>Minimize steady shaft power at a required thrust. Enter search ranges around the current rotor. Zero holds a variable fixed.</p>
+              <div class="pair">
+                <label>Min thrust · N<input type="number" step="any" id="optThrust" placeholder="Required"></label>
+                <label>Trial budget<input type="number" step="any" id="optBudget" value="24"></label>
+                <label>Speed ± %<input type="number" step="any" id="optRPM" value="8"></label>
+                <label>Collective ± °<input type="number" step="any" id="optPitch" value="2"></label>
+                <label>Chord ± %<input type="number" step="any" id="optChord" value="10"></label>
+                <label>Tip twist ± °<input type="number" step="any" id="optTwist" value="2"></label>
+                <label>Max power · W<input type="number" step="any" id="optPower"></label>
+                <label>Max |Q| · N m<input type="number" step="any" id="optTorque"></label>
+              </div>
+              <label class="wide">Max tip Mach<input id="optMach" type="number" step="any" placeholder="Case limit"></label>
+              <label class="wide">Verify winner · cells/R<input id="optVerify" type="number" step="any" placeholder="Optional finer grid"></label>
+              <p>Root and tip chord vary independently on rotor 1. Rotor 2 keeps its geometry and pitch. Linked speeds remain linked.</p>
+              <button type="button" id="optRun" class="wide">Search designs</button>
+            </details>
             <details id="studySetup">
               <summary>Operating study</summary>
               <p>Enter comma-separated values. Every combination will run on this computer.</p>
@@ -261,6 +279,18 @@
       <div class="numbers" id="numbers"></div>
       <div id="stageInfo"></div>
       <div id="passage"></div>
+      <section class="panel" id="optimization" hidden>
+        <div class="paneltop row"><h2>Rotor optimization</h2>
+          <button id="optUse" disabled>Load selected case</button>
+          <button id="optCSV" disabled>Trials CSV</button><button id="optJSON" disabled>Save report</button>
+          <button id="optClose" class="link">Close</button>
+        </div>
+        <div class="foot" id="optStatus" role="status"></div>
+        <div class="studyScroll"><table><thead><tr>
+          <th>Trial</th><th>rpm</th><th>Pitch °</th><th>Root ×</th><th>Tip ×</th><th>Twist Δ°</th>
+          <th>Thrust N</th><th>Shaft W</th><th>Net N m</th><th>Tip Mach</th><th>Check</th>
+        </tr></thead><tbody id="optRows"></tbody></table></div>
+      </section>
       <section class="panel" id="flightPanel" hidden>
         <div class="paneltop row"><h2>Uniform inflow</h2>
           <button id="flightCSV">Azimuth CSV</button><button id="flightJSON">Save report</button>

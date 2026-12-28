@@ -57,6 +57,10 @@ aside p:empty { display:none }
 #flightPlot { display:block; width:100%; height:170px }
 #flightProbe { width:100%; padding:0; accent-color:var(--main) }
 #flightWarnings { color:var(--warm); line-height:1.6 }
+#optimization { margin-bottom:16px }
+#optimization .paneltop { flex-wrap:wrap }
+#optStatus { line-height:1.6; overflow-wrap:anywhere }
+#optRows .winner { background:var(--active); color:var(--main) }
 #measurementPanel .foot { line-height:1.6; overflow-wrap:anywhere }
 #measurementWarnings,#measurementRows tr.excluded { color:var(--warm) }
 #studyStatus,#studyNotes,#chartReadout { color:var(--dim); font:12px/1.6 var(--mono); overflow-wrap:anywhere }

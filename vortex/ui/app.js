@@ -4,6 +4,7 @@ import {refresh,loadControls,readControls,stationsText,trimSettings} from "./con
 import {setupStudies} from "./study.js";
 import {setupMeasurements} from "./measure.js";
 import {setupFlight} from "./flight.js";
+import {setupOptimization} from "./optimize.js";
 import {loadChart} from "./spectrum.js";
 
 const $ = id => document.getElementById(id);
@@ -215,6 +216,7 @@ function plots(){
   convergence(result?.history||live);
 }
 function invalidate(){
+  $("optimization").hidden=true;
   $("flightPanel").hidden=true;
   clearPreparation();
   const dirty = result || live.length;
@@ -383,7 +385,7 @@ async function example(kind, solve=false){
   finally{busy(false);}
 }
 $("inputs").oninput=e=>{
-  if(e.target.closest("#studySetup, #measurementSetup, #foilSetup, #flightSetup")) return;
+  if(e.target.closest("#studySetup, #measurementSetup, #foilSetup, #flightSetup, #optSetup")) return;
   if(!["example","csvFile","gridFile","importPitch"].includes(e.target.id) && !e.target.id.startsWith("trim")) edit();
 };
 $("trimRun").onclick=()=>{if(!controller && $("form").reportValidity()) run(true);};
@@ -469,6 +471,7 @@ const api={readCase,populate,run,parse,stream,download,message,fail,busy,
 setupStudies(api);
 setupMeasurements(api);
 setupFlight(api);
+setupOptimization(api);
 new ResizeObserver(plots).observe(document.querySelector("main"));
 display();
 example("hover",true);
