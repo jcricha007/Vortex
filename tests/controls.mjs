@@ -10,6 +10,9 @@ const {loadControls,readControls,refresh,trimSettings}=await import("../vortex/u
 const caseData=JSON.parse(readFileSync(new URL("../examples/coaxial.json",import.meta.url)));
 for(const key of ["rpm","axial_m_s","collective_deg","blade_count","speed_of_sound_m_s"]) nodes[key].value=caseData[key];
 nodes.radius.value=caseData.radius_m*1000;
+const stationOffsets=[[.2,-1],[1,-3]];
+loadControls({...caseData,secondary:{...caseData.secondary,zero_lift_deg:stationOffsets}});
+assert.deepEqual(readControls().secondary.zero_lift_deg,stationOffsets);
 loadControls(caseData);
 assert.equal(nodes.speedMode.value,"linked");
 assert.equal(nodes.matchPitch.checked,true);

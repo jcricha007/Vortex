@@ -71,7 +71,7 @@ export function readControls(){
   if(!$("dual").checked) return controls;
   const s={enabled:true,spacing_R:num("gap"),rotation:rotation*Number($("spin").value),phase_deg:num("phase")};
   // An explicit lower polar override belongs to the loaded case.
-  for(const key of ["polar","polar_grid"]) if(saved && Object.hasOwn(saved,key)) s[key]=saved[key];
+  for(const key of ["polar","polar_grid","zero_lift_deg"]) if(saved && Object.hasOwn(saved,key)) s[key]=saved[key];
   if($("speedMode").value==="ratio") s.rpm_ratio=num("rpm2");
   if($("speedMode").value==="fixed") s.rpm=num("rpm2");
   if(!$("matchPitch").checked) s.collective_deg=num("pitch2");

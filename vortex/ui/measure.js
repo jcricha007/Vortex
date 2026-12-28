@@ -4,6 +4,57 @@ const fmt=x=>Number.isFinite(x)?Number(x.toPrecision(6)).toString():"–";
 
 export function setupMeasurements(api){
   const panel=$("measurementPanel");
+  const interaction=$("interactionPanel");
+  $("closeInteraction").onclick=()=>{interaction.hidden=true;};
+  function showInteraction({report,csv,profiles}){
+    const pct=x=>Number.isFinite(x)?x.toFixed(2)+"%":"–";
+    const eligible=report.rows.filter(r=>r.status==="eligible").length;
+    const reference=report.rows.find(r=>r.upper_measured_CT!=null);
+    $("interactionNote").textContent=report.case.name+" · "+eligible+" of "+report.rows.length+
+      " settings eligible · "+report.solves+" solves · Ratios use summed isolated loads at fixed controls."+
+      (reference?" Measured CT at the reference gap · "+reference.upper_measured_CT+" upper, "+
+      reference.lower_measured_CT+" lower.":"");
+    $("interactionRows").replaceChildren(...report.rows.map(r=>{
+      const tr=document.createElement("tr");
+      tr.title=r.reason||r.warnings;
+      for(const value of [r.spacing_R,r.relative_rotation<0?"Counter":"Co",r.thrust_N,r.power_W,
+        r.net_torque_Nm,r.upper_share==null?"–":pct(100*r.upper_share),r.thrust_ratio,r.power_ratio,
+        r.upper_CT,r.lower_CT,pct(r.upper_error_pct),pct(r.lower_error_pct),r.status]){
+        tr.insertCell().textContent=typeof value==="string"?value:fmt(value);
+      }
+      return tr;
+    }));
+    const notes=report.rows.flatMap(r=>[r.reason,...r.warnings.split(" | ")]).filter(Boolean);
+    $("interactionWarnings").textContent=[...new Set(notes)].join(" · ");
+    $("interactionCSV").onclick=()=>api.download("interaction.csv",new Blob([csv],{type:"text/csv"}));
+    $("interactionProfiles").disabled=!profiles;
+    $("interactionProfiles").onclick=()=>api.download("radial.csv",new Blob([profiles],{type:"text/csv"}));
+    $("interactionSave").onclick=()=>api.download("interaction.json",
+      new Blob([JSON.stringify(report,null,2)+"\n"],{type:"application/json"}));
+    interaction.hidden=false;
+    interaction.scrollIntoView({block:"nearest"});
+    api.message(eligible+" of "+report.rows.length+" coaxial settings eligible.");
+  }
+  $("runInteraction").onclick=async()=>{
+    if(api.active()) return;
+    api.start();
+    interaction.hidden=true;
+    try{
+      const text=$("interactionGaps").value.trim();
+      const gaps=text?text.split(",").map(x=>Number(x.trim())):null;
+      const hands=$("interactionBoth").checked?[-1,1]:null;
+      await api.stream("/interaction",{case:api.readCase(),gaps,hands},event=>{
+        if(event.report) showInteraction(event);
+        else{
+          $("progress").max=event.total;
+          $("progress").value=event.point-1;
+          api.message("Interaction solve "+event.point+" / "+event.total+" · step "+event.step);
+        }
+      });
+      if(interaction.hidden) throw new Error("Incomplete interaction comparison.");
+    }catch(e){api.fail(e);}
+    finally{api.finish();}
+  };
   function render({report,csv}){
     const flight=report.schema==="vortex.forward/1";
     const shaft=report.schema==="vortex.shaft/1";

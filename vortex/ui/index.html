@@ -119,6 +119,7 @@
               <select id="example">
                 <option value="hover">Two-blade hover</option>
                 <option value="coaxial">Counter-rotating hover</option>
+                <option value="nagashima">Nagashima · 80 mm coaxial</option>
                 <option value="propeller">Three-blade axial</option>
                 <option value="custom" disabled>Custom case</option>
               </select>
@@ -184,6 +185,15 @@
                 <button class="link" type="button" id="copyStations">Copy primary stations</button>
               </details>
               <p id="pairInfo"></p>
+              <details id="interactionSetup">
+                <summary>Coaxial interaction</summary>
+                <p>Compare the pair with each rotor alone at the same speed and pitch. Steady flow only.</p>
+                <label class="wide">Spacing sweep · z/R
+                  <input id="interactionGaps" type="text" placeholder="Blank uses current spacing">
+                </label>
+                <label class="wide"><input id="interactionBoth" type="checkbox"> Compare both rotation directions</label>
+                <button type="button" class="wide" id="runInteraction">Compare isolated rotors</button>
+              </details>
               <p>Both phases are absolute, measured from +X. Equal radii.</p>
             </fieldset>
           </section>
@@ -520,6 +530,28 @@
       <div class="numbers" id="numbers"></div>
       <div id="stageInfo"></div>
       <div id="passage"></div>
+      <section class="panel" id="interactionPanel" hidden>
+        <div class="paneltop row">
+          <h2>Coaxial interaction</h2>
+          <button class="link" id="closeInteraction">Close</button>
+        </div>
+        <div class="foot" id="interactionNote" role="status"></div>
+        <div class="studyScroll">
+          <table>
+            <thead><tr><th>Gap / R</th><th>Rotation</th><th>Thrust N</th><th>Power W</th>
+              <th>Net N·m</th><th>R1 share</th><th>Thrust ratio</th><th>Power ratio</th>
+              <th>R1 CT</th><th>R2 CT</th><th>R1 bias</th><th>R2 bias</th><th>Check</th>
+            </tr></thead>
+            <tbody id="interactionRows"></tbody>
+          </table>
+        </div>
+        <div class="foot" id="interactionWarnings"></div>
+        <div class="paneltop row">
+          <button class="link" id="interactionCSV">Summary CSV</button>
+          <button class="link" id="interactionProfiles">Radial changes CSV</button>
+          <button class="link" id="interactionSave">Full comparison JSON</button>
+        </div>
+      </section>
       <section class="panel" id="schedulePanel" hidden>
         <div class="paneltop row"><h2>Control schedule</h2>
           <button id="scheduleCSV" disabled>Controls CSV</button><button id="scheduleTrials" disabled>Trials CSV</button>
