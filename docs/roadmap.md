@@ -34,23 +34,25 @@ Version 0.5.6 adds [paired propeller comparisons](verification.md#isolating-the-
 [forward-flight measurements](flight.md#compare-measured-controls) and
 [uncertainty estimates at equal thrust](optimization.md#power-uncertainty).
 
+Version 0.5.7 adds [linear inflow and blade flapping](flight.md#nonuniform-inflow-and-flapping),
+[APC geometry audits](verification.md#apc-station-and-pitch-audit),
+[station-specific polar requests](sections.md#katana-station-measurements),
+[structural mesh and solver comparisons](beam.md#mesh-refinement-and-solver-check)
+and [multi-condition optimization](optimization.md#operating-envelope).
+
 ## Next engineering checks
 
-1. Investigate the excess thrust in all eight screened [NASA ROBIN conditions](flight.md#robin-cross-check).
-   Test measured blade motion and nonuniform inflow. Seek independent hub
-   moments and azimuthal blade loads. The upper speed group exceeds the
-   advancing-tip Mach limit.
-2. Verify the APC section transition and pitch against a measured blade.
-   Repeat the separate 6023 rpm comparison with measured section coefficients
-   and retain the same common-point screening rules.
-3. Obtain lift and drag curves for the actual KATANA FPV section down to its
-   lowest operating Reynolds number. Keep out-of-range strips visible.
-4. Refine the helicopter blade solid mesh and compare the same load case
-   with a second solver and measured deflections. Include grip compliance
-   and material directionality before extrapolating to a manufactured blade.
-5. Measure power repeatability and repeat the equal-thrust study across
-   operating conditions and section data. The example's nominal 0.0646 W
-   advantage remains unresolved with an assumed 0.1% error per reading.
+1. Reproduce ROBIN blade motion at the measured hinge offset, with independent
+   inflow and section lift data. The gradient and central hinge left the mean
+   CT/σ error near +0.0415. Keep moment predictions separate from measured thrust.
+2. Match a particular APC blade revision to its own tunnel measurements.
+   The 2026 PE0 and historical geometries differ in both pitch and section data.
+3. Obtain low-Reynolds polars on the actual KATANA profiles, starting at 47%
+   and 81% span. Check sensitivity to surface finish and turbulence.
+4. Test grip compliance and directional stiffness against physical measurements.
+   The two numerical assemblies share the load transfer and material assumptions.
+5. Compare design rankings with independently measured power and thrust errors
+   and unsampled operating conditions. Recheck altered geometry in CAD.
 
 ## Development and verification
 
@@ -68,7 +70,7 @@ code. They do not certify the analysis methods.
 | 0.5 · wake dynamics | Time-resolved wake comparison, phase, counter-rotation and blade passage | Establish time-step and revolution independence. Compare vortex trajectories and per-rotor loads against measured or independently reproduced runs. |
 
 Use the tip-filament model for exploratory phase and vortex studies. Keep the
-uniform-inflow cyclic model separate from the wake until an isolated rotor has
+forward-flight cyclic model separate from the wake until an isolated rotor has
 independent validation. Coupled aeroelastic response and acoustics remain open.
 
 ## Open-source projects reviewed
