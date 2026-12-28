@@ -2,6 +2,18 @@ const $=id=>document.getElementById(id);
 const fmt=x=>Number(x.toPrecision(5)).toString();
 const theme=key=>getComputedStyle(document.documentElement).getPropertyValue("--"+key);
 
+export function readMotion(){
+  const model={inflow:$("flightInflow").value||"uniform"};
+  if($("flapMode").value==="hinge"){
+    model.inertia_kg_m2=$("flapInertia").valueAsNumber;
+    if(!(model.inertia_kg_m2>0)) throw new Error("Enter per-blade flap inertia in kg m².");
+  }else if($("flapMode").value==="prescribed"){
+    model.flap_deg=["flapCone","flapCos","flapSin"].map(id=>$(id).valueAsNumber);
+    if(!model.flap_deg.every(Number.isFinite)) throw new Error("Enter all three flap angles.");
+  }
+  return model;
+}
+
 export function setupFlight(api){
   const panel=$("flightPanel"),chart=$("flightPlot"),probe=$("flightProbe");
   let rows=[];
@@ -29,29 +41,39 @@ export function setupFlight(api){
     c.fillStyle=theme("warm");c.beginPath();c.arc(x(i),y(r.thrust_N),4,0,2*Math.PI);c.fill();
     $("flightReadout").textContent="Blade 1 at "+fmt(r.azimuth_deg)+"° · "+fmt(r.thrust_N)+
       " N · Root flap "+fmt(r.root_flap_Nm)+" N m · Edge "+fmt(r.root_edge_Nm)+" N m"+
-      " · Cyclic "+fmt(r.cyclic_deg)+"°"+(r.limited?" · Polar limit":"");
+      " · Cyclic "+fmt(r.cyclic_deg)+"° · Flap "+fmt(r.flap_deg)+"° · Tip inflow "+
+      fmt(r.tip_induced_m_s)+" m/s"+(r.limited?" · Polar limit":"");
   }
   probe.oninput=draw;
   new ResizeObserver(draw).observe(chart);
   $("flightClose").onclick=()=>{panel.hidden=true;};
   $("flightSetup").oninput=()=>{panel.hidden=true;};
+  $("flapMode").onchange=()=>{
+    const hinged=$("flapMode").value==="hinge";
+    $("flapInputs").hidden=$("flapMode").value!=="prescribed";
+    $("hingeInputs").hidden=!hinged;
+    $("flightTrim").disabled=hinged;
+    if(hinged) $("flightTrim").checked=false;
+  };
   $("flightRun").onclick=async()=>{
     if(api.active()) return;
     api.busy(true);panel.hidden=true;
     try{
       const height=$("flightHeight").value.trim();
       const {report,csv}=await api.parse("/flight",{case:api.readCase(),speed_m_s:$("flightSpeed").valueAsNumber,
-        height_R:height===""?null:Number(height),samples:$("flightSteps").valueAsNumber,
+        height_R:height===""?null:Number(height),samples:$("flightSteps").valueAsNumber,motion:readMotion(),
         cos_deg:$("flightCos").valueAsNumber,sin_deg:$("flightSin").valueAsNumber,trim:$("flightTrim").checked});
       const s=report.summary;
       rows=report.azimuth;
       $("flightTitle").textContent=report.case.name+" · "+report.speed_m_s+" m/s in plane · "+
-        (report.height_R===null?"Free air":report.height_R+" R clearance")+" · μ "+fmt(s.advance_ratio);
+        (report.height_R===null?"Free air":report.height_R+" R clearance")+" · μ "+fmt(s.advance_ratio)+
+        " · "+report.motion.inflow+" inflow · Tip "+fmt(s.tip_induced_min_m_s)+" to "+fmt(s.tip_induced_max_m_s)+
+        " m/s · Flap (cone, cos, sin) "+s.flap_deg.map(fmt).join(", ")+"°";
       const controls=report.controls;
       $("flightControls").textContent=(controls.trimmed?"Trimmed":"Manual")+" cyclic · Cos "+
         fmt(controls.cos_deg)+"° · Sin "+fmt(controls.sin_deg)+"° · Amplitude "+fmt(controls.amplitude_deg)+
         "° of "+fmt(controls.limit_deg)+"° · Collective "+fmt(report.case.collective_deg)+"°";
-      const conditions=[["Free air, axial",report.free_air_axial]];
+      const conditions=[["Rigid axial reference",report.free_air_axial]];
       if(report.zero_cyclic) conditions.push(["Zero cyclic",report.zero_cyclic]);
       conditions.push([controls.trimmed?"Trimmed":"Selected",s]);
       $("flightRows").replaceChildren(...conditions.map(([text,a])=>{

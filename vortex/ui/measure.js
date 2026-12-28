@@ -1,3 +1,4 @@
+import {readMotion} from "./flight.js";
 const $=id=>document.getElementById(id);
 const fmt=x=>Number.isFinite(x)?Number(x.toPrecision(6)).toString():"–";
 
@@ -11,6 +12,8 @@ export function setupMeasurements(api){
     const stats=Object.entries(report.statistics).map(([q,s])=>
       q+" · "+s.count+" compared · bias "+fmt(s.bias)+" · RMSE "+fmt(s.rmse));
     if(flight){
+      stats.push(report.motion.inertia_kg_m2?"Central hinge · "+fmt(report.motion.inertia_kg_m2)+" kg m²":
+        report.motion.flap_deg?"Flap angles "+report.motion.flap_deg.map(fmt).join(", ")+"°":"Rigid");
       const count=status=>report.rows.filter(r=>r.status===status).length;
       stats.push(count("review")+" for review · "+count("failed")+" failed");
       if(sensitivity) stats.push("Pitch ±"+fmt(report.control_error_deg)+"° · range over screened combinations only");
@@ -45,6 +48,7 @@ export function setupMeasurements(api){
       const request=file?{source:file.name,text:await file.text()}:{benchmark:true};
       if(forward){
         request.forward=true;
+        request.motion=readMotion();
         const control=$("flightControlError");
         if(!control.reportValidity()) return;
         if(control.value!=="") request.control_error_deg=control.valueAsNumber;

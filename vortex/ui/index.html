@@ -161,7 +161,22 @@
           <section>
             <details id="flightSetup">
               <summary>Forward flight &amp; ground effect</summary>
-              <p>Single rigid rotor with uniform inflow. Leave height blank for free air. Ground effect requires zero axial speed.</p>
+              <p>One rotor. Leave height blank for free air. Ground effect requires zero axial speed.</p>
+              <div class="pair">
+                <label>Inflow<select id="flightInflow"><option value="uniform">Uniform</option><option value="linear">Linear aft gradient</option></select></label>
+                <label>Flapping<select id="flapMode"><option value="rigid">Rigid</option><option value="prescribed">Prescribed</option><option value="hinge">Central hinge</option></select></label>
+              </div>
+              <div id="flapInputs" hidden>
+                <label>Coning · °<input id="flapCone" type="number" step="any" value="0"></label>
+                <div class="pair">
+                  <label>Cosine flap · °<input id="flapCos" type="number" step="any" value="0"></label>
+                  <label>Sine flap · °<input id="flapSin" type="number" step="any" value="0"></label>
+                </div>
+              </div>
+              <div id="hingeInputs" hidden>
+                <label>Blade flap inertia · kg m²<input id="flapInertia" type="number" min="0" step="any" placeholder="Per blade about shaft center"></label>
+                <p>Ideal hinge at the shaft. The aerodynamic moment balance replaces cyclic trim.</p>
+              </div>
               <div class="pair">
                 <label>In plane · m/s<input id="flightSpeed" type="number" step="any" value="0"></label>
                 <label>Height · R<input id="flightHeight" type="number" step="any" placeholder="Free air"></label>
@@ -183,7 +198,7 @@
               <input id="measurementFile" type="file" accept=".csv" hidden>
               <details>
                 <summary>Forward flight and cyclic</summary>
-                <p>Replay recorded controls on the current rotor, or use the bundled ROBIN geometry and test conditions.</p>
+                <p>Replay recorded controls on the current rotor or the ROBIN reference. Both use the inflow and flapping settings above.</p>
                 <label>Pitch uncertainty ± °<input id="flightControlError" type="number" step="any" min="0" max="60" placeholder="Optional"></label>
                 <p>Test all eight combinations of collective and cyclic offsets. NASA reports ±0.5° for ROBIN.</p>
                 <button class="wide" type="button" id="compareRobin">ROBIN reference · 12 conditions</button>
@@ -340,7 +355,7 @@
         </tr></thead><tbody id="optRows"></tbody></table></div>
       </section>
       <section class="panel" id="flightPanel" hidden>
-        <div class="paneltop row"><h2>Uniform inflow</h2>
+        <div class="paneltop row"><h2>Forward flight</h2>
           <button id="flightCSV">Azimuth CSV</button><button id="flightJSON">Save report</button>
           <button class="link" id="flightClose">Close</button>
         </div>

@@ -164,7 +164,7 @@ class Handler(BaseHTTPRequestHandler):
                     from .output import csv_text
                     report = analyze(case, data.get("speed_m_s"), data.get("height_R"), data.get("samples", 72),
                                      cos_deg=data.get("cos_deg", 0.), sin_deg=data.get("sin_deg", 0.),
-                                     trim=data.get("trim", False))
+                                     trim=data.get("trim", False),model=data.get("motion"))
                     return self.event(report=report, csv=csv_text(report["azimuth"]))
                 if self.path == "/measure":
                     from .measure import HOVER, compare
@@ -176,7 +176,8 @@ class Handler(BaseHTTPRequestHandler):
                             case = Case.read(HOVER.with_name("robin.json"))
                             source = "ROBIN reference"
                             text = HOVER.with_name("robin.csv").read_text(encoding="utf-8")
-                        report = compare_flight(case, text, source, control_error_deg=data.get("control_error_deg",0.))
+                        report = compare_flight(case, text, source, control_error_deg=data.get("control_error_deg",0.),
+                                                model=data.get("motion"))
                         return self.event(report=report, csv=csv_text(report["rows"]))
                     if data.get("propeller") is True:
                         from .propbench import compare as compare_prop
