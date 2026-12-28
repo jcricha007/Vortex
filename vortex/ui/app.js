@@ -499,6 +499,37 @@ $("saveScene").onclick=()=>$("scene").toBlob(blob=>{
 $("stage").onchange=()=>{ $("cut").value=0; plotBlade(); };
 $("radial").onchange=$("cut").oninput=plotBlade;
 $("theme").onclick=()=>{ document.documentElement.classList.toggle("light"); plots(); };
+const workflow=$("workflow");
+$("workflowOpen").onclick=()=>{
+  const pair=$("dual").checked;
+  $("flowCase").textContent=($("caseTitle").textContent||"Current case")+" · "+(pair?"Coaxial pair":"Single rotor")+
+    " · "+($("blade_count").value||"–")+" blades on rotor 1 · "+($("rpm").value||"–")+" rpm";
+  $("flowGeometry").textContent=katanaProject?"KATANA project attached. Check the posed blade skin and root cutout.":
+    "Projected radial stations. Verify units, pitch convention and blade orientation before analysis.";
+  $("flowPolar").textContent=polarGrid?"Grid attached. Check profile identity, incidence, Reynolds range and confidence.":
+    $("polar").value.trim()?"Section table attached. Confirm coverage for all operating points.":
+    "Generic coefficients. Supply section polars for quantitative comparison.";
+  $("flowSolve").textContent=(result?.summary?.converged?"Mean field converged. Review warnings. ":
+    "Run the built-in disk solver for thrust, torque and wake. ")+(pair?"Use a study to vary spacing and speeds.":
+    "Compare RPM, pitch and candidate blades.");
+  $("goSchedule").textContent=pair?"Operating studies →":"Controls and designs →";
+  $("flowMRF").textContent=pair?"This case has two stages. The current OpenFOAM path requires an isolated rotor.":
+    "Use the same case and posed sections to build an independent 3D fluid mesh for a single rotor.";
+  workflow.showModal();
+};
+$("workflowClose").onclick=()=>workflow.close();
+for(const [id,target] of [["goGeometry","inspect"],["goPolar","foilSetup"],
+                         ["goMeasurements","measurementSetup"],["goSchedule","scheduleSetup"]]){
+  $(id).onclick=()=>{
+    const el=$(id==="goSchedule"&&$("dual").checked?"studySetup":target);
+    workflow.close();
+    for(let parent=el;parent;parent=parent.parentElement){
+      if(parent.tagName==="DETAILS") parent.open=true;
+    }
+    el.scrollIntoView({block:"center"});
+    (el.querySelector("summary")||el).focus({preventScroll:true});
+  };
+}
 const api={readCase,populate,run,parse,stream,download,message,fail,busy,
   active:()=>!!controller || $("inputs").disabled,
   start:()=>{controller=new AbortController();busy(true);},
