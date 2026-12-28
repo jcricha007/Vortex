@@ -34,6 +34,9 @@ def _table(text, headers):
 
 
 def geometry(text, diameter_m, blades, *, name="Imported propeller", cells=12):
+    if isinstance(name,str) and name.lower().endswith(".pe0"):
+        from .apc import parse
+        return parse(text,name=name,cells=cells)[0]
     _, table = _table(text, [GEOMETRY])
     radius = number(diameter_m, "Diameter in metres")/2
     stations = [(span, chord*radius, pitch) for span, chord, pitch in table]
@@ -156,7 +159,7 @@ def paired(baseline, candidate):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     origin = p.add_mutually_exclusive_group(required=True)
-    origin.add_argument("--geometry", type=Path, help="r/R c/R beta table")
+    origin.add_argument("--geometry", type=Path, help="r/R c/R beta table or APC PE0")
     origin.add_argument("--case", type=Path, help="existing Vortex case")
     p.add_argument("--diameter-m", type=float)
     p.add_argument("--blades", type=int)
@@ -166,14 +169,20 @@ def main():
                    help="cambered generic model at this radius, repeat in order from root to tip")
     p.add_argument("measurements", type=Path)
     p.add_argument("--out", type=Path, required=True)
-    p.add_argument("--paired", action="store_true", help="also solve the unmodified case for a paired comparison")
+    pair = p.add_mutually_exclusive_group()
+    pair.add_argument("--paired", action="store_true", help="also solve the unmodified case for a paired comparison")
+    pair.add_argument("--baseline-case",type=Path,help="solve a separate matched geometry baseline")
     args = p.parse_args()
     try:
         if args.out.exists():
             raise ValueError("Choose an unused output directory")
         if args.geometry:
+            pe0 = args.geometry.suffix.lower()==".pe0"
+            if pe0 and (args.diameter_m is not None or args.blades is not None):
+                raise ValueError("The APC geometry supplies the diameter and blade count")
             case = geometry(args.geometry.read_bytes().decode(), args.diameter_m, args.blades,
-                            name=args.geometry.stem, cells=12 if args.cells is None else args.cells)
+                            name=args.geometry.name if pe0 else args.geometry.stem,
+                            cells=12 if args.cells is None else args.cells)
         else:
             if args.blades is not None or args.diameter_m is not None:
                 raise ValueError("Existing case supplies diameter and blade count")
@@ -181,13 +190,21 @@ def main():
             if args.cells is not None:
                 case = replace(case, cells_per_radius=args.cells)
         original = case
+        if args.baseline_case:
+            from .apc import differences
+            original = Case.read(args.baseline_case)
+            differences(case,original)
+            for key in ("cells_per_radius","domain_scale","density_kg_m3","viscosity_m2_s",
+                        "speed_of_sound_m_s","eddy_viscosity_ratio","root","rotation"):
+                if getattr(case,key)!=getattr(original,key):
+                    raise ValueError("Use a matching baseline "+key)
         if args.paired and not args.profile:
             raise ValueError("Supply --profile for a paired comparison")
         if args.profile:
             case = with_profiles(case, args.profile)
         inputs = (args.measurements.read_bytes().decode(), args.measurements.name, args.rpm)
         report = compare(case, *inputs)
-        if args.paired:
+        if args.paired or args.baseline_case:
             report["baseline"] = compare(original, *inputs)
             report["paired"] = paired(report["baseline"],report)
             print("Common screened samples",json.dumps(report["paired"]))

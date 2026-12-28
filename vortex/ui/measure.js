@@ -105,7 +105,9 @@ export function setupMeasurements(api){
       const data=await api.parse("/prop-geometry",{text:await file.text(),name:file.name,
         diameter_m:$("propDiameter").valueAsNumber/1000,blades:$("propBlades").valueAsNumber});
       api.populate(data.case);panel.hidden=true;
-      api.message("Propeller loaded. Review air properties and section data before comparing.");
+      api.message(file.name.toLowerCase().endsWith(".pe0")?
+        "APC geometry loaded with LE–TE twist and hub transition. Supply section data before scoring.":
+        "Propeller loaded. Review air properties and section data before comparing.");
     }catch(e){api.fail(e);}
     finally{api.busy(false);$("propGeometry").value="";}
   };
