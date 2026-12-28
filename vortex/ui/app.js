@@ -5,6 +5,7 @@ import {setupStudies} from "./study.js";
 import {setupMeasurements} from "./measure.js";
 import {setupFlight} from "./flight.js";
 import {setupOptimization} from "./optimize.js";
+import {setupSchedule} from "./schedule.js";
 import {loadChart} from "./spectrum.js";
 
 const $ = id => document.getElementById(id);
@@ -247,6 +248,7 @@ function plots(){
   convergence(result?.history||live);
 }
 function invalidate(){
+  $("schedulePanel").hidden=true;
   $("optimization").hidden=true;
   $("flightPanel").hidden=true;
   clearPreparation();
@@ -506,6 +508,7 @@ setupStudies(api);
 setupMeasurements(api);
 setupFlight(api);
 setupOptimization(api);
+setupSchedule(api);
 new ResizeObserver(plots).observe(document.querySelector("main"));
 display();
 example("hover",true);
