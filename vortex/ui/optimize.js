@@ -15,6 +15,10 @@ function planFor(c){
   add("tip_twist_deg",0,"optTwist");
   const plan={bounds,budget:$("optBudget").valueAsNumber,min_thrust_N:$("optThrust").valueAsNumber};
   if($("optVerify").value.trim()) plan.verify_cells_per_radius=$("optVerify").valueAsNumber;
+  if($("optMatch").checked){
+    plan.match_thrust={bounds_deg:[$("optLow").valueAsNumber,$("optHigh").valueAsNumber],
+      tolerance_N:$("optTolerance").valueAsNumber};
+  }
   for(const [id,key] of [["optPower","max_power_W"],["optTorque","max_abs_torque_Nm"],["optMach","max_tip_mach"]]){
     if($(id).value.trim()) plan[key]=$(id).valueAsNumber;
   }
@@ -23,6 +27,22 @@ function planFor(c){
 
 export function setupOptimization(api){
   const panel=$("optimization"),status=$("optStatus"),rows=$("optRows");
+  const comparison=$("optComparison");
+  $("optMatch").onchange=()=>{$("optMatchInputs").hidden=!$("optMatch").checked;};
+  $("optMatch").onchange();
+  function showComparison(match){
+    comparison.hidden=false;
+    if(match.status!=="matched"){
+      comparison.textContent="Equal-thrust comparison withheld. "+match.reason;
+      return;
+    }
+    const point=p=>fmt(p.power_W)+" W at "+fmt(p.rpm)+" rpm and "+fmt(p.collective_deg)+"°";
+    const {baseline,selected}=match.points;
+    comparison.textContent="Equal thrust at "+fmt(match.target_N)+" N · "+match.cells_per_radius+
+      " cells/R · Thrust difference "+fmt(match.mismatch_N)+" N. Baseline "+point(baseline)+
+      ". Selected "+point(selected)+". Baseline minus selected "+fmt(match.saving_W)+" W ("+
+      fmt(match.saving_percent)+"%). Loading the selected case keeps its original search pitch.";
+  }
   function update(row){
     const tr=document.createElement("tr");
     const detail=row.reason||row.status;
@@ -43,6 +63,7 @@ export function setupOptimization(api){
       (winner?"Trial "+winner.trial+" · "+fmt(winner.thrust_N)+" N · "+fmt(winner.power_W)+" W. "+winner.warnings:
         "No design selected. Review the trial limits and convergence.");
     if(winner) rows.children[report.best-1].className="winner";
+    if(report.matched_thrust) showComparison(report.matched_thrust);
     $("optCSV").disabled=$("optJSON").disabled=false;
     $("optCSV").onclick=()=>api.download("trials.csv",new Blob([csv],{type:"text/csv"}));
     $("optJSON").onclick=()=>api.download("optimization.json",
@@ -64,10 +85,15 @@ export function setupOptimization(api){
     try{
       const c=api.readCase(),plan=planFor(c);
       $("optUse").disabled=$("optCSV").disabled=$("optJSON").disabled=true;
-      rows.replaceChildren();panel.hidden=false;
+      rows.replaceChildren();panel.hidden=false;comparison.hidden=true;
       status.textContent="Checking constraints for "+c.name;
       await api.stream("/optimize",{case:c,plan},event=>{
         if(event.report){render(event);done=true;return;}
+        if(event.matching){
+          status.textContent="Matching "+event.matching+" thrust · trim trial "+event.trial+
+            " at "+fmt(event.collective_deg)+"° · solver step "+event.step;
+          return;
+        }
         if(event.verification){
           status.textContent="Verifying trial "+event.best+" at "+event.verification+" cells/R · step "+event.step;
           return;

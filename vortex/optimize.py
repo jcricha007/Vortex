@@ -13,13 +13,15 @@ from .case import Case, number
 from .output import csv_text, records
 from .solver import Run
 from .study import stats
+from .trim import trim
 
 GEOMETRY = {"root_chord_scale": 1., "tip_chord_scale": 1., "tip_twist_deg": 0.}
 LIMITS = ("min_thrust_N", "max_power_W", "max_abs_torque_Nm", "max_tip_mach")
 
 
 def setup(case, plan):
-    if not isinstance(plan, dict) or set(plan) - {"bounds", "budget", "verify_cells_per_radius", *LIMITS}:
+    fields = {"bounds", "budget", "verify_cells_per_radius", "match_thrust", *LIMITS}
+    if not isinstance(plan, dict) or set(plan) - fields:
         raise ValueError("Expected bounds, budget and rotor limits")
     bounds = plan.get("bounds")
     budget = plan.get("budget", 24)
@@ -30,6 +32,16 @@ def setup(case, plan):
         raise ValueError("Use at least one variable and a budget of 3 to 256 evaluations")
     if number(plan.get("min_thrust_N"), "Minimum thrust") <= 0:
         raise ValueError("Use a positive minimum thrust")
+    if "match_thrust" in plan:
+        match = plan["match_thrust"]
+        if (not isinstance(match, dict) or set(match) != {"bounds_deg", "tolerance_N"}
+                or not isinstance(match["bounds_deg"], list) or len(match["bounds_deg"]) != 2):
+            raise ValueError("Matching thrust needs two collective bounds_deg and tolerance_N")
+        lo, hi = (number(x, "Matching collective") for x in match["bounds_deg"])
+        if not -60 <= lo < hi <= 60:
+            raise ValueError("Use increasing collective bounds from -60 to 60 degrees")
+        if not 0 < number(match["tolerance_N"], "Thrust tolerance") < plan["min_thrust_N"]:
+            raise ValueError("Use a positive matching tolerance smaller than the required thrust")
     for key in LIMITS[1:]:
         if plan.get(key) is not None and number(plan[key], key) < 0:
             raise ValueError("Use nonnegative limits")
@@ -87,6 +99,65 @@ def _score(row, plan):
             row.update(status="outside limits", reason=(row["reason"]+" | "+key).strip(" |"))
     row["violation"] = violation
     return (int(violation > 0), violation, row["power_W"])
+
+
+def _write_run(target, result):
+    target.mkdir(parents=True)
+    for name, body in records(result).items():
+        (target/name).write_text(body, encoding="utf-8", newline="\n")
+
+
+def _compare(case, report, emit, out):
+    """Diagnostic re-trim only. Never change the search winner or its constraints."""
+    plan = report["plan"]
+    match = plan["match_thrust"]
+    target, tol = plan["min_thrust_N"], match["tolerance_N"]
+    grid = plan.get("verify_cells_per_radius") or case.cells_per_radius
+    check = dict(status="withheld", target_N=target, tolerance_N=tol, cells_per_radius=grid,
+                 points={}, reason="", saving_W=None, saving_percent=None)
+    if report["best"] is None:
+        return dict(check, reason="No eligible design selected")
+    lo, hi = match["bounds_deg"]
+    # Half the pair tolerance on each side bounds the mismatch between designs.
+    settings = dict(control="collective_deg", metric="thrust_N", target=target,
+                    low=lo, high=hi, tolerance=tol/2)
+    limits = dict(plan, min_thrust_N=target-tol/2)
+    solved = {}
+    for label, original in [("baseline", case), ("selected", Case.parse(report["best_case"]))]:
+        def monitor(trial, value, step):
+            if emit:
+                emit(matching=label, trial=trial, collective_deg=value, step=step)
+
+        try:
+            # Materialize any inherited lower pitch before changing the primary.
+            design = replace(candidate(original, {}), cells_per_radius=grid)
+            result = trim(design, settings, monitor)
+            actual = Case.parse(result["case"])
+            row = stats(result, actual, limits)
+            _score(row, limits)
+            row.update(rpm=actual.rpm, collective_deg=actual.collective_deg,
+                       error_N=row["thrust_N"]-target, trials=result["trim"]["trials"])
+            if len(actual.stages()) == 2:
+                lower = actual.secondary_case()
+                row.update(secondary_rpm=lower.rpm, secondary_collective_deg=lower.collective_deg)
+            check["points"][label] = row
+            if row["status"] != "eligible":
+                return dict(check, reason=f"{label} — {row['reason'] or row['status']}")
+            if abs(row["error_N"]) > tol/2:
+                return dict(check, reason=f"{label} missed the matching tolerance")
+            solved[label] = result
+        except (ValueError, ArithmeticError) as exc:
+            return dict(check, reason=f"{label} — {exc}")
+    base, selected = check["points"]["baseline"], check["points"]["selected"]
+    saving = base["power_W"]-selected["power_W"]
+    gap = abs(base["thrust_N"]-selected["thrust_N"])
+    if gap > tol:
+        return dict(check, reason="Thrust difference exceeds the matching tolerance")
+    if out:
+        for label, result in solved.items():
+            _write_run(out/"matched"/label, result)
+    return dict(check, status="matched", mismatch_N=gap, saving_W=saving,
+                saving_percent=100*saving/base["power_W"])
 
 
 def optimize(case, plan, *, emit=None, out=None):
@@ -182,10 +253,10 @@ def optimize(case, plan, *, emit=None, out=None):
         else:
             report["best"], report["best_case"], best_result = None, None, None
     if best_result is not None and out:
-        target = out/"selected"
-        target.mkdir()
-        for name, body in records(best_result).items():
-            (target/name).write_text(body, encoding="utf-8", newline="\n")
+        _write_run(out/"selected", best_result)
+    if "match_thrust" in plan:
+        checkpoint()
+        report["matched_thrust"] = _compare(case, report, emit, out)
     report["complete"] = True
     checkpoint()
     return report
@@ -202,6 +273,13 @@ def main():
         report = optimize(Case.read(args.case), plan, out=args.out)
         print(len(report["rows"]), "search trials.", "Selected trial "+str(report["best"])
               if report["best"] else "No design selected. Inspect optimization.json.")
+        if "matched_thrust" in report:
+            match = report["matched_thrust"]
+            if match["status"] == "matched":
+                print(f"At {match['target_N']:g} N, baseline minus selected shaft power "
+                      f"{match['saving_W']:.6g} W ({match['saving_percent']:.5g}%).")
+            else:
+                print("Equal-thrust comparison withheld.", match["reason"])
     except (ValueError, OSError, ArithmeticError) as exc:
         p.error(str(exc))
 

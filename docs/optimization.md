@@ -42,6 +42,29 @@ The search runs at 16 cells per radius and automatically checks its selection at
 
 ### Equal-thrust comparison
 
+Enable **Compare at equal thrust** after choosing a minimum thrust. In the CLI
+plan set `"match_thrust": {"bounds_deg": [-0.4, 0], "tolerance_N": 0.00001}`
+as in the included propeller example. Set the two absolute collective bounds
+to bracket the target for **both** designs. These diagnostic bounds are independent
+of the search ranges. Omit the option to skip the additional solves.
+
+Vortex trims the baseline and winner separately on the verification grid, or
+the search grid if no verification was requested. Each retains its own RPM,
+geometry, environment and secondary rotor settings. Only primary collective
+changes. Differences can reflect speed as well as geometry when RPM was a search
+variable. The thrust target is the search minimum. Each trim must be within
+half the specified pair tolerance, so their actual thrust difference is bounded
+by the tolerance. The report includes both achieved thrusts and the mismatch.
+
+The comparison takes up to 20 additional steady evaluations per design outside
+the search budget. A missing winner, failed bracket, unconverged solve, section
+limit, low confidence or other operating limit withholds the power difference.
+Look for `matched_thrust.status` and `reason` in the report. This check leaves the
+original search selection unchanged. The CLI writes accepted matched runs under
+`matched/baseline` and `matched/selected`, including each trim history. A positive
+difference means the selected design consumes less shaft power. Compare the
+effect to uncertainties in inflow, aerodynamic data and grid resolution.
+
 At 4,800 rpm the selected rotor produces slightly less thrust at the original pitch. To isolate the geometry change, both designs were independently trimmed in collective to 3.8 N with a tolerance of 0.00001 N. The trim bounds were −0.4° to 0°. Use the same grid for each pair.
 
 | Cells per radius | Baseline shaft power (W) | Selected shaft power (W) | Predicted saving (W) |

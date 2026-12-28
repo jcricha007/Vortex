@@ -22,8 +22,25 @@ Version 0.5.4 adds [combined body and aerodynamic loading](anvil.md#combined-rot
 [Reynolds-dependent polar generation](sections.md#reynolds-dependent-generation),
 [root histories and rainflow counts](wake.md#root-histories-and-fatigue-preparation),
 [uniform inflow and ground proximity](flight.md) and [bounded design searches](optimization.md).
-Next checks include matched-thrust rotor measurements, validated low-Reynolds section data,
-a structural response benchmark with known restraints, and independent forward-flight loads.
+
+Version 0.5.5 adds [propeller benchmarks](verification.md#propeller-measurements),
+[section data coverage](sections.md#section-data-coverage), [rotating beam response](beam.md),
+[cyclic pitch and hub trim](flight.md#cyclic-pitch-and-hub-trim) and
+[automated equal-thrust comparisons](optimization.md#equal-thrust-comparison).
+
+## Next engineering checks
+
+1. Isolate the APC thrust and power discrepancy. Check blade section shape, pitch
+   reference and low-Reynolds coefficients independently. Keep separate test points
+   for evaluating any corrections.
+2. Use the KATANA section coverage report to acquire missing low-Reynolds data and
+   repeat the load comparison. Keep measured and generated polars distinguishable.
+3. Compare the rotating beam with an independently supported ANVIL solid solve at
+   zero speed and multiple spin rates. Match grip, density, elastic modulus and loads.
+4. Compare the uniform-inflow cyclic response against independent forward-flight
+   hub moments and azimuthal loads. Check sensitivity to radial and angular sampling.
+5. Check matched-thrust power changes against measurement and numerical uncertainty
+   before recommending a geometry change.
 
 ## Development and verification
 
@@ -40,9 +57,9 @@ code. They do not certify the analysis methods.
 | 0.4 · blade-resolved baseline | KATANA blade surfaces, rotating zones, OpenFOAM steady MRF runs, mesh reports and pressure/shear integration | Verify scale, handedness, normals, clean volume meshes, wall resolution, domain sensitivity and measured pressure distributions on an isolated rotor first. |
 | 0.5 · wake dynamics | Time-resolved wake comparison, phase, counter-rotation and blade passage | Establish time-step and revolution independence. Compare vortex trajectories and per-rotor loads against measured or independently reproduced runs. |
 
-Use the tip-filament model for exploratory phase and vortex studies. Add forward flight,
-cyclic controls, aeroelastic response and acoustics after a validated isolated
-rotor baseline exists.
+Use the tip-filament model for exploratory phase and vortex studies. Keep the
+uniform-inflow cyclic model separate from the wake until an isolated rotor has
+independent validation. Coupled aeroelastic response and acoustics remain open.
 
 ## Open-source projects reviewed
 

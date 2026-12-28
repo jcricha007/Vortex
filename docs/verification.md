@@ -119,6 +119,16 @@ At 12 cells/R the generic section model hit its lift cap for all 16 static condi
 
 On the first wind tunnel condition (J = 0.142), the predicted prop_CT was 0.04969, 0.05006 and 0.05040 at 12, 16 and 24 cells per radius. This grid change is small compared with the discrepancy to the measured 0.0994. All three solutions converged without clipping. Check [section coverage](sections.md#section-data-coverage) and the assumed airfoil model before interpreting the result.
 
+As a cross-check at the same J = 0.142, the annular momentum reference
+(`vortex.reference.bemt`) gives prop_CT of 0.05347, 0.05342, 0.05334 and 0.05329
+at 12, 16, 24 and 40 cells per radius. All annuli passed the reference checks
+at this condition. The two methods use different inflow calculations but share
+the projected geometry and generic section coefficients. Their common shortfall
+puts those inputs high on the list for review. Agreement between methods alone
+cannot validate either one. At 24 cells per radius the annular reference did
+not yield valid totals at J = 0.216, 0.255, 0.289 or 0.325. Leave those points
+out of comparisons with the reference.
+
 ## Next measurements
 
 Prioritize lift and drag data for the actual section at representative Reynolds
