@@ -35,6 +35,8 @@ def diagnostics(case, loads, summary):
         notes.append(f"Stations retained. Aerodynamic loading starts at r/R = {case.root:.4g}.")
     if case.polar is None and case.polar_grid is None:
         notes.append("Generic section model. No measured airfoil polar or Reynolds correction.")
+        if case.zero_lift_deg:
+            notes.append("Spanwise zero-lift correction. The lift cap and drag law are still generic.")
     if case.polar_grid and case.polar_grid["source"].startswith("Thin airfoil |"):
         if "smooth plate Re drag" in case.polar_grid["source"]:
             notes.append("Screening estimate. Only drag varies with Reynolds number. No stall or Mach correction.")

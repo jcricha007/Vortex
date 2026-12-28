@@ -66,6 +66,7 @@ class Case:
     wake_steps_per_rev: int = 72
     wake_revolutions: int = 4
     wake_core_R: float = .04
+    zero_lift_deg: tuple | None = None
 
     def __post_init__(self):
         if self.schema != "vortex.case/1":
@@ -104,6 +105,18 @@ class Case:
                 raise ValueError("Each section needs 0–60° total pitch (twist + collective)")
             if chord * self.blade_count > 2 * math.pi * r * self.radius_m:
                 raise ValueError("Section solidity exceeds 1. Check cutout, radius, chord and blade count")
+        if self.zero_lift_deg is not None:
+            if self.polar_grid is not None or self.polar is not None:
+                raise ValueError("Zero-lift offsets apply only to generic sections")
+            offsets = self.zero_lift_deg
+            if (not isinstance(offsets, (list,tuple)) or not 1 <= len(offsets) <= 256
+                    or any(not isinstance(p,(list,tuple)) or len(p)!=2 for p in offsets)):
+                raise ValueError("Expected zero-lift rows of radius fraction and angle in degrees")
+            curve = tuple((number(x,"r/R"), number(y,"zero lift")) for x,y in offsets)
+            if (any(not 0 <= x <= 1 or abs(y)>30 for x,y in curve)
+                    or any(a[0]>=b[0] for a,b in zip(curve,curve[1:]))):
+                raise ValueError("Use increasing radii in 0-1 and zero-lift angles within 30 degrees")
+            object.__setattr__(self, "zero_lift_deg", curve)
         if self.polar_grid is not None:
             from .polars import PolarGrid
             if self.polar is not None:
@@ -123,7 +136,7 @@ class Case:
             raise ValueError("Wake enabled must be boolean")
         if self.secondary is not None:
             allowed = {"enabled", "spacing_R", "rpm", "rpm_ratio", "rotation", "collective_deg", "phase_deg",
-                       "blade_count", "sections", "root_cutout", "polar", "polar_grid"}
+                       "blade_count", "sections", "root_cutout", "polar", "polar_grid", "zero_lift_deg"}
             s = self.secondary
             if not isinstance(s, dict) or s.keys() - allowed:
                 raise ValueError("Invalid secondary rotor fields")
@@ -149,6 +162,11 @@ class Case:
             opts.setdefault("polar", None)
         if "polar" in opts:
             opts.setdefault("polar_grid", None)
+        if opts.get("polar_grid") is not None or opts.get("polar") is not None:
+            opts.setdefault("zero_lift_deg", None)
+        elif opts.get("zero_lift_deg") is not None:
+            opts.setdefault("polar_grid", None)
+            opts.setdefault("polar", None)
         return replace(self, secondary=None, **opts)
 
     def stages(self):

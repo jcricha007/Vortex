@@ -15,7 +15,7 @@ def _bounds(rotor):
             if np.ptp(a[:,i]) > 0}
     if rotor.polar:
         return "Single section polar", {"alpha_deg": [rotor.polar[0][0], rotor.polar[-1][0]]}
-    return "Generic lift and drag", {}
+    return ("Generic with spanwise zero lift" if rotor.zero_lift_deg else "Generic lift and drag"), {}
 
 
 def _share(values, flags):

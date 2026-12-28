@@ -129,6 +129,33 @@ cannot validate either one. At 24 cells per radius the annular reference did
 not yield valid totals at J = 0.216, 0.255, 0.289 or 0.325. Leave those points
 out of comparisons with the reference.
 
+### Isolating the zero-lift assumption
+
+The [NORMA rotor description, section 2.1](https://imag.umontpellier.fr/~koobus/NORMA.d/Delivrables.d/T5-D1-KIAM-August2021.pdf)
+identifies E63 inboard and Clark Y outboard. Use the UIUC
+[E63](https://m-selig.web.engr.illinois.edu/ads/coord/e63.dat) and
+[Clark Y](https://m-selig.ae.illinois.edu/ads/coord/clarky.dat) outlines.
+The geometric pitch stays unchanged. The generic lift curve shifts by the
+thin-airfoil zero-lift angle, interpolated linearly in r/R with constant ends.
+The lift cap and drag law remain active. The two columns of **Generic zero lift**
+in the workbench accept r/R and degrees. Remove offsets before loading a single polar.
+
+```sh
+python -m vortex.propbench --case results/static/case.json --profile .70 e63.dat --profile .95 clarky.dat --paired --rpm 4014 apcsf_10x4.7_kt0836_4014.txt --out results/camber
+```
+
+The resulting offsets were −8.33° and −3.38°. The transition from 70 to 95% span
+is a sensitivity assumption informed by 4014 and 5018 rpm trials. Its location
+has not been measured. At 4014 rpm and J = 0.142, CT moved from 0.04969 to
+0.09992 but two strips reached the cap. Exclude that point from scoring.
+The separate [6023 rpm sweep](https://m-selig.ae.illinois.edu/props/volume-1/data/apcsf_10x4.7_rd0839_6023.txt)
+used the same transition. At 12 cells/R on eight common screened samples, mean
+absolute errors fell from 0.05841 to 0.00693 in CT and from 0.03193 to 0.00418
+in CP. Repeat the command with that file, RPM and a fresh destination.
+The result supports testing section camber first. Residual bias and the actual
+section polars remain open. The baseline stays available in comparison.json.
+The BEMT columns in the CSV omit invalid or limited annular totals.
+
 ## Next measurements
 
 Prioritize lift and drag data for the actual section at representative Reynolds

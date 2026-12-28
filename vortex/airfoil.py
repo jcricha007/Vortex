@@ -53,6 +53,17 @@ def outline(text):
             float(lines[0].split()[0])
         except ValueError:
             lines = lines[1:]
+    # Lednicer DAT lists separate upper and lower surfaces from LE to TE.
+    if not katana and lines and len(lines[0].split()) == 2:
+        counts = [float(v) for v in lines[0].split()]
+        if all(x >= 3 and x.is_integer() for x in counts):
+            n, m = map(int, counts)
+            if len(lines) != n+m+1 or any(len(s.split()) != 2 for s in lines[1:]):
+                raise ValueError("Lednicer surface counts do not match the airfoil points")
+            if not np.allclose(list(map(float, lines[1].split())), list(map(float, lines[n+1].split())),
+                               atol=1e-7, rtol=0):
+                raise ValueError("Lednicer surfaces need a common leading edge")
+            lines = lines[n:0:-1] + lines[n+2:]
     points=[]
     for line in lines:
         v = list(map(float,line.split(",") if katana else line.split()))

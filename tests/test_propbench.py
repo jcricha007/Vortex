@@ -1,8 +1,13 @@
 import unittest
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import numpy as np
 from unittest.mock import patch
 
 from vortex.case import Case
-from vortex.propbench import geometry, compare, coefficients
+from vortex.propbench import geometry, compare, coefficients, paired, with_profiles, _reference
+from vortex.polars import Sections
 
 
 class PropellerTests(unittest.TestCase):
@@ -19,6 +24,43 @@ class PropellerTests(unittest.TestCase):
         self.assertEqual(self.case.collective_deg, 0)
         with self.assertRaises(ValueError):
             geometry(self.text.replace("c/R", "c/D"), .254, 2)
+
+    def test_spanwise_camber_separate_from_pitch(self):
+        c = replace(self.case, zero_lift_deg=[[.3,-6],[.9,-2]])
+        self.assertEqual(c.sections, self.case.sections)
+        self.assertEqual(Case.parse(c.data()), c)
+        cl, cd, cap, _ = Sections(c).evaluate(np.array([.2,.6,1.]), .01, 50., 0.)
+        np.testing.assert_allclose(cl, np.deg2rad([6.,4.,2.])*2*np.pi)
+        np.testing.assert_allclose(cd, .012+.018*cl**2)
+        self.assertFalse(cap.any())
+        with self.assertRaisesRegex(ValueError, "generic"):
+            replace(c, polar=[[-5.,0.,.01],[1.,1.,.02]])
+        for curve in [[], [[.4,0],[.4,1]], [[.5,float("nan")]], [[2.,0.]]]:
+            with self.assertRaises(ValueError):
+                replace(self.case, zero_lift_deg=curve)
+
+    def test_lednicer_and_selig_agree(self):
+        with TemporaryDirectory() as tmp:
+            dat = Path(tmp)/"a.dat"
+            dat.write_text("A\n4. 4.\n0 0\n.25 .1\n.8 .06\n1 0\n\n0 0\n.25 -.04\n.8 0\n1 0")
+            a = with_profiles(self.case, [(.4,dat)])
+            dat.write_text("A\n1 0\n.8 .06\n.25 .1\n0 0\n.25 -.04\n.8 0\n1 0")
+            b = with_profiles(self.case, [(.4,dat)])
+            self.assertEqual(a.zero_lift_deg, b.zero_lift_deg)
+            self.assertLess(a.zero_lift_deg[0][1], 0)
+            self.assertNotEqual(a.source_notes, b.source_notes)
+            dat.write_text("A\n4 4\n0 0")
+            with self.assertRaisesRegex(ValueError, "counts"):
+                with_profiles(self.case, [(.4,dat)])
+
+    def test_annular_quarantine(self):
+        for valid, capped in [(False,False),(True,True)]:
+            ref = dict(valid=valid, polar_limited=capped)
+            self.assertFalse(_reference(dict(reference=ref),self.case,.1)[0])
+        ref = dict(valid=True, polar_limited=False, torque_Nm=.01, thrust_N=2.)
+        values, state = _reference(dict(reference=ref),self.case,.1)
+        self.assertEqual(state, "available")
+        self.assertAlmostEqual(values["eta"], .1*values["prop_CT"]/values["prop_CP"])
 
     def test_coefficient_normalization(self):
         result = coefficients(dict(thrust_N=10., shaft_power_W=50.), 600, 1., 1., .25)
@@ -38,9 +80,12 @@ class PropellerTests(unittest.TestCase):
         report = compare(self.case, raw, "repeated")
         self.assertEqual(report["solves"], 1)
         self.assertEqual(len(report["rows"]), 4)
+        common = paired(report,report)
+        self.assertEqual(common["samples"], [1,2])
         with patch("vortex.propbench.stats", return_value=dict(status="review", reason="limit", warnings="cap")):
             report = compare(self.case, raw, "limited")
         self.assertFalse(report["statistics"])
+        self.assertFalse(paired(report,report)["samples"])
         self.assertEqual(report["rows"][0]["status"], "review")
         self.assertIsNotNone(report["rows"][0]["predicted"])
 
