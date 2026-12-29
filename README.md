@@ -83,3 +83,5 @@ viscosity and a simplified tip correction. Treat the results as preliminary.
 - [Coaxial cases and signed stage balances](docs/coaxial.md)
 - [Checks against NASA data and mesh sensitivity](docs/verification.md)
 - [Development plan and relevant open-source projects](docs/roadmap.md)
+
+See the [OpenFOAM workflow](docs/mrf.md) for KATANA blade surfaces, steady MRF preparation, mesh checks and pressure/shear reports.
