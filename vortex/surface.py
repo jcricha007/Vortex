@@ -16,7 +16,11 @@ def rotate(points, angle):
 def analytic(c):
     """Closed symmetric 12% section, quarter-chord pitch axis."""
     span, chord, twist = np.array(c.sections).T
-    stations = np.unique(np.r_[np.linspace(c.root, 1, 25), span[span >= c.root]])
+    # Retain authored positions when a regular station coincides to roundoff.
+    authored = span[span >= c.root]
+    regular = np.linspace(c.root, 1, 25)
+    extra = [f for f in regular if np.min(abs(authored-f)) > 1e-9]
+    stations = np.sort(np.r_[authored, extra])
     beta = np.linspace(0, 2*np.pi, 96, endpoint=False)
     x = (1 + np.cos(beta)) / 2
     h = np.sign(np.sin(beta)) * 0.6 * (0.2969*np.sqrt(x) - 0.126*x - 0.3516*x**2
@@ -77,7 +81,7 @@ def assembly(c, directory):
     return blades
 
 
-def loft(rings):
+def loft(rings, *, paired=False):
     """Consistent strip winding, shared perimeter vertices and closed end caps."""
     if not np.isfinite(rings).all():
         raise ValueError("Invalid surface coordinates")
@@ -86,12 +90,22 @@ def loft(rings):
     n, p, _ = rings.shape
     if p < 4:
         raise ValueError("Section needs at least four points")
-    points = np.vstack((rings.reshape(-1, 3), rings[[0, -1]].mean(axis=1)))
+    points = rings.reshape(-1, 3)
     a = np.arange((n-1)*p)
     b = a + 1 - p*((a+1) % p == 0)
     i, j, k = a[:p], b[:p], (n-1)*p
-    faces = np.vstack((np.c_[a, b, a+p], np.c_[a+p, b, b+p],
-                       np.c_[j, i, i*0+n*p], np.c_[i+k, j+k, i*0+n*p+1]))
+    sides = np.vstack((np.c_[a, b, a+p], np.c_[a+p, b, b+p]))
+    if paired:
+        # Analytic rings have matching x samples above and below the chord.
+        # Bridge them instead of stretching a centre fan to the thin edges.
+        h = p//2
+        q = np.arange(1, h-1)
+        cap = np.vstack(([0,1,p-1], np.c_[q,q+1,p-q], np.c_[q+1,p-q-1,p-q],
+                         [h-1,h,h+1]))
+        faces = np.vstack((sides, cap[:,::-1], cap+k))
+    else:
+        points = np.vstack((points, rings[[0,-1]].mean(axis=1)))
+        faces = np.vstack((sides, np.c_[j,i,i*0+n*p], np.c_[i+k,j+k,i*0+n*p+1]))
     v, w, x = points[faces].transpose(1, 0, 2)
     normals = np.cross(w-v, x-v)
     volume = np.sum(v*normals)/6
@@ -100,11 +114,12 @@ def loft(rings):
     return points, faces if volume > 0 else faces[:, ::-1], float(abs(volume))
 
 
-def surface(case, katana=None):
-    rings = assembly(case, katana) if katana else analytic(case)
+def surface(case, katana=None, *, rings=None):
+    if rings is None:
+        rings = assembly(case, katana) if katana else analytic(case)
     vertices, faces, volume, offset = [], [], 0., 0
     for blade in rings:
-        p, f, v = loft(blade)
+        p, f, v = loft(blade, paired=not katana)
         vertices.append(p)
         faces.append(f + offset)
         volume += v
@@ -114,14 +129,15 @@ def surface(case, katana=None):
                       volume_m3=volume, triangles=len(f), bounds_m=[p.min(0).tolist(), p.max(0).tolist()])
 
 
-def write_stl(path, p, f):
+def stl_bytes(p, f):
     triangles = p[f]
     a, b, c = triangles.transpose(1, 0, 2)
     normals = np.cross(b-a, c-a)
     normals /= np.linalg.norm(normals, axis=1)[:, None]
     records = np.zeros(len(f), dtype=[("n", "<f4", 3), ("v", "<f4", (3, 3)), ("attr", "<u2")])
     records["n"], records["v"] = normals, triangles
-    with Path(path).open("wb") as stream:
-        stream.write(b"Vortex rotor [m]".ljust(80, b" "))
-        stream.write(len(f).to_bytes(4, "little"))
-        stream.write(records.tobytes())
+    return b"Vortex rotor [m]".ljust(80, b" ") + len(f).to_bytes(4, "little") + records.tobytes()
+
+
+def write_stl(path, p, f):
+    Path(path).write_bytes(stl_bytes(p, f))

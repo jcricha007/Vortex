@@ -63,7 +63,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.send_error(403)
-        if self.path not in ("/solve", "/wake", "/stations", "/pyhyp", "/validate", "/polar"):
+        if self.path not in ("/solve", "/wake", "/stations", "/pyhyp", "/validate", "/polar", "/geometry"):
             return self.send_error(404)
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -92,6 +92,15 @@ class Handler(BaseHTTPRequestHandler):
             if not ACTIVE.acquire(blocking=False):
                 return self.event(error="A solve is in progress. Retry after it finishes.")
             try:
+                if self.path == "/geometry":
+                    from .geometry import bundle, prepare
+                    # Bound work and the in-memory download on the loopback server.
+                    if sum((25+len(c.sections))*c.blade_count for c,_ in case.stages()) > 1600:
+                        raise ValueError("Use python -m vortex.geometry for a dense assembly")
+                    report, preview, files = prepare(case)
+                    return self.event(report=report, preview=preview,
+                                      archive=base64.b64encode(bundle(files)).decode("ascii"))
+
                 def progress(step, monitor):
                     self.event(step=step, monitor=monitor)
 

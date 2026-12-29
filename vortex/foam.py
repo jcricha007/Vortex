@@ -11,6 +11,7 @@ import numpy as np
 
 from .case import Case
 from .foam_dicts import dictionaries
+from .geometry import inspect_skin
 from .output import csv_text
 from .surface import surface, write_stl
 
@@ -25,6 +26,7 @@ def prepare(case, out, katana=None, resolution=8):
     if not 6 <= resolution <= 16:
         raise ValueError("Choose 6-16 background cells/R")
     p, f, report = surface(case, katana)
+    report.update(inspect_skin(p, f, case.blade_count))
     if (max(abs(p[:, 2])) > .23*case.radius_m
             or max(np.linalg.norm(p[:, :2], axis=1)) > 1.13*case.radius_m):
         raise ValueError("Blade extends beyond the rotating zone clearance")

@@ -175,6 +175,15 @@ class ServerTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(base64.b64decode(done["archive"]))) as z:
             self.assertEqual(json.loads(z.read("summary.json"))["summary"], done["result"]["summary"])
 
+    def test_geometry_without_solver(self):
+        status, body = self.request("/geometry", CASE.data())
+        self.assertEqual(status, 200)
+        response = json.loads(body)
+        self.assertTrue(response["report"]["stages"][0]["closed_oriented"])
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(response["archive"]))) as z:
+            self.assertEqual(json.loads(z.read("geometry.json")), response["report"])
+            self.assertNotIn("field.vtk", z.namelist())
+
     def test_wake_workbench(self):
         case = replace(Case.read(EXAMPLE.with_name("coaxial.json")), cells_per_radius=8)
         status, body = self.request("/wake", case.data())

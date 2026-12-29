@@ -82,6 +82,11 @@ h1 { font-size:clamp(21px,2vw,30px); font-weight:540; letter-spacing:-.5px; marg
 .paneltop { padding:11px 16px; min-height:52px; flex-wrap:wrap }
 .paneltop select { padding:5px 6px; font-size:12px }
 .tools { gap:17px }
+.prep { margin-top:10px }
+.prep button { flex:1 }
+#inspection { padding:14px 16px; margin-bottom:16px; border-left:3px solid var(--main) }
+#geometryReport { font:12px/1.7 var(--mono); margin-top:8px; color:var(--dim) }
+#geometryReport .bad { color:var(--warm) }
 .viewTabs { gap:4px }
 .viewTabs [aria-pressed=true] { color:var(--main); background:var(--active); border-color:var(--main) }
 .slice,.playback { padding:9px 16px; border-top:1px solid var(--line); flex-wrap:wrap }

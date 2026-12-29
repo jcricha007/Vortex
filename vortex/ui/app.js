@@ -27,6 +27,39 @@ const keys = ["rpm", "blade_count", "collective_deg", "axial_m_s", "density_kg_m
   "viscosity_m2_s", "speed_of_sound_m_s", "cells_per_radius", "max_steps", "eddy_viscosity_ratio"];
 let notes=[], result=null, zip=null, controller=null, live=[], exemplar="hover";
 let secondary=null, rotation=1, phase=0;
+let prepared=null;
+function clearPreparation(){
+  prepared=null;
+  $("inspection").hidden=true;
+  $("skin").disabled=true;
+}
+$("dismiss").onclick=clearPreparation;
+$("inspect").onclick=async()=>{
+  clearPreparation();busy(true);
+  message("Checking exported blade surfaces…");
+  try{
+    prepared=await parse("/geometry",readCase());
+    const report=prepared.report, box=$("geometryReport");
+    box.replaceChildren();
+    function line(s,warn=false){
+      const row=document.createElement("div");
+      row.textContent=s;row.classList.toggle("bad",warn);box.append(row);
+    }
+    for(const s of report.stages){
+      line("R"+s.stage+" · "+s.source+" · "+number(s.triangles,0)+" triangles · closed, outward");
+      line("Area "+number(s.area_m2,4)+" m² · Solidity "+number(100*s.projected_solidity,2)+
+        "% · Shortest edge "+number(1000*s.min_edge_m,4)+" mm");
+    }
+    if(report.axial_envelope_gap_m!=null) line("Axial envelope gap "+number(1000*report.axial_envelope_gap_m)+" mm");
+    for(const w of report.warnings) line(w,true);
+    line("STL in metres. Surface screening only. Self-intersection and volume mesh checks remain separate.");
+    $("skin").disabled=false;
+    $("inspection").hidden=false;
+    message("Blade surfaces checked. STL bundle ready.");
+  }catch(e){clearPreparation();fail(e);}
+  finally{busy(false);}
+};
+$("skin").onclick=()=>saveArchive("vortex-geometry.zip",prepared.archive);
 $("dual").onchange=()=>{
   $("second").hidden=!$("dual").checked;
   if($("dual").checked && !secondary){
@@ -126,6 +159,7 @@ function plots(){
   convergence(result?.history||live);
 }
 function invalidate(){
+  clearPreparation();
   const dirty = result || live.length;
   result=zip=null;
   live=[];
@@ -301,10 +335,11 @@ $("save").onclick=async()=>{
     download("rotor.json",new Blob([JSON.stringify(data,null,2)+"\n"],{type:"application/json"}));
   }catch(e){ fail(e); }
 };
-$("download").onclick=()=>{
-  const bytes=Uint8Array.from(atob(zip),c=>c.charCodeAt(0));
-  download("vortex-run.zip",new Blob([bytes],{type:"application/zip"}));
-};
+function saveArchive(name,encoded){
+  const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+  download(name,new Blob([bytes],{type:"application/zip"}));
+}
+$("download").onclick=()=>saveArchive("vortex-run.zip",zip);
 for(const [button,id] of [["open","caseFile"],["import","csvFile"]]){
   $(button).onclick=()=>$(id).click();
   $(id).onchange=async()=>{
