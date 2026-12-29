@@ -85,6 +85,7 @@ function setupHoverMap(){
     const seen=new Set(),poses=new Map();
     for(const r of m.rows){
       const key=[r.rpm,r.collective_deg].join("/");
+      const power=r.rotation*r.torque_Nm*r.rpm*Math.PI/30;
       if(!m.speeds.includes(r.rpm)||!m.collectives.includes(r.collective_deg)||seen.has(key)||
          !/^[a-f0-9]{64}$/.test(r.pose)||(poses.has(r.collective_deg)&&poses.get(r.collective_deg)!==r.pose)||
          !["eligible","review","unsettled","failed"].includes(r.status)||
@@ -95,6 +96,10 @@ function setupHoverMap(){
            (r.status==="eligible"&&(!r.resolution_status.every(s=>s==="eligible")||
              ![r.thrust_spread_pct,r.power_spread_pct].every(v=>Number.isFinite(v)&&v>=0)))))||
          (r.status==="eligible"&&(r.review_strips!==0||r.covered!==r.queries||
+           ![-1,1].includes(r.rotation)||r.rotation!==m.rotation||r.rpm<=0||
+           r.reversed_strips||r.limited_strips||r.min_axial_m_s<0||
+           Math.abs(power-r.power_W)>Math.max(1e-12,1e-10*r.power_W)||
+           Math.abs(r.thrust_per_kW*r.power_W-1000*r.thrust_N)>1e-7*r.thrust_N||
            ![r.thrust_N,r.torque_Nm,r.power_W,r.thrust_per_kW].every(Number.isFinite)||
            r.thrust_N<=0||r.power_W<=0)))
         throw Error("Inconsistent position, pose or eligibility in hover map.");

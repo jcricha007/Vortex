@@ -27,6 +27,8 @@ also reads **volumetric OpenFOAM and VTK results** directly.
 Open **Results** to [compare steady runs and signed blade motion](docs/results.md).
 Start Vortex with a saved case or [exchange portable VALINOR project copies](integration/valinor/README.md).
 The [engineering plan](docs/roadmap.md) separates numerical checks from measurement needs.
+The [main audit](docs/main-audit.md) records the PR 1–80 baseline,
+measured discrepancies, regression scope and follow-up corrections.
 
 ### Check a prediction
 

@@ -151,6 +151,9 @@ def export(run, out, *, mesh=None, template=None, katana=None, vortex_frame=Fals
     if (mesh is None) == (template is None) or bool(katana) == vortex_frame:
         raise ValueError("Select one structural input and one coordinate frame")
     rotor, origin, rows, report = read_run(run, stage, blade)
+    if (run.parent/"map.json").is_file() and run.name.startswith("point-"):
+        from .map_source import eligible as check_map_source
+        check_map_source(run,rotor)
     if body_density is None and (angular_accel or any(gravity) or any(acceleration)):
         raise ValueError("Provide --body-density for gravity or inertial loading")
     try:

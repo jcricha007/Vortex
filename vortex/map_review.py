@@ -2,10 +2,28 @@
 import argparse
 from collections import defaultdict
 import json
-from math import isclose,isfinite
+from math import isclose,isfinite,pi
 from pathlib import Path
 
 IDENTITY = ("geometry","speeds","limits","blade_count","density_kg_m3","rotation","section_model","flow_inputs")
+
+
+def check_point(m,r):
+    """A signed torque must reproduce shaft power in either rotation direction."""
+    if (type(r["rotation"]) is not int or r["rotation"] not in (-1,1) or r["rotation"]!=m["rotation"]
+            or r["status"] not in ("eligible","review","unsettled","failed")
+            or type(r["steps"]) is not int or not 0<r["steps"]<=m.get("max_steps",20000)
+            or not 0<r["tip_mach"]<=.65 or not 0<r["min_Re"]<=r["max_Re"] or not isfinite(r["max_Re"])):
+        raise ValueError("Inconsistent operating point or solver metadata")
+    if r["status"]!="eligible":
+        return
+    power = r["rotation"]*r["torque_Nm"]*r["rpm"]*pi/30
+    if (not isfinite(power) or not isclose(power,r["power_W"],rel_tol=1.e-10,abs_tol=1.e-12)
+            or not r["queries"] or r["queries"]!=r["covered"] or r["review_strips"] or
+            r.get("reversed_strips",0) or r.get("limited_strips",0) or r.get("min_axial_m_s",0)<0 or
+            any(not isfinite(r[k]) or r[k]<=0 for k in ("thrust_N","power_W")) or
+            not isclose(r["thrust_per_kW"],r["thrust_N"]*1000/r["power_W"],rel_tol=1e-10)):
+        raise ValueError("Inconsistent point eligibility or shaft power")
 
 
 def index(m):
@@ -26,12 +44,7 @@ def index(m):
     for r in rows.values():
         if poses.setdefault(r["collective_deg"],r["pose"])!=r["pose"]:
             raise ValueError("Inconsistent pose at the same collective")
-        if r["status"]=="eligible":
-            if (not r["queries"] or r["queries"]!=r["covered"] or r["review_strips"] or
-                    r.get("reversed_strips",0) or r.get("limited_strips",0) or r.get("min_axial_m_s",0)<0 or
-                    any(not isfinite(r[k]) or r[k]<=0 for k in ("thrust_N","power_W")) or
-                    not isclose(r["thrust_per_kW"],r["thrust_N"]*1000/r["power_W"],rel_tol=1e-10)):
-                raise ValueError("Inconsistent point eligibility")
+        check_point(m,r)
     if len(set(poses.values()))!=len(angles):
         raise ValueError("Repeated CAD pose")
     return rows
@@ -88,9 +101,8 @@ def reconcile(maps,retries=()):
     for key in sorted(primary):
         r = primary[key]
         cases = [g[key] for g in groups.values()]
-        if any((s["pose"],s["hash"],s["rotation"])!=(r["pose"],r["hash"],r["rotation"])
-               or s["rotation"]!=base["rotation"] for s in cases):
-            raise ValueError("Every resolution needs a matching CAD pose, polar and hand")
+        if any(s[k]!=r[k] for s in cases for k in ("pose","hash","rotation","model","ncrit","tip_mach")):
+            raise ValueError("Every resolution needs a matching CAD pose, polar, model, Mach and hand")
         failed = [level+" — "+(s["reason"] or s["status"])
                   for level,s in zip(levels,cases,strict=True) if s["status"]!="eligible"]
         row = dict(r,base_status=r["status"],resolution_status=[s["status"] for s in cases])

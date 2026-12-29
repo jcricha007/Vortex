@@ -1,3 +1,4 @@
+import math
 import unittest
 from dataclasses import replace
 from unittest.mock import patch
@@ -61,6 +62,8 @@ class MapTests(unittest.TestCase):
     def test_review_combines_pitch_slices_and_withholds_failed_points(self):
         def frame(cells,angles):
             rows = [dict(collective_deg=a,rpm=500,pose=str(a),hash="same",rotation=1,
+                         model="medium",ncrit=9.,steps=9000,tip_mach=.1,min_Re=4000.,max_Re=50000.,
+                         torque_Nm=100*30/(500*math.pi),
                          thrust_N=10. if cells==24 else 10.1,power_W=100.,
                          thrust_per_kW=100. if cells==24 else 101.,queries=5,covered=5,
                          review_strips=0,status="eligible",reason="") for a in angles]
@@ -68,6 +71,16 @@ class MapTests(unittest.TestCase):
                         limits=[2500,90000],blade_count=2,density_kg_m3=1.225,flow_inputs={"axial_m_s":0},
                         rotation=1,section_model="test",cells_per_radius=cells,tip_subdivisions=4,scope="test")
         a,b,c = frame(24,[6,9]),frame(38,[6]),frame(38,[9])
+        for key,bad in (("torque_Nm",-1.),("steps",20001),("tip_mach",math.nan),("ncrit",5.),("model","small")):
+            alt=frame(38,[6,9])
+            alt["rows"][0][key]=bad
+            with self.assertRaises(ValueError):
+                reconcile([a,alt])
+        left,right=frame(24,[6]),frame(38,[6])
+        for m in (left,right):
+            m["rotation"]=m["rows"][0]["rotation"]=-1
+            m["rows"][0]["torque_Nm"]*=-1
+        self.assertEqual(reconcile([left,right])["rows"][0]["status"],"eligible")
         with self.assertRaises(ValueError):
             reconcile([a,dict(b,alpha_limits=[-8,16]),c])
         b["rows"][0]["reversed_strips"]=1

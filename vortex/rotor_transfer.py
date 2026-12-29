@@ -1,7 +1,5 @@
 """Map one eligible hover point onto all independently meshed KATANA blades."""
 import argparse
-import csv
-import hashlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,32 +8,7 @@ import numpy as np
 
 from .anvil import export,read_run,verify_cad
 from .output import csv_text
-
-
-def eligible(run,case):
-    """Require the direct section check as well as the converged run and map record."""
-    data = json.loads((run.parent/"map.json").read_bytes())
-    points = [r for r in data["rows"] if r["point"]==run.name]
-    if data["schema"]!="vortex.hover-map/1" or len(points)!=1 or len(case.stages())!=1:
-        raise ValueError("Select an isolated point from a hover map")
-    p = points[0]
-    if (p["status"]!="eligible" or p["review_strips"] or p["rpm"]!=case.rpm or not case.polar_grid
-            or ("resolutions" in data and (len(data["resolutions"])<2 or
-                p.get("resolution_status")!=["eligible"]*len(data["resolutions"])))
-            or p["collective_deg"]!=case.collective_deg or p["hash"]!=case.polar_grid["sha256"]
-            or p["case_sha256"]!=hashlib.sha256((run/"case.json").read_bytes()).hexdigest()):
-        raise ValueError("Map point needs review or has changed")
-    with (run/"rings.csv").open(encoding="utf8") as f,(run/"queries.csv").open(encoding="utf8") as g:
-        rings,queries = list(csv.DictReader(f)),list(csv.DictReader(g))
-    if not len(rings)==len(queries)==p["queries"]==p["covered"]:
-        raise ValueError("Incomplete strip coverage")
-    for r,q in zip(rings,queries,strict=True):
-        if (r["polar_limited"]!="False" or q["covered"]!="True" or float(r["axial_m_s"])<0
-                or not all(.8<=float(x)<=1 for x in (r["polar_confidence"],q["confidence_direct"]))
-                or any(float(r[k])!=float(q["r_R" if k=="r_over_R" else k])
-                       for k in ("r_over_R","Re","alpha_deg","dT_N","dQ_Nm"))):
-            raise ValueError("Clipped, reversed, unmatched or low-confidence strip")
-    return p
+from .map_source import eligible
 
 
 def identify(mesh,rotor):
