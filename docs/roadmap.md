@@ -68,27 +68,37 @@ The [study archive](../validation/README.md) separates numerical timings,
 measurement errors and demonstrations. Keep the generic and measured
 options available until the actual blade and profile set has independent checks.
 
+Version 0.5.12 adds [KATANA archive verification](katana.md#check-an-entire-handoff-zip),
+[DF-01 section checks](reynolds.md#df-01-hover-screens), [optional acceleration](acceleration.md)
+and [independent coaxial starts](coaxial.md#diagnose-slow-convergence).
+The 40 cells/R pair and its isolates passed both starts. The 10 cells/R
+control exceeded the illustrative 0.3% limit, so its ratios remain withheld.
+
 ## Next engineering checks
 
-1. Compare independent ROBIN motion and inflow records with the new fit.
+1. Obtain DF-01 tail section measurements below Re 66,000 and confirm
+   operating controls. Check main tip loading with finer radial sampling
+   and compare shaft torque and thrust against independent stand data.
+2. Separate stage error from convergence on the 80 mm coaxial case.
+   Repeat the aligned 19 and 38 cells/R sequence with a finer aligned grid.
+   Vary disk placement, diffusion and cutout independently. The upper
+   and lower stage errors have opposite signs even with aligned faces.
+3. Compare independent ROBIN motion and inflow records with the new fit.
    [Check omitted samples](flight.md#check-the-measured-trace-before-fitting)
    and compare the higher modes with measured blade motion.
    The 50.8 mm offset alone leaves the CT/σ bias near +0.0415. Measure blade
    mass moments and check pitch and lift references before revising the model.
-2. Match a particular APC blade revision to its own tunnel measurements.
+4. Match a particular APC blade revision to its own tunnel measurements.
    The historical UIUC dataset now has a pinned comparison. Review the excluded
    static and high advance-ratio points and confirm the production revision.
-3. Measure the actual KATANA profiles at 47% and 81% span. Investigate
+5. Measure the actual KATANA profiles at 47% and 81% span. Investigate
    predicted tip reversal and mesh sensitivity before accepting FPV results.
-4. Check blade torsional rigidity, grip rotation and bending against
+6. Check blade torsional rigidity, grip rotation and bending against
    measured loads, coupon constants and deflections. Compare the layered
    beam with independent three-dimensional composite analysis.
-5. Compare schedules against measured power, transient torque and actuator
+7. Compare schedules against measured power, transient torque and actuator
    rate limits. [Regenerate candidate poses](katana.md#rebuild-a-scheduled-blade),
    then verify unsampled conditions and refined solids.
-6. Resolve stage thrust bias on the 80 mm coaxial case. Check numerical
-   diffusion, grid alignment, actual cutout and section data separately.
-   Keep stage errors visible when their signs offset in the total.
 
 Further VALINOR hosting work is deferred while rotor verification proceeds.
 Native OpenFOAM qualification remains a separate effort.

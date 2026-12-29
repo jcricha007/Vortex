@@ -123,6 +123,26 @@ field changes were 0.340% and 0.325%. These exceeded the 0.3% limit
 although both sets of loads were stable. Do not infer grid independence
 or select an optimum gap from this sweep.
 
+The 40 cells/R pair needed 8,725 steps from uniform flow and 5,192
+target steps after the coarse solve. The largest relative stage difference
+across the pair and both controls was 0.241%. With the 16 cells/R start,
+the pair produced 78.50 N at 1,050.87 W. These are 76.39% of summed
+isolated thrust and 86.83% of summed isolated shaft power.
+
+| Grid, cells/R | Start | Lower disk offset from nearest face, cells | Upper CT bias | Lower CT bias | Total CT bias |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 19 | Uniform | 0 | −12.78% | +5.49% | −5.62% |
+| 38 | Uniform | 0 | −11.84% | +5.06% | −5.22% |
+| 40 | Uniform | 0.421 | −11.84% | +6.81% | −4.54% |
+| 40 | 16 cells/R | 0.421 | −11.63% | +7.06% | −4.31% |
+
+At 19 and 38 cells/R the 80 mm gap spans exactly four and eight cells.
+The lower-stage error rose by 1.75 percentage points between the 38
+and 40 uniform runs. Both resolution and alignment changed, so these
+data cannot separate their effects. The opposite signs of the two stage
+errors persist even on the aligned meshes. See the [archived histories](../validation/README.md)
+for the stopping checks and the start-sensitive 10 cells/R case.
+
 ## Earlier hover example
 
 An exploratory 8-cell/R comparison used the 1,250 rpm hover case. At 0.25 R separation, the co-rotating pair gave 770.16 N and the counter-rotating pair 800.57 N. At 0.40 R these became 776.02 N and 807.44 N. All four passed the numerical stopping criteria. This is a sensitivity example, with no experimental validation. The [DUST study](https://github.com/TheMahaanOne/coaxial-rotor-dust) informed the choice of spacing and phase variables. Its hardware and measured numbers are different.

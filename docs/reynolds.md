@@ -57,3 +57,33 @@ before using any prediction. An unsettled result contains the last iterate.
 When direct data are available, use the [station measurement workflow](sections.md#katana-station-measurements).
 Retain the individual profile hashes and measure across the local Reynolds
 and incidence ranges. A computed grid must stay labeled as computed.
+
+## DF-01 hover screens
+
+The four isolated screens use rebuilt poses. Main collective was +6°
+at 500 rpm and tail collective was +9° at 3,000 rpm. All use +1 rotation,
+zero axial speed and density 1.225 kg/m³. The original import fixtures
+used 0° and +3°. Speed, hand and collective need confirmation before
+using these as operating points. The main and tail have separate axes.
+
+| Rotor, 24 cells/R | Local Re | Absolute thrust below Re 100,000 | Thrust N | Shaft W |
+| --- | ---: | ---: | ---: | ---: |
+| Straight main | 7,595–289,137 | 2.17% | 43.56 | 165.17 |
+| Swept main | 7,601–246,801 | 2.22% | 40.28 | 149.36 |
+| Two-blade tail | 4,599–65,607 | 100% | 1.65 | 9.56 |
+| Three-blade tail | 4,556–65,479 | 100% | 1.98 | 13.73 |
+
+Eight runs at 12 and 24 cells/R covered all 136 final strip queries.
+Using 21 Reynolds levels in place of six reduced mean absolute Cl error
+from 0.023020 to 0.001987 and Cd error from 0.00046461 to 0.00004392.
+The reference is a direct NeuralFoil 0.4.9 call at the same Reynolds
+number using the same span and incidence weights. No independent DF-01
+measurements were used. See the [study archive](../validation/README.md)
+for the strip queries and the contribution of each baseline station.
+
+Both tails need measured low-Re polars across the loaded span. The 24
+cells/R baseline used all six stations on each tail but only 12 of 18
+straight main and 17 of 18 swept main stations. The tapered tip still
+needs finer radial sampling. The mean model projects the blade onto a
+radial line, so the main results cannot isolate a three-dimensional sweep
+effect. Confirm the geometry and operating limits before comparing designs.

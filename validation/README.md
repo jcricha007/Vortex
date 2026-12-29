@@ -1,9 +1,19 @@
 # Vortex study archive
 
-Start with [Vortex-0.5.11-Studies.zip](Vortex-0.5.11-Studies.zip).
+Start with [Vortex-0.5.12-Studies.zip](Vortex-0.5.12-Studies.zip).
 Open the README inside the ZIP for source locations and replay commands.
 The [KATANA handoff notes](../docs/katana.md#handoff-for-validation)
 explain how to create test requests for a different blade.
+
+| Folder | Result | Boundary |
+| --- | --- | --- |
+| 01-handoff | Checked 327 entries, four native projects and 48 station profiles. | The original ZIP is required for a fresh import. Source projects and CAD remain separate. |
+| 02-reynolds | [DF-01 screens](../docs/reynolds.md#df-01-hover-screens) covered 136 strips. Cl and Cd interpolation errors fell by 91.4% and 90.5%. | Direct model queries are the reference. Both tails operate entirely below Re 100,000 in these illustrative hover cases. |
+| 03-coaxial | [Nagashima](../docs/coaxial.md#nagashima-hover-comparison) passed both starts at 40 cells/R. The largest stage difference was 0.241%. | Upper and lower CT errors were −11.63% and +7.06% with the coarse start. The 10 cells/R ratios remain withheld. |
+| 04-performance | Matched 40-step blocks gave a local median time ratio of 2.49×. All six 40 cells/R target solves agreed with NumPy on step count and stage loads within numerical tolerance. | This timing covers only solver steps and load sampling. See [backend settings](../docs/acceleration.md). |
+
+The prior [Vortex-0.5.11-Studies.zip](Vortex-0.5.11-Studies.zip) preserves
+the original step-limit failures for comparison.
 
 | Folder | Result | Boundary |
 | --- | --- | --- |
@@ -61,6 +71,7 @@ in Engineering Studies. The local checker verifies these cross-archive links.
 
 | Archive | Contents |
 | --- | --- |
+| [Vortex-0.5.12-Studies.zip](Vortex-0.5.12-Studies.zip) | Handoff checks, DF-01 strip queries and loads, coaxial start sensitivity, timing and solver agreement |
 | [Vortex-0.5.11-Studies.zip](Vortex-0.5.11-Studies.zip) | Section accuracy and timings, shaft comparisons, blade compliance and coaxial interaction |
 | [Vortex-0.5.10-Studies.zip](Vortex-0.5.10-Studies.zip) | Six folders with flow diagnostics, APC and hover checks, layered meshes, design search, UI reviews and the project transfer receipt |
 | [Vortex-0.5.9-Studies.zip](Vortex-0.5.9-Studies.zip) | Higher harmonics, computed section polars, grip response, drive transients and elastic trim |
@@ -94,8 +105,9 @@ python -m unittest discover
 The first command checks [index.json](index.json), ZIP integrity, member
 checksums where present, the paired error calculation, FPV status and document
 matches. It also recomputes the three-model shaft errors and verifies stage
-power and thrust balances. The second command replays the static APC point,
-glass beam, ECN gauges, eight-cell coaxial comparison and all three NASA
+power and thrust balances, strip metrics, comparisons between starts and
+the timing sample medians. The second command replays the static APC point,
+glass beam, ECN gauges, eight-cell coaxial comparison, ten-cell start sensitivity and all three NASA
 hover points. Its 1e-6 relative CT threshold checks numerical reproducibility against
 saved computations. The script prints measured CT separately. The simulator
 needs NumPy. The archive integrity check uses the standard library.
