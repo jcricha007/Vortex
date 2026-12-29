@@ -44,6 +44,50 @@ at corresponding annuli. Positive swirl is about +Z. Review flags on
 any of the three solves suppress the ratios and scored differences.
 Use the wake model separately for phase and passage timing.
 
+## Diagnose slow convergence
+
+Set **Optional starting grid** to a smaller resolution in the workbench.
+For example, compare two initializations at the same target resolution.
+
+```sh
+python -m vortex.interaction examples/nagashima.json --cells 40 --max-steps 18000 --out results/uniform
+python -m vortex.interaction examples/nagashima.json --cells 40 --seed-cells 16 --max-steps 18000 --out results/nested
+python -m vortex.interaction examples/nagashima.json --cells 40 --seed-cells 16 --max-steps 18000 --start-tolerance-pct .3 --out results/cross-check
+```
+
+The Nagashima preset now allows 18,000 steps. Each pair and isolate
+gets a separate starting solution at its exact
+controls. Vortex interpolates both staggered velocities and angular momentum
+onto the target grid, restores the prescribed inlet and axis, then projects
+the field to enforce continuity. A starting grid that hits its step limit
+falls back to uniform initialization. A numerical failure stops that trial.
+The per-grid step ceiling is 20,000. Existing input limits are honored.
+
+Every target run starts at step zero with an empty history. After at
+least ten radii of flow travel, three consecutive half-radius checks must
+pass. Each stage's thrust and torque must change by less than 0.1% against
+each of the previous three samples. The largest field change relative to
+peak axial speed must be below 0.3% since the previous sample. A partial
+interval logged at the step limit cannot qualify a solution.
+
+Use `trials` in interaction.json for per-solve histories, initialization
+and the component and location of the largest field change. The rows CSV
+retains the final diagnostics even when ratios are withheld. Compare
+uniform and coarse starts and still check several grid spacings. Settled
+loads alone do not imply that the downstream flow has settled.
+
+To compare the two starts in one study, use **Check both starts within %**
+or the third command. Vortex solves each target twice. It compares each
+stage's thrust and signed torque change relative to the magnitude of its
+uniform-start value. Ratios are withheld if any check exceeds your limit,
+a coarse start could not be used, or either target failed its normal checks.
+This study uses 0.3% as an illustrative sensitivity limit. It does not
+define a measurement uncertainty or extend the standard stop test.
+
+The 10 cells/R pair started from 8 cells/R differed by 0.463% in upper
+thrust. Both starts individually met the stopping conditions. The separate
+start check caught the disagreement and withheld interaction ratios.
+
 ## Nagashima hover comparison
 
 [NASA TP 3675, Figure 27](https://ntrs.nasa.gov/api/citations/19970015550/downloads/19970015550.pdf)
@@ -64,10 +108,20 @@ coefficients have a measured comparison here.
 At 32 cells/R, upper CT was 0.005190 (−12.03%) and lower CT was
 0.004061 (+6.86%). Together they were 4.63% low. The smaller combined
 error masks the stage disagreement. The lower CT rose between 24 and 32
-cells/R after falling from 8 to 24. At 40 cells/R the pair settled but
-both isolated stages reached the step limit at 9,500 and again at 10,000.
-Their ratios remain withheld. Do not infer grid independence or
-select an optimum gap from this sweep.
+cells/R after falling from 8 to 24. The original 40 cells/R isolates
+hit the step limit at 9,500 and again at 10,000. Extending the calculation
+with unchanged criteria gave the following results.
+
+| Isolated rotor | Uniform start, steps | 16 cells/R start, target steps | Thrust difference |
+| --- | ---: | ---: | ---: |
+| Upper | 10,611 | 5,884 | +0.206% |
+| Lower | 10,377 | 5,729 | +0.191% |
+
+Coarse initialization also took 3,534 upper and 3,525 lower steps on
+the smaller grid. At the last full checks under the old cap, peak
+field changes were 0.340% and 0.325%. These exceeded the 0.3% limit
+although both sets of loads were stable. Do not infer grid independence
+or select an optimum gap from this sweep.
 
 ## Earlier hover example
 

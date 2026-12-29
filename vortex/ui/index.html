@@ -192,6 +192,12 @@
                   <input id="interactionGaps" type="text" placeholder="Blank uses current spacing">
                 </label>
                 <label class="wide"><input id="interactionBoth" type="checkbox"> Compare both rotation directions</label>
+                <label class="wide">Optional starting grid in cells/R
+                  <input id="interactionSeed" type="number" min="8" max="39" placeholder="Blank starts from uniform flow">
+                </label>
+                <label class="wide">Check both starts within %
+                  <input id="interactionTolerance" type="number" step="any" min="0" max="100" placeholder="Blank skips the second solve">
+                </label>
                 <button type="button" class="wide" id="runInteraction">Compare isolated rotors</button>
               </details>
               <p>Both phases are absolute, measured from +X. Equal radii.</p>
@@ -210,7 +216,7 @@
             </fieldset>
             <div class="pair">
               <label>Cells / R<input id="cells_per_radius" type="number" min="8" max="40" required></label>
-              <label>Step limit<input id="max_steps" type="number" min="1" max="10000" required></label>
+              <label>Step limit<input id="max_steps" type="number" min="1" max="20000" required></label>
             </div>
             <details>
               <summary>Fluid &amp; section model</summary>

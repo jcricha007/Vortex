@@ -23,7 +23,7 @@
   ],
   "cells_per_radius": 12,
   "root_cutout": 0.21,
-  "max_steps": 9500,
+  "max_steps": 18000,
   "rotation": 1,
   "secondary": {
     "spacing_R": 0.21052631578947367,

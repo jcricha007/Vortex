@@ -1,5 +1,6 @@
 """March one or two loaded rotors toward a steady axisymmetric wake."""
 from collections import deque
+from dataclasses import replace
 
 import numpy as np
 
@@ -86,6 +87,32 @@ class Run:
         self.history = []
         self.window = deque(maxlen=3)
         self.converged = False
+        self.initialization = None
+
+    def initialize_from(self, coarse):
+        """Start a fresh solve from a settled coarser solution of the same case."""
+        n = coarse.case.cells_per_radius
+        if (self.steps or self.history or self.initialization or not coarse.converged or
+                n >= self.case.cells_per_radius or replace(self.case,cells_per_radius=n)!=coarse.case):
+            raise ValueError("Require a fresh run and a settled coarser grid with matching inputs")
+
+        def axes(g):
+            faces = (np.arange(g.shape[1]+1)-g.plane)*g.h
+            return ((g.r[:,0],faces),(g.rf[:,0],g.z),(g.r[:,0],g.z))
+
+        # u and v live on different faces. Interpolate r*w at cell centres,
+        # then project once so the new grid starts with balanced mass flux.
+        g = self.grid
+        for src,dest,(r,z),(rr,zz) in zip((coarse.u,coarse.v,coarse.angular),
+                (self.u,self.v,self.angular),axes(coarse.grid),axes(g),strict=True):
+            along = np.array([np.interp(zz,z,row) for row in src])
+            dest[:] = np.array([np.interp(rr,r,col) for col in along.T]).T
+        # Rounded domain extents may put the new inlet just inside the old one.
+        self.u[:,0] = self.case.axial_m_s
+        self.v[0] = 0.
+        g.project(self.u,self.v,1.)
+        self.initialization = dict(cells_per_radius=n,steps=coarse.steps,
+                                   max_divergence_s_inv=float(np.abs(g.divergence(self.u,self.v)).max()))
 
     def sample(self, index=0):
         disk, faces, _ = self.stages[index]
@@ -139,14 +166,22 @@ class Run:
         values = np.array([[s["dT_N"].sum(), s["dQ_Nm"].sum()] for s in loads])
         t, q = values.sum(axis=0)
         state = (self.u.copy(), self.v.copy(), self.angular / self.grid.r)
-        error, drift = None, None
+        error, drift, component, worst_r, worst_z = None, None, None, None, None
         if self.window:
             last = self.window[-1][1]
-            error = max(np.max(np.abs(a - b)) for a, b in zip(state, last))
+            for key,a,b in zip(("axial","radial","swirl"),state,last):
+                delta = np.abs(a-b)
+                maximum = float(delta.max())
+                if error is None or maximum>error:
+                    error,component = maximum,key
+                    i,j = np.unravel_index(delta.argmax(),delta.shape)
+                    worst_r = float(i+(0 if key=="radial" else .5))/self.case.cells_per_radius
+                    worst_z = float(j-self.grid.plane+(0 if key=="axial" else .5))/self.case.cells_per_radius
             error = float(error / max(np.max(np.abs(self.u)), 1e-8))
             drift = float(max(np.max(abs(values-a)/np.maximum(abs(values),1e-12)) for a,_ in self.window))
         row = {"step": self.steps, "time_s": self.time, "travel_R": self.travel,
-               "thrust_N": t, "torque_Nm": q, "load_change": drift, "field_change": error}
+               "thrust_N": t, "torque_Nm": q, "load_change": drift, "field_change": error,
+               "field_component":component,"field_r_R":worst_r,"field_z_R":worst_z}
         for i, (thrust, torque) in enumerate(values, 1):
             row[f"T{i}_N"], row[f"Q{i}_Nm"] = thrust, torque
         self.history.append(row)
@@ -203,6 +238,8 @@ class Run:
             "load_change": self.history[-1]["load_change"],
             "field_change": self.history[-1]["field_change"],
         })
+        if self.initialization:
+            summary["initialization"] = self.initialization
         return {
             "case": c.data(), "summary": summary, "warnings": list(dict.fromkeys(notes)),
             "coverage": assess(c, stages, self.converged),

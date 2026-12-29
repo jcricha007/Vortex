@@ -201,7 +201,9 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == "/interaction":
                     from .interaction import study as interactions
                     from .output import csv_text
-                    report = interactions(case,data.get("gaps"),data.get("hands"),self.event)
+                    report = interactions(case,data.get("gaps"),data.get("hands"),self.event,
+                                          seed_cells=data.get("seed_cells"),
+                                          start_tolerance_pct=data.get("start_tolerance_pct"))
                     return self.event(report=report,csv=csv_text(report["rows"]),
                                       profiles=csv_text(report["profiles"]) if report["profiles"] else None)
                 if self.path == "/measure":

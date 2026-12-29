@@ -24,7 +24,24 @@ export function setupMeasurements(api){
       }
       return tr;
     }));
+    if(report.seed_cells){
+      const used=report.trials.filter(t=>t.initialization?.used).length;
+      $("interactionNote").textContent+=" Used "+used+" of "+report.coarse_solves+
+        " starts at "+report.seed_cells+" cells/R.";
+      const passed=report.trials.filter(t=>t.start_check?.passed).length;
+      $("interactionNote").textContent+=report.start_tolerance_pct?
+        " "+passed+" of "+report.trials.length+" matched uniform starts within "+report.start_tolerance_pct+"%.":
+        " Start sensitivity unchecked.";
+    }
     const notes=report.rows.flatMap(r=>[r.reason,...r.warnings.split(" | ")]).filter(Boolean);
+    for(const t of report.trials||[]){
+      if(t.status!=="unsettled"||!t.history.length)continue;
+      const a=t.history.at(-1);
+      const label=t.role==="pair"?"Pair at "+fmt(t.spacing_R)+" R":"Isolated "+t.role;
+      notes.push(label+" reached step "+a.step+" with load change "+fmt(a.load_change)+
+        " and field change "+fmt(a.field_change)+(a.field_component?
+        " in "+a.field_component+" flow at r/R "+fmt(a.field_r_R)+", z/R "+fmt(a.field_z_R):""));
+    }
     $("interactionWarnings").textContent=[...new Set(notes)].join(" · ");
     $("interactionCSV").onclick=()=>api.download("interaction.csv",new Blob([csv],{type:"text/csv"}));
     $("interactionProfiles").disabled=!profiles;
@@ -43,12 +60,15 @@ export function setupMeasurements(api){
       const text=$("interactionGaps").value.trim();
       const gaps=text?text.split(",").map(x=>Number(x.trim())):null;
       const hands=$("interactionBoth").checked?[-1,1]:null;
-      await api.stream("/interaction",{case:api.readCase(),gaps,hands},event=>{
+      const seed=$("interactionSeed").value;
+      const limit=$("interactionTolerance").value;
+      await api.stream("/interaction",{case:api.readCase(),gaps,hands,seed_cells:seed?Number(seed):null,
+        start_tolerance_pct:limit?Number(limit):null},event=>{
         if(event.report) showInteraction(event);
         else{
           $("progress").max=event.total;
           $("progress").value=event.point-1;
-          api.message("Interaction solve "+event.point+" / "+event.total+" · step "+event.step);
+          api.message("Interaction solve "+event.point+" / "+event.total+" · "+event.phase+" grid · step "+event.step);
         }
       });
       if(interaction.hidden) throw new Error("Incomplete interaction comparison.");

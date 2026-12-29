@@ -3,8 +3,11 @@ import math
 import unittest
 from unittest.mock import patch
 
+import numpy as np
+
 from vortex.case import Case
-from vortex.interaction import REFERENCE, reference, study, isolated_lower
+from vortex.interaction import REFERENCE, reference, study, isolated_lower, check_start
+from vortex.solver import Run
 
 
 class InteractionTests(unittest.TestCase):
@@ -67,3 +70,70 @@ class InteractionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     study(self.case,gaps,hands)
             solver.assert_not_called()
+
+    def test_seed_requires_a_matching_settled_case(self):
+        base = replace(self.case,max_steps=2)
+        coarse = Run(base)
+        fine = Run(replace(base,cells_per_radius=12))
+        coarse.solve()
+        with self.assertRaisesRegex(ValueError,"settled"):
+            fine.initialize_from(coarse)
+        self.assertFalse(fine.history)
+        result = study(fine.case,seed_cells=8)
+        self.assertEqual(result["coarse_solves"],3)
+        self.assertEqual(result["rows"][0]["status"],"unsettled")
+        self.assertIsNone(result["rows"][0]["power_ratio"])
+        self.assertEqual(result["rows"][0]["pair_step"],2)
+        for trial in result["trials"]:
+            self.assertFalse(trial["initialization"]["used"])
+            self.assertEqual(trial["history"][0]["step"],0)
+            self.assertIn(trial["history"][-1]["field_component"],("axial","radial","swirl"))
+        for bad in (True,7,8,10.2):
+            with self.assertRaisesRegex(ValueError,"below the target"):
+                study(base,seed_cells=bad)
+
+    def test_fresh_target_rechecks_the_flow(self):
+        coarse = Run(self.case)
+        coarse.solve()
+        fine = Run(replace(self.case,cells_per_radius=10))
+        for bad in (self.case,replace(fine.case,rpm=3101),replace(fine.case,secondary=None)):
+            with self.assertRaisesRegex(ValueError,"matching"):
+                Run(bad).initialize_from(coarse)
+        fine.initialize_from(coarse)
+        self.assertEqual((fine.time,fine.travel,fine.steps),(0.,0.,0))
+        self.assertFalse(fine.converged or fine.window or fine.history)
+        self.assertLess(np.abs(fine.grid.divergence(fine.u,fine.v)).max(),1.e-9)
+        np.testing.assert_array_equal(fine.u[:,0],self.case.axial_m_s)
+        np.testing.assert_array_equal(fine.v[0],0.)
+        warm = fine.solve()
+        cold = Run(fine.case).solve()
+        self.assertTrue(warm["summary"]["converged"] and cold["summary"]["converged"])
+        # A small local residual can coexist with sensitivity to the initial field.
+        warm.update(status="eligible",reason="",initialization=dict(used=True))
+        cold.update(status="eligible",reason="")
+        compare=check_start(warm,cold,.3)
+        self.assertFalse(compare["passed"])
+        self.assertEqual(warm["status"],"review")
+        self.assertAlmostEqual(compare["maximum_pct"],.4632647,places=5)
+        for row in warm["history"][-3:]:
+            self.assertGreaterEqual(row["travel_R"],10)
+            self.assertLess(row["load_change"],.001)
+            self.assertLess(row["field_change"],.003)
+
+    def test_uniform_check_fails_closed_and_uses_signed_stage_torque(self):
+        c = replace(self.case,max_steps=1,cells_per_radius=9)
+        for value in (0,-2,101,True):
+            with self.assertRaises(ValueError):
+                study(c,seed_cells=8,start_tolerance_pct=value)
+        with self.assertRaises(ValueError):
+            study(c,start_tolerance_pct=.3)
+        r=study(c,seed_cells=8,start_tolerance_pct=.3)
+        self.assertEqual((r["solves"],r["coarse_solves"]),(6,3))
+        self.assertTrue(all(not t["start_check"]["passed"] for t in r["trials"]))
+        self.assertIsNone(r["rows"][0]["thrust_ratio"])
+        def trial(q):
+            return dict(stages=[dict(summary=dict(thrust_N=2.,torque_Nm=q))],status="eligible",
+                        reason="",history=[],initialization=dict(used=True))
+        x=check_start(trial(-.999),trial(-1.),.3)
+        self.assertTrue(x["passed"])
+        self.assertAlmostEqual(x["stages"][0]["torque_Nm_pct"],.1)

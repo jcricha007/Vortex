@@ -27,18 +27,59 @@ def reference(case):
     return MEASURED
 
 
-def _trial(c, emit, i, total):
+def _trial(c, emit, i, total,seed_cells=None):
+    initialization = None
+    phase = "coarse" if seed_cells else "target"
     def progress(step, _):
         if emit:
-            emit(point=i,total=total,step=step)
+            emit(point=i,total=total,step=step,phase=phase)
     progress(0,None)
     try:
-        result = Run(c).solve(progress)
+        run = Run(c)
+        if seed_cells:
+            coarse = Run(replace(c,cells_per_radius=seed_cells))
+            coarse.solve(progress)
+            if coarse.converged:
+                run.initialize_from(coarse)
+            initialization = dict(cells_per_radius=seed_cells,steps=coarse.steps,used=coarse.converged)
+            phase = "target"
+            progress(0,None)
+        result = run.solve(progress)
         check = stats(result,c,{})
     except (ArithmeticError,ValueError) as exc:
-        return dict(status="failed",reason=str(exc),stages=[],warnings="")
+        return dict(status="failed",reason=f"{phase} grid {exc}",stages=[],warnings="",
+                    initialization=initialization,history=[])
     return dict(status=check["status"],reason=check["reason"],stages=result["stages"],
-                warnings=check["warnings"],steps=check["steps"])
+                warnings=check["warnings"],steps=check["steps"],initialization=initialization,
+                history=result["history"])
+
+
+def check_start(seeded,uniform,tolerance_pct):
+    """Compare each stage against the same controls started from uniform flow."""
+    comparison = dict(uniform_status=uniform["status"],uniform_history=uniform["history"],
+                      tolerance_pct=tolerance_pct,stages=[],maximum_pct=None,passed=False)
+    issue = ""
+    if not (seeded.get("initialization") or {}).get("used"):
+        issue = "Coarse initialization unavailable"
+    elif uniform["status"]!="eligible":
+        issue = "Uniform start "+uniform["status"]+" "+uniform["reason"]
+    elif seeded["status"]=="eligible":
+        for a,b in zip(seeded["stages"],uniform["stages"],strict=True):
+            row = {}
+            for k in ("thrust_N","torque_Nm"):
+                x,y = a["summary"][k],b["summary"][k]
+                row[k+"_pct"] = 100*(x-y)/abs(y)
+                row["uniform_"+k] = y
+            comparison["stages"].append(row)
+        maximum = max(abs(v) for r in comparison["stages"] for k,v in r.items() if k.endswith("_pct"))
+        comparison.update(maximum_pct=maximum,passed=maximum<=tolerance_pct)
+        if not comparison["passed"]:
+            issue = f"Start sensitivity {maximum:.4g}% exceeds {tolerance_pct:g}%"
+    if issue:
+        if seeded["status"]=="eligible":
+            seeded["status"] = "review"
+        seeded["reason"] = " | ".join(filter(None,(seeded["reason"],issue)))
+    return comparison
 
 
 def _compare(case, pair, alone):
@@ -60,6 +101,11 @@ def _compare(case, pair, alone):
                   lower_measured_CT=None, upper_error_pct=None,lower_error_pct=None,
                   warnings=" | ".join(warnings))
     stages, profiles = [], []
+    for name,trial in zip(("pair","upper","lower"),trials,strict=True):
+        last = trial["history"][-1] if trial["history"] else {}
+        record[name+"_start_delta_pct"] = (trial.get("start_check") or {}).get("maximum_pct")
+        for k in ("step","travel_R","load_change","field_change","field_component","field_r_R","field_z_R"):
+            record[name+"_"+k] = last.get(k)
     if state in ("failed","unsettled"):
         return record, stages, profiles
     t,p,q,t0,p0 = 0.,0.,0.,0.,0.
@@ -110,9 +156,14 @@ def isolated_lower(pair):
     return replace(lower,eddy_viscosity_ratio=ratio)
 
 
-def study(case, gaps=None, hands=None, emit=None):
+def study(case, gaps=None, hands=None, emit=None, *, seed_cells=None,start_tolerance_pct=None):
     if len(case.stages())!=2:
         raise ValueError("Enable both rotors before comparing their interaction")
+    if seed_cells is not None and (type(seed_cells) is not int or not 8<=seed_cells<case.cells_per_radius):
+        raise ValueError("Start at 8 or more cells/R below the target resolution")
+    verify = start_tolerance_pct is not None
+    if verify and (not seed_cells or not 0<number(start_tolerance_pct,"Start tolerance")<=100):
+        raise ValueError("Start verification needs a coarser grid and a positive tolerance up to 100%")
     if gaps is None:
         gaps = [case.secondary["spacing_R"]]
     if hands is None:
@@ -130,20 +181,35 @@ def study(case, gaps=None, hands=None, emit=None):
     pairs = [replace(base,secondary=dict(base.secondary,rotation=h*case.rotation,spacing_R=g))
              for h in hands for g in gaps]
     variants = {h*base.rotation:isolated_lower(pairs[i*len(gaps)]) for i,h in enumerate(hands)}
-    total = 1 + len(hands) + len(pairs)
-    upper = _trial(replace(base,secondary=None),emit,1,total)
+    count = 1 + len(hands) + len(pairs)
+    total = count*(2 if verify else 1)
+    trials = []
+    def solve(c,role):
+        index = len(trials)*(2 if verify else 1)+1
+        trial = _trial(c,emit,index,total,seed_cells)
+        if verify:
+            uniform = _trial(c,emit,index+1,total)
+            trial["start_check"] = check_start(trial,uniform,start_tolerance_pct)
+        trials.append(dict(role=role,rotation=c.rotation,spacing_R=c.secondary["spacing_R"] if c.secondary else None,
+                           lower_rotation=c.secondary_case().rotation if c.secondary else None,
+                           start_check=trial.get("start_check"),
+                           **{k:trial[k] for k in ("status","reason","initialization","history")}))
+        return trial
+    upper = solve(replace(base,secondary=None),"upper")
     lowers = {}
     rows, stages, profiles = [],[],[]
-    for i,c in enumerate(pairs):
+    for c in pairs:
         lower = variants[c.secondary["rotation"]]
         if lower.rotation not in lowers:
-            lowers[lower.rotation] = _trial(lower,emit,2+len(lowers)+i,total)
-        pair = _trial(c,emit,2+len(lowers)+i,total)
+            lowers[lower.rotation] = solve(lower,"lower")
+        pair = solve(c,"pair")
         row,details,rings = _compare(c,pair,[upper,lowers[lower.rotation]])
         rows.append(row)
         stages.extend(details)
         profiles.extend(rings)
     return dict(schema="vortex.interaction/1", case=base.data(), solves=total,
+                trials=trials,seed_cells=seed_cells,coarse_solves=count if seed_cells else 0,
+                start_tolerance_pct=start_tolerance_pct,
                 rows=rows,stages=stages,profiles=profiles,
                 effective_viscosity_m2_s=base.viscosity_m2_s+base.eddy_viscosity_ratio*base.tip_speed*base.radius_m,
                 source="Nagashima via NASA TP 3675 Fig. 27 and Lee et al. (2009) Fig. 7"
@@ -159,6 +225,9 @@ def main():
     p.add_argument("--spacing",nargs="+",type=float)
     p.add_argument("--hands",nargs="+",type=int)
     p.add_argument("--cells",type=int)
+    p.add_argument("--seed-cells",type=int,help="initialize each target from its own coarser solution")
+    p.add_argument("--start-tolerance-pct",type=float,help="also check uniform starts against this percent limit")
+    p.add_argument("--max-steps",type=int,help="limit per grid, up to 20000")
     p.add_argument("--out",type=Path,required=True)
     args = p.parse_args()
     try:
@@ -167,13 +236,17 @@ def main():
         case = Case.read(args.case)
         if args.cells is not None:
             case = replace(case,cells_per_radius=args.cells)
-        report = study(case,args.spacing,args.hands)
+        if args.max_steps is not None:
+            case = replace(case,max_steps=args.max_steps)
+        report = study(case,args.spacing,args.hands,seed_cells=args.seed_cells,
+                       start_tolerance_pct=args.start_tolerance_pct)
         args.out.mkdir(parents=True)
         for key in ("rows","stages","profiles"):
             if report[key]:
                 (args.out/(key+".csv")).write_text(csv_text(report[key]),encoding="utf8",newline="")
         (args.out/"interaction.json").write_text(json.dumps(report,indent=2,allow_nan=False),encoding="utf8")
-        print(report["solves"],"solves,",sum(r["status"]=="eligible" for r in report["rows"]),
+        print(report["solves"],"target solves,",report["coarse_solves"],"coarse solves,",
+              sum(r["status"]=="eligible" for r in report["rows"]),
               "of",len(report["rows"]),"pair settings eligible")
         return 2 if any(r["status"] in ("failed","unsettled") for r in report["rows"]) else 0
     except (ValueError,OSError,ArithmeticError) as exc:
