@@ -222,6 +222,13 @@ assert.match(ids.studyStatus.textContent,/Numerical sensitivity/);
 assert.doesNotMatch(ids.studyStatus.textContent,/power #/);
 ids.studyY.value="thrust_rms_N";ids.studyY.onchange();
 ids.propDiameter.value="254";
+ids.propGeometry.files=[{name:"sample.PE0",text:async()=>[
+  "STATION CHORD PITCH PITCH PITCH SWEEP(Y) RAKE(Z) THICKNESS TWIST",
+  "(IN) (IN) (QUOTED) (LE-TE) (PRATHER) (IN) (IN) RATIO (DEG)",
+  "1 0.4 3 1.108 2 0 0 0.11 10","4 0.2 4 2.199 3 0 0 0.10 5","",
+  "RADIUS: 4","HUBRAD: .5","HUBTRA: 1","BLADES: 2"].join("\n")}];
+await ids.propGeometry.onchange();
+assert.equal(ids.radius.valueAsNumber,101.6,ids.message.textContent);
 ids.propGeometry.files=[{name:"checks.txt",text:async()=>"r/R c/R beta\n.2 .12 18\n1 .05 8"}];
 await ids.propGeometry.onchange();
 assert.equal(ids.radius.valueAsNumber,127);

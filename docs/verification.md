@@ -156,6 +156,40 @@ The result supports testing section camber first. Residual bias and the actual
 section polars remain open. The baseline stays available in comparison.json.
 The BEMT columns in the CSV omit invalid or limited annular totals.
 
+## APC station and pitch audit
+
+Open **Propeller database** and choose a PE0 from [APC geometry data](https://www.apcprop.com/propeller-technical-data/).
+PE0 supplies inches, blade count and geometric twist. Vortex checks twist
+against the leading-edge to trailing-edge pitch. Quoted and Prather pitch
+are separate measurements. The default cutout uses the hub transition.
+The browser loads planform and twist only. For section camber, an explicit
+root and a measured geometry comparison use the CLI.
+
+```sh
+python -m vortex.apc 10x47SF-PERF.PE0 --e63 e63.dat --root 0.15 --reference results/static/case.json --out results/actual
+python -m vortex.propbench --case results/actual/case.json --rpm 6023 apcsf_10x4.7_rd0839_6023.txt --baseline-case results/camber/case.json --out results/replay
+```
+
+The station export preserves the three pitch datums. Deltas interpolate
+the PE0 geometry to the active reference stations. Twist excludes collective.
+The total pitch delta includes it. Both cases in a paired run must have
+the same working fluid, resolution, diameter, root, direction and blade count.
+Keep the measured table, geometry versions and assumptions with the results.
+
+For the [10×4.7 SF PE0](https://www.apcprop.com/propeller-technical-data-files/10x47SF-PERF.PE0)
+dated February 24, 2026, the E63 to APC12 transition is at 98–100% radius.
+The optional camber calculation uses the file's NACA 4412 equivalence for
+APC12. It retains the generic lift cap and drag law. At a common 0.15 R
+cutout, mean absolute differences from [UIUC geometry](https://m-selig.ae.illinois.edu/props/volume-1/data/apcsf_10x4.7_geom.txt)
+across 18 stations are 1.351 mm of chord and 0.938° of twist.
+
+At 6023 rpm the 11 points common to the two cambered cases gave mean absolute
+CT and CP errors of 0.00590 and 0.00467 for the historical assumption and
+0.01338 and 0.00723 for the PE0 model. These are different geometries and a
+different subset from the eight-point symmetric comparison. The file does
+not identify the blade used in the historical test. No automatic replacement
+or calibration is made.
+
 ## Next measurements
 
 Prioritize lift and drag data for the actual section at representative Reynolds

@@ -207,13 +207,13 @@
               </details>
               <details>
                 <summary>Propeller database</summary>
-                <p>Load a new single-rotor case from an r/R, c/R, beta text file, or keep the current geometry.</p>
+                <p>Enter diameter and blades for r/R, c/R, beta tables. APC PE0 files supply both and use geometric twist.</p>
                 <div class="pair">
                   <label>Diameter · mm<input id="propDiameter" type="number" step="any" placeholder="254"></label>
                   <label>Blades<input id="propBlades" type="number" step="any" value="2"></label>
                 </div>
                 <button type="button" class="wide" id="propLoad">Load propeller geometry</button>
-                <input type="file" id="propGeometry" accept=".txt,.dat" hidden>
+                <input type="file" id="propGeometry" accept=".txt,.dat,.pe0" hidden>
                 <p>Static tables supply rpm. For a wind tunnel table, enter the test speed printed in the filename.</p>
                 <label class="wide">Tunnel rpm<input id="propRPM" type="number" step="any" placeholder="Blank for static"></label>
                 <button type="button" class="wide" id="propCompare">Compare performance table</button>
