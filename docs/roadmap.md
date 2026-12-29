@@ -82,6 +82,13 @@ table covers the three-blade tail at 2,400 rpm and +6°. All nine blade
 meshes balance static aerodynamic loads. The study assumes ideal root
 clamps and demonstration material properties.
 
+Version 0.5.14 adds [combined blade loads](anvil.md#add-centrifugal-and-acceleration-loads),
+clamp reactions, spanwise sections and [3D fields](viewer.md#inspect-combined-blade-loads).
+The [DF-01 records](../validation/README.md) include nine solid load cases
+in reduced form. All nine close numerically. The main blades exceed the
+linear motion screen. Keep their original load cases for comparison with
+rotating, geometrically nonlinear solutions.
+
 ## Next engineering checks
 
 1. Measure the two common outer DF-01 tail sections. Start with the
@@ -104,7 +111,10 @@ clamps and demonstration material properties.
    static and high advance-ratio points and confirm the production revision.
 5. Measure the actual KATANA profiles at 47% and 81% span. Investigate
    predicted tip reversal and mesh sensitivity before accepting FPV results.
-6. Check blade torsional rigidity, grip rotation and bending against
+6. Measure individual blade mass and center of mass, root restraint and
+   spanwise stiffness. Compare the fixed-load screen with a rotating
+   nonlinear analysis including centrifugal stiffening. Confirm equilibrium
+   and convergence under mesh refinement. Check grip rotation and bending against
    measured loads, coupon constants and deflections. Compare the layered
    beam with independent three-dimensional composite analysis.
 7. Compare schedules against measured power, transient torque and actuator
