@@ -43,6 +43,8 @@ collective. Check the reason for each withheld point before transferring
 loads to the corresponding ANVIL blade meshes. The [blade root report](docs/anvil.md#add-centrifugal-and-acceleration-loads)
 separates aerodynamic and inertial loads and checks the complete rotor at the shaft.
 
+Evaluate [centrifugal stiffening with finite rotations](docs/rotating.md)
+at the same strip loads with and without rotation.
 Inspect [combined blade loads in 3D](docs/viewer.md#inspect-combined-blade-loads)
 or review reactions and spanwise section loads in CSV. Both DF-01 main
 blade screens require nonlinear follow-up. See the [main audit](docs/main-audit.md)
