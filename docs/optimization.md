@@ -63,6 +63,42 @@ power after the 0.5% allowance was 45.72 W at 4.5 m/s and 1.25 kg/m³.
 Only 0.040 N separates the prediction from the thrust requirement. The
 generic section model and assumed allowances need independent checks.
 
+## Schedule RPM and collective
+
+Choose **Schedule RPM and collective** to minimize steady shaft energy on one
+rotor. Enter all conditions in sequence. The first row is the start of the
+schedule. Include axial speed, density, minimum thrust and dwell time in seconds.
+The rotor can change both pitch and speed between points.
+
+```sh
+python -m vortex.schedule examples/propeller.json examples/schedule.json --out results/schedule
+```
+
+At each of up to 24 conditions Vortex tries each candidate RPM. It trims
+collective within the given absolute limits. The lower edge of the thrust
+window before allowances is (required + absolute allowance) divided by
+(1 − fractional allowance). The trim targets the midpoint of the window
+of width `tolerance_N`. Standard power, torque, tip Mach, convergence and
+section checks still apply. Specify additive allowances in `thrust_N` and
+`power_W` at plan level and relative allowances in `thrust_pct` and
+`power_pct`. Inside each condition `thrust_N` is the required thrust.
+
+Each trim costs up to 20 steady solutions. The search allows at most 16
+speeds and 96 speed/condition combinations. For each eligible point, the
+algorithm keeps the least cumulative upper energy of the paths reaching it,
+subject to `max_pitch_step_deg` and `max_rpm_step` between successive rows.
+Omit either limit to leave that transition unrestricted. It minimizes the
+sum of upper power times duration over the discrete paths. No initial
+setting, return leg, motor loss, acceleration energy or rate transient is
+assumed. Step limits are changes between commands, independent of dwell time.
+
+If a finer grid is requested, the selected RPM sequence is re-trimmed there
+and all limits are checked again. A failed trim or disconnected path withholds
+the schedule. The finer grid does not re-rank all possible paths. Inspect
+trials.csv for each rejection, schedule.json for both passes and controls.csv
+for the accepted settings. In the workbench, **Load** restores a single
+selected condition for a new solve.
+
 ## Decision rules
 
 The optimizer minimizes total shaft power subject to the limits, using the worst upper bound for an envelope. Starting with the original case, it tests positive and negative coordinate moves at half of each allowed span. It adopts the best improving move, or halves the step if none improves. The search stops when it reaches the budget or the next step drops below 1/128 of the span. It skips duplicates and records invalid inputs. While searching for a feasible point it minimizes summed relative limit violations at the worst condition. It applies the [operating study](studies.md) checks, including convergence, powered operation, reversed disk flow, polar bounds and confidence.

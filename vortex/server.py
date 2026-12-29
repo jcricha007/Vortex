@@ -24,6 +24,7 @@ ASSETS = {
     "/measure.js": ("text/javascript", ROOT / "ui" / "measure.js"),
     "/flight.js": ("text/javascript", ROOT / "ui" / "flight.js"),
     "/optimize.js": ("text/javascript", ROOT / "ui" / "optimize.js"),
+    "/schedule.js": ("text/javascript", ROOT / "ui" / "schedule.js"),
     "/spectrum.js": ("text/javascript", ROOT / "ui" / "spectrum.js"),
     "/hover.json": ("application/json", ROOT.parent / "examples" / "hover.json"),
     "/coaxial.json": ("application/json", ROOT.parent / "examples" / "coaxial.json"),
@@ -71,7 +72,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         if self.path not in ("/solve", "/wake", "/stations", "/pyhyp", "/validate", "/polar",
                              "/geometry", "/trim", "/study", "/study-point", "/study-plan", "/measure",
-                             "/airfoil", "/katana", "/flight", "/optimize", "/prop-geometry"):
+                             "/airfoil", "/katana", "/flight", "/optimize", "/prop-geometry", "/schedule"):
             return self.send_error(404)
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -134,7 +135,7 @@ class Handler(BaseHTTPRequestHandler):
                                       archive=base64.b64encode(bundle(files)).decode("ascii"))
                 finally:
                     ACTIVE.release()
-            wrapped = self.path in ("/trim","/study","/study-point","/study-plan","/measure","/flight","/optimize")
+            wrapped = self.path in ("/trim","/study","/study-point","/study-plan","/measure","/flight","/optimize","/schedule")
             if wrapped and not isinstance(data, dict):
                 raise ValueError("Expected a case and settings")
             case = Case.parse(data.get("case") if wrapped else data)
@@ -154,6 +155,11 @@ class Handler(BaseHTTPRequestHandler):
             if not ACTIVE.acquire(blocking=False):
                 return self.event(error="A solve is in progress. Retry after it finishes.")
             try:
+                if self.path == "/schedule":
+                    from .schedule import schedule,table
+                    report = schedule(case,data.get("plan"),emit=self.event)
+                    return self.event(report=report,csv=table(report["rows"]+report["verification"]),
+                                      controls=table(report["selected"]) if report["selected"] else None)
                 if self.path == "/optimize":
                     from .optimize import optimize
                     from .output import csv_text

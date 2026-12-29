@@ -270,6 +270,29 @@
               </div>
               <button type="button" id="optRun" class="wide">Search designs</button>
             </details>
+            <details id="scheduleSetup">
+              <summary>Schedule RPM and collective</summary>
+              <p>Find the lowest shaft energy over ordered steady conditions for a single rotor. Use the full list below, including the first condition.</p>
+              <label class="wide">Axial m/s, density kg/m³, thrust N, seconds
+                <textarea id="schedulePoints" rows="4" placeholder="4.5, 1.25, 3.8, 30&#10;5, 1.225, 3.8, 90"></textarea>
+              </label>
+              <label class="wide">Candidate speeds · rpm<input type="text" id="scheduleRPM" placeholder="4550, 4800, 5050"></label>
+              <div class="pair">
+                <label>Min collective · °<input id="schLow" type="number" step="any" value="-2"></label>
+                <label>Max collective · °<input id="schHigh" type="number" step="any" value="2"></label>
+                <label>Thrust tolerance · N<input id="schTol" type="number" min="0" step="any" value="0.005"></label>
+                <label>Verify · cells/R<input id="schGrid" type="number" min="9" max="40" placeholder="Optional"></label>
+                <label>Max step · rpm<input id="schRPMstep" type="number" min="0" step="any"></label>
+                <label>Max pitch step · °<input id="schStep" type="number" min="0" step="any"></label>
+                <label>Max power · W<input id="schPower" type="number" min="0" step="any"></label>
+                <label>Max |Q| · N m<input id="schTorque" type="number" min="0" step="any"></label>
+                <label>Max tip Mach<input id="schMach" type="number" min="0" step="any"></label>
+                <label>Power allowance · %<input id="schPct" type="number" min="0" step="any" value="0"></label>
+                <label>Thrust allowance · %<input id="schThrust" type="number" min="0" step="any" value="0"></label>
+              </div>
+              <p>Pitch is trimmed at every speed. Step limits apply between rows. Energy excludes transitions and motor losses.</p>
+              <button type="button" class="wide" id="scheduleRun">Find control schedule</button>
+            </details>
             <details id="studySetup">
               <summary>Operating study</summary>
               <p>Enter comma-separated values. Every combination will run on this computer.</p>
@@ -355,6 +378,17 @@
       <div class="numbers" id="numbers"></div>
       <div id="stageInfo"></div>
       <div id="passage"></div>
+      <section class="panel" id="schedulePanel" hidden>
+        <div class="paneltop row"><h2>Control schedule</h2>
+          <button id="scheduleCSV" disabled>Controls CSV</button><button id="scheduleTrials" disabled>Trials CSV</button>
+          <button id="scheduleJSON" disabled>Save report</button><button class="link" id="scheduleClose">Close</button>
+        </div>
+        <div class="foot" id="scheduleStatus" role="status"></div>
+        <div class="studyScroll"><table><thead><tr>
+          <th>Point</th><th>m/s</th><th>kg/m³</th><th>s</th><th>rpm</th><th>Pitch °</th>
+          <th>Lower N</th><th>Upper W</th><th>Upper Wh</th><th>Action</th>
+        </tr></thead><tbody id="scheduleRows"></tbody></table></div>
+      </section>
       <section class="panel" id="optimization" hidden>
         <div class="paneltop row"><h2>Rotor optimization</h2>
           <button id="optUse" disabled>Load selected case</button>
