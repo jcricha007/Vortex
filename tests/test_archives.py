@@ -9,11 +9,27 @@ from tools.check_refinement import ARCHIVE,check_interaction,check_rotors,check_
 from tools.check_envelope import ARCHIVE as ENVELOPE,check_stages,check_transfer,check_flags
 from tools.check_loading import ARCHIVE as LOADING,check_static,check_blade
 from tools.check_rotating import ARCHIVE as ROTATING,check_mesh,check_coupled
+from tools.check_engineering import ARCHIVE as ENGINEERING,check_orders,check_contact,check_history
 
 
 class ArchiveTests(unittest.TestCase):
     def test_inventory_and_results(self):
         validate()
+
+    def test_changed_crossing_contact_and_transient(self):
+        with zipfile.ZipFile(FOLDER/ENGINEERING) as z:
+            doc = json.loads(z.read("Swept/study.json"))
+        d = doc["dynamics"][1]
+        d["crossings"][0]["rpm"] += 1.
+        with self.assertRaises(ValueError):
+            check_orders(d)
+        c = doc["preload"][0]
+        c["bearing_force_N"][0] += 3
+        with self.assertRaises(ValueError):
+            check_contact(c)
+        doc["transients"][1]["status"] = "screen"
+        with self.assertRaises(ValueError):
+            check_history(doc["transients"])
 
     def test_rotating_stale_comparison_and_load(self):
         with zipfile.ZipFile(FOLDER/ROTATING) as z, zipfile.ZipFile(FOLDER/LOADING) as earlier:

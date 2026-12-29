@@ -1,6 +1,6 @@
 # Vortex
 
-**Rotor CFD for hover and axial flight** · 0.5.15 engineering preview
+**Rotor CFD for hover and axial flight** · 0.5.16 engineering preview
 
 Vortex solves the axisymmetric incompressible flow around one rotor or a coaxial pair.
 Blade elements apply thrust and torque to the grid, and the local flow feeds
@@ -10,6 +10,11 @@ inspect the mean wake, and identify cases worth a blade-resolved run.
 Choose **Workflow** in the workbench to see the active rotor, data sources
 and appropriate analysis paths. The [workflow map](docs/workflow.md)
 explains where KATANA, the Vortex solvers, ANVIL and OpenFOAM fit together.
+
+The [blade engineering guide](docs/engineering.md) covers nonlinear 3D solids,
+ply stress and joint contact, Campbell diagrams and variable-speed blade
+response. The [four DF-01 comparisons](validation/README.md) are numerical
+screens with illustrative material, preload and operating inputs.
 
 Enable **Track tip vortices** to compute a time history of each blade's loads
 and inspect the modeled trajectories. Try **Counter-rotating hover** for
