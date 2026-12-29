@@ -98,6 +98,41 @@ an acquisition margin down to about Re 1,524. The importer accepts measurements
 there when supplied. Using an unrelated airfoil or extending the endpoints
 would conceal the missing data.
 
+## Low-Reynolds interpolation check
+
+Select **Inverse square root of Re** before importing a measured sweep in
+the workbench. Compare the reported errors with standard log Re on the same
+withheld sweeps. Log Re stays the default. The alternative blends both Cl
+and Cd in proportion to the change in 1/√Re. This is a testable interpolation
+assumption. It does not predict transition or infer a new section shape.
+
+```sh
+python -m vortex.airfoil --measured MH32.DRG --re-law inverse-sqrt --out results/mh32-check
+python -m vortex.sectionstudy results/fpv results/run3000 --data filled.csv --kind measured --source "Tunnel series" --re-law inverse-sqrt --out results/sections
+```
+
+Each interval has eight log-spaced subintervals. The saved grid and the
+withheld check both use this approximation to preserve interchange with
+standard polar readers. Only `measured_reynolds` or `station_test_levels`
+identify test levels. No extrapolation is added. Supply a complete measured
+set for each KATANA profile. The common range must cover all operating points.
+
+| Clean UIUC sweep | Held-out samples | Cl MAE, log → inverse square root | Cd MAE, log → inverse square root |
+| --- | ---: | ---: | ---: |
+| MH32 | 20 | 0.01537 → 0.01534 | 0.001263 → 0.001221 |
+| S5010 | 19 | 0.01822 → 0.01716 | 0.002377 → 0.001880 |
+| E387 | 65 | 0.00718 → 0.00596 | 0.000747 → 0.000567 |
+
+These profiles informed the interpolation choice. Their lowest test Re
+is 59,500. None establishes accuracy at the much lower FPV Reynolds numbers.
+
+Vortex precomputes the span interpolation for fixed disk strips on
+Mach-independent grids. The 3,000 rpm FPV case gave the same power and
+thrust to roundoff in 5,740 steps. Median time for 2,000 load evaluations
+over eight alternating trials fell from 0.324 to 0.148 s on one workstation.
+The speedup applies to the lookup and force calculation. Reversed flow
+still disqualifies this case.
+
 ## KATANA station measurements
 
 First export with `vortex.katana --cad` and solve one or more steady runs

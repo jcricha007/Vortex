@@ -110,8 +110,9 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Expected polar CSV text and source")
                 if data["text"].lstrip("\ufeff \r\n\t").lower().startswith(("airfoil:","reynolds,")):
                     from .experimental import measured
-                    result = measured(data["text"], data.get("source"))
+                    result = measured(data["text"], data.get("source"), data.get("re_law","log"))
                     return self.event(grid=result["grid"], holdouts=result["holdouts"],
+                                      log_holdouts=result["log_holdouts"], interpolation=result["interpolation"],
                                       common_alpha_deg=result["common_alpha_deg"])
                 return self.event(grid=read_grid(data["text"], data.get("source")))
             if self.path in ("/stations", "/pyhyp"):

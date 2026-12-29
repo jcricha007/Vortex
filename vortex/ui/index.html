@@ -205,6 +205,12 @@
             <details>
               <summary>Fluid &amp; section model</summary>
               <label class="wide">Domain scale <span>1 to 2</span><input id="domain_scale" type="number" step="any" min="1" max="2" required></label>
+              <label class="wide">Measured sweep interpolation
+                <select id="measuredLaw">
+                  <option value="log">Log Reynolds number</option>
+                  <option value="inverse-sqrt">Inverse square root of Re</option>
+                </select>
+              </label>
               <button id="readGrid" type="button" class="link">Import polar CSV, JSON or DRG</button>
               <input id="gridFile" type="file" accept=".csv,.json,.drg,.txt" hidden>
               <details id="foilSetup">

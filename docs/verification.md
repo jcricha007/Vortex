@@ -156,6 +156,24 @@ The result supports testing section camber first. Residual bias and the actual
 section polars remain open. The baseline stays available in comparison.json.
 The BEMT columns in the CSV omit invalid or limited annular totals.
 
+## Reynolds-dependent APC hypothesis
+
+To test the assumed airfoils with Reynolds-dependent lift and drag, use the
+same source files as the campaign below and the optional NeuralFoil package.
+
+```sh
+python -m vortex.viscous uiuc e63.dat clarky.dat --out results/viscous.json
+python -m vortex.propbench --case results/viscous.json uiuc/apcsf_10x4.7_static_kt0835.txt --out results/static
+```
+
+This assigns E63 to the inner 70% of radius, Clark Y from 95% outward
+and blends their coefficients in between. The medium model supplies
+coefficients, with the lower confidence from medium and small. Using
+NeuralFoil 0.4.9 and Ncrit 9, all 16 static cases passed the numerical
+screens but underestimated both CT and CP. The mean biases were −0.03247
+and −0.01326. Keep this model as a sensitivity check. Passing the
+numerical screens does not establish the airfoil assignment or accuracy.
+
 ## Reproduce all eight APC tables
 
 Save the [UIUC Volume 1](https://m-selig.ae.illinois.edu/props/volume-1/propDB-volume-1.html)

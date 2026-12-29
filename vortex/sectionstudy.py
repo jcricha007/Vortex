@@ -111,7 +111,9 @@ def template(request):
                      for reynolds in request["requested_Re"] for a in request["requested_alpha_deg"]])
 
 
-def compile_grid(request,text,kind,source):
+def compile_grid(request,text,kind,source,law="log"):
+    if law != "log" and kind != "measured":
+        raise ValueError("Use inverse-sqrt only with measured station sweeps")
     if kind not in ("measured","computed") or not isinstance(source,str) or not 1<=len(source.strip())<=120:
         raise ValueError("Identify measured or computed data and supply a source of 1–120 characters")
     if len(text)>8_000_000:
@@ -136,7 +138,7 @@ def compile_grid(request,text,kind,source):
             raise ValueError(f"Missing profile at station {s['index']}")
         buf = io.StringIO()
         csv.writer(buf).writerows([COLUMNS[2:],*group])
-        curves = measured(buf.getvalue(),source)
+        curves = measured(buf.getvalue(),source,law)
         sweeps.append(curves)
     re_lo = max(p["reynolds"][0] for p in sweeps)
     re_hi = min(p["reynolds"][-1] for p in sweeps)
@@ -160,7 +162,11 @@ def compile_grid(request,text,kind,source):
                     for re,a,l,d in zip(re_values.flat,a_values.flat,cl.flat,cd.flat))
     digest = hashlib.sha256(text.encode()).hexdigest()
     label = f"{kind.title()} | {source} | geometry {request['geometry_hash']} | input {digest}"
+    if law != "log":
+        label += " | inverse-sqrt Re"
     return _result(rows,label,stations,data_kind=kind,source=source,input_sha256=digest,
+                   interpolation=law,station_test_levels=[p["measured_reynolds"] for p in sweeps],
+                   station_log_holdouts=[p["log_holdouts"] for p in sweeps],
                    station_holdouts=[p["holdouts"] for p in sweeps],
                    scope="Common Reynolds and incidence overlap. Constant across Mach.")
 
@@ -172,17 +178,18 @@ def main():
     p.add_argument("--data",type=Path)
     p.add_argument("--kind",choices=["computed","measured"])
     p.add_argument("--source")
+    p.add_argument("--re-law",choices=("log","inverse-sqrt"),default="log")
     p.add_argument("--out",type=Path,required=True)
     args = p.parse_args()
     try:
         case,request = plan(args.katana,args.runs)
         result = None
         if args.data:
-            result = compile_grid(request,args.data.read_bytes().decode("utf-8-sig"),args.kind,args.source)
+            result = compile_grid(request,args.data.read_bytes().decode("utf-8-sig"),args.kind,args.source,args.re_law)
             notes = [n for n in case.source_notes if not n.startswith("Generic section model.")]
             case = replace(case,polar=None,zero_lift_deg=None,polar_grid=result["grid"],
                            source_notes=notes+["Station polar input "+result["input_sha256"]])
-        elif args.kind or args.source:
+        elif args.kind or args.source or args.re_law!="log":
             raise ValueError("Supply --data with its kind and source")
         shapes = [coordinates(args.katana,s) for s in request["sections"]]
         args.out.mkdir(parents=True)

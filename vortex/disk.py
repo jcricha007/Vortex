@@ -1,7 +1,7 @@
 """Azimuthally averaged blade forces, evaluated on the projected velocity field."""
 import numpy as np
 
-from .polars import Sections
+from .polars import Sections, StripLookup
 
 
 class Disk:
@@ -19,6 +19,12 @@ class Disk:
         self.chord = np.interp(mid, span, chord)
         self.pitch = np.deg2rad(np.interp(mid, span, twist) + case.collective_deg)
         self.sections = Sections(case)
+        grid = self.sections.grid
+        self.lookup = None
+        # Avoid expanding large span-dependent tables for very fine grids.
+        if grid and len(grid.axes[2]) == 1 and (
+                len(grid.axes[0]) == 1 or len(mid)*grid.values[0].nbytes <= 4*1024**2):
+            self.lookup = StripLookup(grid, self.r / case.radius_m)
 
     def loads(self, axial, swirl, pitch_offset=0.):
         """Active annuli, optional azimuth pitch offset in radians. Totals over all blades per ring."""
@@ -29,8 +35,13 @@ class Disk:
         alpha = pitch - phi
         a_deg = np.rad2deg(alpha)
         speed_sq = tangential**2 + axial**2
-        cl, cd, limited, confidence = self.sections.evaluate(
-            self.r / c.radius_m, self.chord, np.sqrt(speed_sq), alpha)
+        speed = np.sqrt(speed_sq)
+        reynolds = self.chord * speed / c.viscosity_m2_s
+        if self.lookup is None:
+            cl, cd, limited, confidence = self.sections.evaluate(
+                self.r / c.radius_m, self.chord, speed, alpha)
+        else:
+            cl, cd, limited, confidence = self.lookup.evaluate(reynolds, a_deg)
         # Prandtl-type finite-blade taper on the distributed force. The zero
         # inflow limit is unity at every annulus midpoint inside the tip.
         f = c.blade_count * (c.radius_m - self.r) / (2 * self.r * np.maximum(abs(np.sin(phi)), 1e-9))
@@ -42,8 +53,7 @@ class Disk:
             "r_over_R": self.r / c.radius_m, "dr_m": self.dr, "chord_m": self.chord,
             "pitch_deg": np.rad2deg(pitch), "alpha_deg": a_deg,
             "axial_m_s": axial, "swirl_m_s": swirl,
-            "Re": self.chord * np.sqrt(speed_sq) / c.viscosity_m2_s,
-            "mach": np.sqrt(speed_sq) / c.speed_of_sound_m_s,
+            "Re": reynolds, "mach": speed / c.speed_of_sound_m_s,
             "Cl": cl, "Cd": cd, "tip_factor": tip, "polar_limited": limited,
             "polar_confidence": confidence,
             "dT_N": thrust, "dQ_Nm": torque, "dT_dr_N_m": thrust / self.dr,

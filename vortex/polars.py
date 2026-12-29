@@ -77,6 +77,46 @@ class PolarGrid:
         return out[..., 0], out[..., 1], limited, confidence
 
 
+def _interval(axis, x):
+    j = np.searchsorted(axis, x).clip(1, len(axis)-1) - 1
+    weight = ((x-axis[j])/(axis[j+1]-axis[j])).clip(0., 1.)
+    return j, weight[..., None], (x < axis[0]) | (x > axis[-1])
+
+
+class StripLookup:
+    """Pre-interpolate fixed annulus radii for a Mach-independent polar.
+
+    The last query dimension is always the annulus. Leading dimensions may
+    include blades or azimuths. Preserve clamping and confidence on every call.
+    """
+    def __init__(self, grid, span):
+        radial, self.re, _, self.angle = grid.axes
+        self.indices = np.arange(len(span))
+        table = grid.values[:, :, 0]
+        if len(radial) == 1:
+            self.table = np.broadcast_to(table, (len(span), *table.shape[1:]))
+            self.outside = False
+        else:
+            i, fraction, self.outside = _interval(radial, span)
+            w = fraction[:, None, None, :]
+            self.table = table[i]*(1-w) + table[i+1]*w
+
+    def evaluate(self, reynolds, alpha_deg):
+        j, a, clipped = _interval(self.angle, alpha_deg)
+        clipped = clipped | self.outside
+        r, table = self.indices, self.table
+        if len(self.re) == 1:
+            out = (1-a)*table[r, 0, j] + a*table[r, 0, j+1]
+        else:
+            i, w, outside = _interval(self.re, np.log(np.maximum(reynolds, 1e-20)))
+            clipped = clipped | outside
+            left = (1-a)*table[r, i, j] + a*table[r, i, j+1]
+            right = (1-a)*table[r, i+1, j] + a*table[r, i+1, j+1]
+            out = (1-w)*left + w*right
+        q = out[..., 2] if out.shape[-1] == 3 else np.full(clipped.shape, -1.)
+        return out[..., 0], out[..., 1], clipped, q
+
+
 class Sections:
     def __init__(self, case):
         self.case = case
