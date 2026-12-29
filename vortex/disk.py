@@ -1,6 +1,8 @@
 """Azimuthally averaged blade forces, evaluated on the projected velocity field."""
 import numpy as np
 
+from .polars import Sections
+
 
 class Disk:
     def __init__(self, case):
@@ -16,7 +18,7 @@ class Disk:
         self.dr = (hi - lo)[self.active] * case.radius_m
         self.chord = np.interp(mid, span, chord)
         self.pitch = np.deg2rad(np.interp(mid, span, twist) + case.collective_deg)
-        self.polar = None if case.polar is None else np.asarray(case.polar).T
+        self.sections = Sections(case)
 
     def loads(self, axial, swirl):
         """Input arrays correspond to active annuli. Return totals over all blades per ring."""
@@ -25,16 +27,9 @@ class Disk:
         phi = np.arctan2(axial, tangential)
         alpha = self.pitch - phi
         a_deg = np.rad2deg(alpha)
-        if self.polar is None:
-            cl = np.clip(2 * np.pi * alpha, -1.2, 1.2)
-            cd = 0.012 + 0.018 * cl**2
-            limited = np.abs(2 * np.pi * alpha) > 1.2
-        else:
-            angles, lift, drag = self.polar
-            cl = np.interp(a_deg, angles, lift)
-            cd = np.interp(a_deg, angles, drag)
-            limited = (a_deg < angles[0]) | (a_deg > angles[-1])
         speed_sq = tangential**2 + axial**2
+        cl, cd, limited, confidence = self.sections.evaluate(
+            self.r / c.radius_m, self.chord, np.sqrt(speed_sq), alpha)
         # Prandtl-type finite-blade taper on the distributed force. The zero
         # inflow limit is unity at every annulus midpoint inside the tip.
         f = c.blade_count * (c.radius_m - self.r) / (2 * self.r * np.maximum(abs(np.sin(phi)), 1e-9))
@@ -49,5 +44,6 @@ class Disk:
             "Re": self.chord * np.sqrt(speed_sq) / c.viscosity_m2_s,
             "mach": np.sqrt(speed_sq) / c.speed_of_sound_m_s,
             "Cl": cl, "Cd": cd, "tip_factor": tip, "polar_limited": limited,
+            "polar_confidence": confidence,
             "dT_N": thrust, "dQ_Nm": torque, "dT_dr_N_m": thrust / self.dr,
         }

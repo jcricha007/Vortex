@@ -45,13 +45,23 @@ def records(result):
         "version": __version__, "model": "axisymmetric blade-element actuator disk",
         "summary": result["summary"], "warnings": result["warnings"],
     }
-    return {
+    files = {
         "case.json": json.dumps(result["case"], allow_nan=False, indent=2) + "\n",
+        "bemt.json": json.dumps(result["reference"], allow_nan=False, indent=2) + "\n",
         "summary.json": json.dumps(report, allow_nan=False, indent=2) + "\n",
         "rings.csv": csv_text(rows),
         "history.csv": csv_text(result["history"]),
         "field.vtk": vtk(result["field"]),
     }
+    c = result["case"]
+    if not c["polar"] and not c["polar_grid"]:
+        files["ccblade.csv"] = csv_text([{
+            "radius_m": c["radius_m"], "root_m": c["radius_m"]*result["summary"]["active_root_fraction"],
+            "blades": c["blade_count"], "r_m": row["r_over_R"]*c["radius_m"],
+            "chord_m": row["chord_m"], "pitch_deg": row["pitch_deg"],
+            "omega_rad_s": c["rpm"]*np.pi/30, "rho": c["density_kg_m3"], "axial_m_s": c["axial_m_s"],
+        } for row in rows])
+    return files
 
 
 def archive(result):

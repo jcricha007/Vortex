@@ -10,6 +10,7 @@ from pathlib import Path
 from .case import Case, katana_sections, pyhyp_planform
 from .output import archive
 from .solver import Run
+from .polars import read_grid
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = {
@@ -21,7 +22,7 @@ ASSETS = {
     "/propeller.json": ("application/json", ROOT.parent / "examples" / "propeller.json"),
 }
 ACTIVE = threading.Lock()
-LIMIT = 512 * 1024
+LIMIT = 6 * 1024 * 1024
 ERRORS = (ValueError, ArithmeticError, csv.Error, RecursionError)
 
 
@@ -60,7 +61,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.send_error(403)
-        if self.path not in ("/solve", "/stations", "/pyhyp", "/validate"):
+        if self.path not in ("/solve", "/stations", "/pyhyp", "/validate", "/polar"):
             return self.send_error(404)
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -72,6 +73,10 @@ class Handler(BaseHTTPRequestHandler):
         self.start("application/x-ndjson")
         try:
             data = json.loads(body)
+            if self.path == "/polar":
+                if not isinstance(data, dict) or not isinstance(data.get("text"), str):
+                    raise ValueError("Expected polar CSV text and source")
+                return self.event(grid=read_grid(data["text"], data.get("source")))
             if self.path in ("/stations", "/pyhyp"):
                 if not isinstance(data, str):
                     raise ValueError("Expected geometry text")

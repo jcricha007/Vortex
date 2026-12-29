@@ -13,6 +13,7 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 from .case import Case, katana_sections, pyhyp_planform
 from .output import csv_text, records
 from .solver import Run
+from .polars import read_grid
 
 
 def parser():
@@ -35,6 +36,8 @@ def parser():
     run.add_argument("--collective", type=float, nargs="+", help="degrees")
     run.add_argument("--cells", type=int, nargs="+", help="cells per radius")
     run.add_argument("--max-steps", type=int)
+    run.add_argument("--polar-grid", type=Path, help="KATANA or NeuralFoil grid CSV")
+    run.add_argument("--domain", type=float, nargs="+", help="domain scale, 1 to 2")
     return p
 
 
@@ -57,10 +60,15 @@ def cases(args):
         base["axial_m_s"] = args.inflow
     if args.max_steps is not None:
         base["max_steps"] = args.max_steps
+    if args.polar_grid:
+        path = args.polar_grid
+        sidecar = path.with_suffix(".source.txt")
+        source = sidecar.read_text(encoding="utf-8").strip() if sidecar.is_file() else path.name
+        base.update(polar=None, polar_grid=read_grid(path.read_text(encoding="utf-8-sig"), source))
     points = itertools.product(args.rpm or [case.rpm], args.collective or [base["collective_deg"]],
-                               args.cells or [case.cells_per_radius])
-    return [Case.parse(dict(base, rpm=rpm, collective_deg=pitch, cells_per_radius=n))
-            for rpm, pitch, n in points]
+                               args.cells or [case.cells_per_radius], args.domain or [case.domain_scale])
+    return [Case.parse(dict(base, rpm=rpm, collective_deg=pitch, cells_per_radius=n, domain_scale=scale))
+            for rpm, pitch, n, scale in points]
 
 
 def run_cases(args):
@@ -81,7 +89,9 @@ def run_cases(args):
         for note in result["warnings"]:
             print("  *", note)
         rows.append({"point": i, "rpm": case.rpm, "collective_deg": case.collective_deg,
-                     "cells_per_radius": case.cells_per_radius, **s})
+                     "cells_per_radius": case.cells_per_radius, "domain_scale": case.domain_scale,
+                     "bemt_thrust_N": result["reference"]["thrust_N"],
+                     "bemt_torque_Nm": result["reference"]["torque_Nm"], **s})
         if len(plan) > 1:
             (args.out / "sweep.csv").write_text(csv_text(rows), encoding="utf-8", newline="\n")
     return 0 if all(row["converged"] for row in rows) else 2

@@ -5,6 +5,7 @@ import numpy as np
 
 from .disk import Disk
 from .grid import Grid
+from .reference import bemt
 
 
 def totals(case, loads):
@@ -30,10 +31,13 @@ def diagnostics(case, loads, summary):
     notes = list(case.source_notes)
     if case.root_cutout > case.sections[0][0]:
         notes.append(f"Stations retained. Aerodynamic loading starts at r/R = {case.root:.4g}.")
-    if case.polar is None:
+    if case.polar is None and case.polar_grid is None:
         notes.append("Generic section model. No measured airfoil polar or Reynolds correction.")
     if loads["polar_limited"].any():
         notes.append("Lift capped or tabulated polar bounds reached. Loads are unreliable.")
+    confidence = loads["polar_confidence"]
+    if ((confidence >= 0) & (confidence < 0.8)).any():
+        notes.append("Section polar confidence below 0.8. Check the source data.")
     if max(case.tip_mach, loads["mach"].max()) > 0.3:
         notes.append("Mach exceeds 0.3. Compressibility is omitted.")
     if loads["Re"].min() < 100000:
@@ -150,6 +154,7 @@ class Run:
         })
         return {
             "case": c.data(), "summary": summary, "warnings": diagnostics(c, loads, summary),
+            "reference": bemt(c),
             "history": self.history, "rings": {k: v.tolist() for k, v in loads.items()},
             "field": {
                 "r_m": g.r[:, 0].tolist(), "z_m": g.z.tolist(),
