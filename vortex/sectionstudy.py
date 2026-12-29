@@ -20,11 +20,26 @@ from .polars import PolarGrid
 COLUMNS = ["station","profile_sha256","reynolds","alpha_deg","cl","cd"]
 
 
+def stations(katana,first,receipt):
+    """Link unposed profile identities to the checked radial projection."""
+    sections = profiles(katana/"cad")
+    if len(sections)!=len(first.sections):
+        raise ValueError("KATANA profile count differs from the blade stations")
+    offset = receipt["root_offset_mm"]*.001/first.radius_m
+    for index,s in enumerate(sections):
+        s.update(index=index,span=s["radius"],radius=offset+(1-offset)*s["radius"])
+        s["chord_mm"] = first.sections[index][1]*1000
+    axis = np.array([s["radius"] for s in sections])
+    if np.any(np.diff(axis)<=0) or not np.allclose(
+            axis,np.asarray(first.sections)[:,0],atol=1e-10,rtol=0):
+        raise ValueError("Section radii must match the projected KATANA geometry")
+    return sections
+
+
 def plan(katana,runs):
     """Use the operating envelope of the solver queries, including all active strips."""
     if not 1<=len(runs)<=32:
         raise ValueError("Use one to 32 steady runs")
-    sections = profiles(katana/"cad")
     samples, conditions = [], []
     for i,folder in enumerate(runs):
         case,_,_,meta = read_run(folder)
@@ -41,16 +56,8 @@ def plan(katana,runs):
                 if not all(map(math.isfinite,row.values())) or row["Re"]<1:
                     raise ValueError("Invalid operating sample")
                 samples.append(dict(run=i,**row))
-    if len(sections)!=len(first.sections):
-        raise ValueError("KATANA profile count differs from the blade stations")
-    offset = receipt["root_offset_mm"]*.001/first.radius_m
-    for index,s in enumerate(sections):
-        s.update(index=index,span=s["radius"],radius=offset+(1-offset)*s["radius"])
-        s["chord_mm"] = first.sections[index][1]*1000
+    sections = stations(katana,first,receipt)
     axis = np.array([s["radius"] for s in sections])
-    if np.any(np.diff(axis)<=0) or not np.allclose(
-            axis,np.asarray(first.sections)[:,0],atol=1e-10,rtol=0):
-        raise ValueError("Section radii must match the projected KATANA geometry")
     weights = np.zeros((len(samples),len(axis)))
     for i,row in enumerate(samples):
         x = row["r_over_R"]
