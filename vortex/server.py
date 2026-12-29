@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent
 ASSETS = {
     "/": ("text/html", ROOT / "ui" / "index.html"),
     "/style.css": ("text/css", ROOT / "ui" / "style.css"),
+    "/review.js": ("text/javascript", ROOT / "ui" / "review.js"),
     "/app.js": ("text/javascript", ROOT / "ui" / "app.js"),
     "/plots.js": ("text/javascript", ROOT / "ui" / "plots.js"),
     "/scene.js": ("text/javascript", ROOT / "ui" / "scene.js"),

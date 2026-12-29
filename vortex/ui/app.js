@@ -9,6 +9,7 @@ import {setupSchedule} from "./schedule.js";
 import {loadChart} from "./spectrum.js";
 
 const $ = id => document.getElementById(id);
+import {setupResults} from "./review.js";
 const scene=viewer();
 const plotSignal=loadChart();
 let polarGrid=null;
@@ -499,6 +500,7 @@ $("saveScene").onclick=()=>$("scene").toBlob(blob=>{
 $("stage").onchange=()=>{ $("cut").value=0; plotBlade(); };
 $("radial").onchange=$("cut").oninput=plotBlade;
 $("theme").onclick=()=>{ document.documentElement.classList.toggle("light"); plots(); };
+setupResults(()=>result,download);
 const workflow=$("workflow");
 $("workflowOpen").onclick=()=>{
   const pair=$("dual").checked;

@@ -20,6 +20,7 @@
       VORTEX <span>Rotor CFD</span>
     </div>
     <div class="actions">
+      <button id="reviewOpen" aria-haspopup="dialog">Results</button>
       <button id="workflowOpen" aria-haspopup="dialog">Workflow</button>
       <button id="open">Open case</button><input type="file" accept=".json" id="caseFile" hidden>
       <button id="save">Save case</button>
@@ -28,6 +29,40 @@
       <button id="theme" title="Switch theme" aria-label="Switch theme">◐</button>
     </div>
   </header>
+  <dialog id="resultsDesk" aria-labelledby="reviewTitle">
+    <div class="row">
+      <h2 id="reviewTitle">Compare results</h2>
+      <button id="reviewClose">Close</button>
+    </div>
+    <p>Pin up to four steady runs. A is the reference. Check the operating points before comparing power.</p>
+    <div class="row">
+      <button id="reviewPin">Pin active run</button>
+      <label>Load review or comparison <input id="reviewFile" type="file" accept=".json"></label>
+      <button id="reviewSave">Save comparison</button>
+    </div>
+    <p id="reviewEmpty">Pin a converged result or open a saved review. Use vortex.review to add matched ANVIL results.</p>
+    <div class="studyScroll"><table><thead><tr>
+      <th>Run</th><th>Case</th><th>R mm</th><th>Blades</th><th>RPM</th><th>Pitch °</th><th>Inlet m/s</th>
+      <th>Thrust N</th><th>Torque Nm</th><th>Power W</th><th>Δ W</th><th>Plot</th><th></th>
+    </tr></thead><tbody id="reviewRows"></tbody></table></div>
+    <div class="row">
+      <select id="reviewChannel" aria-label="Spanwise quantity">
+        <option value="dT_dr_N_m">Thrust per span · N/m</option><option value="chord_m">Chord · m</option>
+        <option value="pitch_deg">Pitch · °</option><option value="axial_m_s">Axial speed · m/s</option>
+        <option value="swirl_m_s">Swirl · m/s</option><option value="Re">Reynolds number</option>
+      </select>
+      <select id="reviewStage" aria-label="Stage"><option value="0">Rotor 1</option><option value="1">Rotor 2</option></select>
+    </div>
+    <canvas id="comparePlot" width="920" height="270" aria-label="Radial profiles by run"></canvas>
+    <div id="reviewTips" hidden>
+      <h3>Incremental tip motion · mm</h3>
+      <div class="studyScroll"><table><thead><tr>
+        <th>Run</th><th>Preload rpm</th><th>Solid axial</th><th>Beam axial</th><th>Solid tangent</th><th>Beam tangent</th>
+      </tr></thead><tbody id="tipComparison"></tbody></table></div>
+    </div>
+    <p>For pairs, the table shows combined loads and rotor 1 settings. The stage selector changes only the profile plot.</p>
+    <p role="status" id="reviewNote"></p>
+  </dialog>
   <dialog id="workflow" aria-labelledby="flowTitle">
     <div class="row"><h2 id="flowTitle">Rotor analysis workflow</h2>
       <button type="button" id="workflowClose" autofocus>Close</button>
