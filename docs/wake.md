@@ -15,6 +15,21 @@ Each newly shed segment contributes the exact finite-segment integral of a softe
 
 The history starts at the disk solution and builds up wake age. Reported means, peak-to-peak variation and drift use full primary turns, including when speeds differ. Extend the duration to cover the beat period for unequal speeds. The encounter frequency in each blade frame is the other blade count times the absolute signed speed difference divided by 2π. At equal co-rotation there is no periodic encounter. An isolated rotor's small last-turn variation comes from the finite wake startup.
 
+## Root histories and fatigue preparation
+
+Enable **Track tip vortices** and select a blade root channel in **Wake loads**. Axial shear and tangential shear use N. Flap and edge bending use N m. All four are air-on-blade reactions about the active aerodynamic root in the blade's rotating axes. The original blade thrust channels are forces on the air. At wake initialization the new channels match the steady [blade cuts](blade-loads.md), and the individual blade torques translated to the shaft add to the reaction on the rotor.
+
+Each run includes time histories in `loads-1.csv` and, for a pair, `loads-2.csv`. The run ZIP also includes `root-cycles.csv` with reversal times, load range, mean and cycle weight, and `root-fatigue.json` with summaries and sampling warnings. Rainflow counting uses the last half of the requested primary revolutions rounded down to whole turns. It includes both window endpoints so the elapsed time matches the spectral duration. The FFT excludes the first of these samples. Open residuals count as half cycles. The regression tests use the [published rainflow reversal example](https://www.mathworks.com/help/signal/ref/rainflow.html).
+
+For a range-based comparison, choose a load exponent and a reference count explicitly.
+
+```sh
+python -m vortex.wake examples/coaxial.json --steps-per-rev 72 --revs 6 --out results/pair
+python -m vortex.fatigue results/pair --slope 4 --cycles 1000 --out results/pair-ranges
+```
+
+The equivalent range is the m-th root of the sum of count times range to power m divided by the reference count. The example gave 12 counted cycles over the final three primary turns for lower blade 1 flap bending, with a maximum range of 24.15 N m. The exponent and count are illustrative. Compare equal exposure durations, check convergence and retain the warnings. No stress conversion, mean stress correction, S-N curve, structural dynamics or fatigue life is inferred.
+
 ## Load variation and shaft orders
 
 **Wake loads** plots the final half of the simulated turns, rounded down to whole primary revolutions. This excludes the initialization sample. Choose a rotor, a blade or the assembly. Use the probe slider or move the pointer over the chart to read a sample. **Time history** displays the signed load in that window. The dashed line is its mean. **Peak amplitude** displays the one-sided spectrum in Hz or multiples of R1 shaft frequency. Dashed frequency markers show the kinematic blade-passage and encounter rates.
