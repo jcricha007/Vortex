@@ -68,6 +68,9 @@ def records(result):
     if "wake" in result:
         from .wake import wake_files
         files.update(wake_files(result))
+    if "trim" in result:
+        files["trim.json"] = json.dumps(result["trim"], allow_nan=False, indent=2)+"\n"
+        files["trim.csv"] = csv_text(result["trim"]["trials"])
     return files
 
 

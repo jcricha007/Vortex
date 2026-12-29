@@ -45,7 +45,12 @@
               <label>Collective <span>°</span><input id="collective_deg" type="number" step="any" required></label>
               <label>Inflow <span>m/s</span><input id="axial_m_s" type="number" step="any" required></label>
               <label>Density <span>kg/m³</span><input id="density_kg_m3" type="number" step="any" required></label>
+              <label>Spin from +Z<select id="spin1">
+                <option value="1">CCW</option><option value="-1">CW</option>
+              </select></label>
+              <label>Phase <span>°</span><input id="phase1" type="number" min="-360" max="360" step="any" required></label>
             </div>
+            <p id="kinematics"></p>
           </section>
           <section>
             <div class="row">
@@ -71,23 +76,43 @@
           </section>
           <section>
             <label><input id="dual" type="checkbox"> Add a coaxial rotor</label>
-            <div id="second" hidden>
+            <fieldset id="second" hidden disabled>
               <div class="pair">
                 <label>Spacing <span>z/R</span><input type="number" step="any" min="0.15" max="3" id="gap"></label>
                 <label>Phase <span>°</span><input type="number" step="any" id="phase"></label>
-                <label>Speed <span>rpm</span><input type="number" step="any" id="rpm2"></label>
+                <label>Speed mode<select id="speedMode">
+                  <option value="linked">Match R1</option><option value="ratio">Ratio to R1</option>
+                  <option value="fixed">Fixed rpm</option>
+                </select></label>
+                <label><span id="speedLabel">Speed · rpm</span><input type="number" step="any" id="rpm2"></label>
+                <label>Blade count<input type="number" step="1" min="1" max="12" id="blades2" placeholder="Match R1"></label>
                 <label>Collective <span>°</span><input type="number" step="any" id="pitch2"></label>
               </div>
+              <label class="wide"><input id="matchPitch" type="checkbox"> Match primary collective</label>
               <label class="wide">Relative rotation<select id="spin">
                 <option value="-1">Counter-rotating</option><option value="1">Co-rotating</option>
               </select></label>
-              <p>Equal radii. Phase affects the unsteady wake only.</p>
-            </div>
+              <details>
+                <summary>Lower blade geometry</summary>
+                <label class="wide">Root cutout <span>r/R</span><input id="root2" type="number" step="any" placeholder="Match R1"></label>
+                <label class="wide">r/R, chord mm, twist °<textarea id="sections2" rows="4" spellcheck="false" placeholder="Blank inherits primary stations"></textarea></label>
+                <button class="link" type="button" id="copyStations">Copy primary stations</button>
+              </details>
+              <p id="pairInfo"></p>
+              <p>Both phases are absolute, measured from +X. Equal radii.</p>
+            </fieldset>
           </section>
           <section>
             <h2>Flow solver</h2>
             <label><input type="checkbox" id="filaments" checked> Track tip vortices</label>
-            <p>4 turns at 72 steps per turn. Requires a converged mean flow.</p>
+            <fieldset id="wakeConfig">
+              <div class="pair">
+                <label>Steps / turn<input id="wakeSteps" type="number" min="24" max="720" required></label>
+                <label>Turns<input id="wakeTurns" type="number" min="2" max="30" required></label>
+              </div>
+              <label class="wide">Vortex core <span>r/R</span><input id="core" type="number" step="any" min=".005" max=".2" required></label>
+              <p id="timing"></p>
+            </fieldset>
             <div class="pair">
               <label>Cells / R<input id="cells_per_radius" type="number" min="8" max="40" required></label>
               <label>Step limit<input id="max_steps" type="number" min="1" max="10000" required></label>
@@ -108,6 +133,29 @@
                 <textarea rows="5" id="polar" spellcheck="false" placeholder="Blank uses generic lift and drag"></textarea>
               </label>
               <p>One row per angle in ascending order, no header. One polar applies to every station.</p>
+            </details>
+          </section>
+          <section>
+            <details>
+              <summary>Trim to a target</summary>
+              <p>Vary one input across converged disk solutions. The accepted setting updates this case.</p>
+              <label class="wide">Vary<select id="trimControl">
+                <option value="collective_deg">R1 collective · °</option>
+                <option value="rpm">R1 speed · rpm</option>
+                <option value="secondary_collective_deg">R2 collective · °</option>
+                <option value="secondary_rpm">R2 speed · rpm</option>
+              </select></label>
+              <label class="wide">Target quantity<select id="trimMetric">
+                <option value="thrust_N">Total thrust · N</option>
+                <option value="torque_Nm">Net torque · N m</option>
+              </select></label>
+              <div class="pair">
+                <label>Target<input type="number" step="any" id="trimTarget" value="500"></label>
+                <label>Tolerance<input type="number" step="any" id="trimTolerance" value="1"></label>
+                <label>Lower bound<input type="number" step="any" id="trimLo" value="4"></label>
+                <label>Upper bound<input type="number" step="any" id="trimHi" value="12"></label>
+              </div>
+              <button class="wide" type="button" id="trimRun">Find setting</button>
             </details>
           </section>
         </fieldset>

@@ -40,6 +40,14 @@ def parser():
     run.add_argument("--domain", type=float, nargs="+", help="domain scale, 1 to 2")
     run.add_argument("--spacing", type=float, nargs="+", help="activate second disk at specified z/R values")
     run.add_argument("--rotation", type=int, choices=[-1,1], help="secondary sign, about +Z")
+    run.add_argument("--primary-rotation", type=int, choices=[-1,1])
+    run.add_argument("--primary-phase", type=float)
+    run.add_argument("--secondary-phase", type=float)
+    run.add_argument("--secondary-blades", type=int)
+    run.add_argument("--secondary-collective", type=float)
+    speed = run.add_mutually_exclusive_group()
+    speed.add_argument("--secondary-rpm", type=float)
+    speed.add_argument("--rpm-ratio", type=float)
     return p
 
 
@@ -70,15 +78,25 @@ def cases(args):
     points = itertools.product(args.rpm or [case.rpm], args.collective or [base["collective_deg"]],
                                args.cells or [case.cells_per_radius], args.domain or [case.domain_scale],
                                args.spacing or [None])
-    if args.rotation and not args.spacing and not case.secondary:
-        raise ValueError("Specify --spacing before setting a second rotor's direction")
+    if args.primary_rotation is not None:
+        base["rotation"] = args.primary_rotation
+    if args.primary_phase is not None:
+        base["phase_deg"] = args.primary_phase
+    overrides = {k:v for k,v in dict(rotation=args.rotation, phase_deg=args.secondary_phase,
+                blade_count=args.secondary_blades, collective_deg=args.secondary_collective,
+                rpm=args.secondary_rpm, rpm_ratio=args.rpm_ratio).items() if v is not None}
+    if overrides and not args.spacing and len(case.stages()) < 2:
+        raise ValueError("Enable the second stage with --spacing before adjusting its controls")
     plan = []
     for rpm, pitch, n, scale, spacing in points:
         second = dict(case.secondary or {})
         if spacing is not None:
             second.update(spacing_R=spacing, enabled=True)
-        if args.rotation:
-            second.update(rotation=args.rotation)
+        if "rpm" in overrides:
+            second.pop("rpm_ratio", None)
+        if "rpm_ratio" in overrides:
+            second.pop("rpm", None)
+        second.update(overrides)
         plan.append(Case.parse(dict(base, rpm=rpm, collective_deg=pitch, cells_per_radius=n,
                                     domain_scale=scale, secondary=second or None)))
     return plan
