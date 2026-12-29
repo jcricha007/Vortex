@@ -1,5 +1,7 @@
 """Explore a Vortex run or a native 3D field in an optional VTK window."""
 import argparse
+import hashlib
+import json
 from pathlib import Path
 
 import numpy as np
@@ -356,6 +358,88 @@ class View:
         interactor.Start()
 
 
+class BladeView(View):
+    """Inspect the exact full-resolution artifacts from a geometry export."""
+    def __init__(self, root, offscreen=False):
+        report = json.loads((root / "geometry.json").read_bytes())
+        if report["schema"] != "vortex.geometry/1" or report["units"] != "m":
+            raise ValueError("Expected a Vortex geometry bundle in metres")
+        self.ren = vtk.vtkRenderer()
+        self.ren.SetBackground(.037,.070,.118)
+        self.win = vtk.vtkRenderWindow()
+        self.win.SetWindowName("Vortex   |   Surface inspection")
+        self.win.SetSize(1320, 880)
+        self.win.SetOffScreenRendering(offscreen)
+        self.win.AddRenderer(self.ren)
+        self.label(.035,.923,"V O R T E X    /    BLADES",22,(.38,.91,.82),True)
+        self.label(.035,.875,"Exported STL   /   full resolution",17)
+        self.blades, self.rims = [], []
+        self.wire = False
+        self.radius = 0
+        for i,stage in enumerate(report["stages"]):
+            path = root / f"rotor-{i+1}.stl"
+            if hashlib.sha256(path.read_bytes()).hexdigest() != stage["sha256"]:
+                raise ValueError(f"Surface changed since preparation: {path.name}")
+            reader = vtk.vtkSTLReader()
+            reader.SetFileName(str(path))
+            reader.Update()
+            if reader.GetOutput().GetNumberOfCells() != stage["triangles"]:
+                raise ValueError("STL triangle count mismatch")
+            normals = vtk.vtkPolyDataNormals()
+            normals.SetInputConnection(reader.GetOutputPort())
+            normals.SetFeatureAngle(45)
+            normals.Update()
+            color = ((.81,.90,1.),(1.,.66,.25))[i]
+            self.blades.append(self.actor(normals.GetOutput(),color))
+            r = stage["max_radius_m"]
+            self.radius = max(self.radius, r)
+            angle = np.linspace(0, 2*np.pi, 241)
+            z = stage["origin_z_m"]
+            ring = tube(np.c_[r*np.cos(angle),r*np.sin(angle),angle*0+z],.0018*r)
+            rim = self.actor(ring,color)
+            rim.GetProperty().SetOpacity(.48)
+            self.rims.append(rim)
+            direction = "CCW" if stage["rotation"] == 1 else "CW"
+            self.label(.035,.80-i*.045,
+                       f"R{i+1}    {stage['blade_count']} blades    {direction}    {stage['triangles']:,} faces",
+                       16,color)
+        self.mid = report["stages"][-1]["origin_z_m"]/2
+        if "axial_envelope_gap_m" in report:
+            gap = report["axial_envelope_gap_m"]*1000
+            self.label(.035,.68,f"Axial gap    {gap:.2f} mm",16,
+                       (.97,.43,.32) if gap<=0 else (.55,.84,.86))
+        self.label(.035,.045,"1 / 2   Stages     |     M   Wireframe     |     X Y Z   Axis view"
+                   "     |     R   Isometric     |     Q   Close",15,(.66,.76,.85))
+        self.reset()
+
+    def reset(self, axis="r"):
+        r = self.radius
+        center = np.array([0,0,self.mid])
+        camera = self.ren.GetActiveCamera()
+        camera.ParallelProjectionOn()
+        camera.SetFocalPoint(center)
+        direction = dict(r=[3,-5,-4],x=[1,0,0],y=[0,-1,0],z=[0,0,-1])[axis]
+        camera.SetPosition(center + np.array(direction)*5*(r+self.mid))
+        camera.SetViewUp((0,-1,0) if axis=="z" else (0,0,-1))
+        camera.SetParallelScale(1.32*r+self.mid)
+        self.ren.ResetCameraClippingRange()
+
+    def key(self, key):
+        key = key.lower()
+        if key in ("x","y","z","r"):
+            self.reset(key)
+        elif key in ("1","2") and int(key)<=len(self.blades):
+            i = int(key)-1
+            visible = not self.blades[i].GetVisibility()
+            self.blades[i].SetVisibility(visible)
+            self.rims[i].SetVisibility(visible)
+        elif key=="m":
+            self.wire = not self.wire
+            for obj in self.blades:
+                obj.GetProperty().SetRepresentation(1 if self.wire else 2)
+        self.win.Render()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
@@ -366,11 +450,21 @@ def main():
     parser.add_argument("--streams", action="store_true")
     args = parser.parse_args()
     try:
+        if args.snapshot and (args.snapshot.exists() or args.snapshot.suffix.lower() != ".png"):
+            raise ValueError("Choose a new PNG path")
+        if (args.input / "geometry.json").is_file():
+            if args.field or args.position is not None or args.streams:
+                raise ValueError("A blade assembly has no flow fields")
+            view = BladeView(args.input, args.snapshot is not None)
+            if args.snapshot:
+                view.snapshot(args.snapshot)
+            else:
+                view.interact()
+            view.win.Finalize()
+            return
         volume = load(args.input)
         if args.field and args.field not in volume.fields:
             raise ValueError("Available fields: " + ", ".join(volume.fields))
-        if args.snapshot and (args.snapshot.exists() or args.snapshot.suffix.lower() != ".png"):
-            raise ValueError("Choose a new PNG path")
         view = View(volume, args.snapshot is not None)
         view.field = args.field or view.field
         view.axis = "xyz".index(args.axis)

@@ -35,6 +35,7 @@ class ViewerTests(unittest.TestCase):
         self.assertEqual(pts.GetArray("pressure_Pa").GetValue(i), 5)
 
     def test_native_volume(self):
+        from vortex.profile import profile
         grid = vtk.vtkImageData()
         grid.SetDimensions(4,4,4)
         grid.SetOrigin(-1.5,-1.5,-1.5)
@@ -47,6 +48,13 @@ class ViewerTests(unittest.TestCase):
         writer.SetInputData(grid)
         self.assertTrue(writer.Write())
         data = load(file)
+        profile_rows = profile(data, [-2,0,0], [2,0,0], 5)
+        self.assertEqual([r["valid"] for r in profile_rows], [False, True, True, True, False])
+        self.assertIsNone(profile_rows[0]["field_p"])
+        self.assertEqual(profile_rows[2]["velocity_x_m_s"], 2)
+        self.assertEqual(profile_rows[3]["velocity_x_m_s"], 3)
+        with self.assertRaises(ValueError):
+            profile(data, [0,0,0], [0,0,0], 5)
         self.assertIsNone(data.case)
         self.assertEqual(data.mesh.GetNumberOfPoints(), 64)
         self.assertIn("p", data.fields)
@@ -111,3 +119,19 @@ class ViewerTests(unittest.TestCase):
         (self.root / "rotor.foam").touch()
         with self.assertRaisesRegex(ValueError, "no serial mesh"):
             load(self.root)
+
+    def test_prepared_assembly_and_changed_stl(self):
+        from vortex.case import Case
+        from vortex.geometry import prepare
+        from vortex.view import BladeView
+        report, _, files = prepare(Case.read("examples/coaxial.json"))
+        for name, data in files.items():
+            (self.root/name).write_bytes(data if isinstance(data,bytes) else data.encode())
+        view = BladeView(self.root, True)
+        self.assertEqual(len(view.blades), 2)
+        self.assertEqual(view.blades[0].GetMapper().GetInput().GetNumberOfCells(),
+                         report["stages"][0]["triangles"])
+        view.win.Finalize()
+        (self.root/"rotor-1.stl").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "changed"):
+            BladeView(self.root, True)

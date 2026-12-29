@@ -1,5 +1,9 @@
 # Blade inspection and export
 
+![Full-resolution coaxial blade surfaces and axial envelope gap](blade-inspection.png)
+
+**Check blades** opens a sampled surface preview with solid and wireframe modes. Open the unpacked folder via `python -m vortex.view results/geometry` to inspect the full STL geometry and toggle the two stages.
+
 Choose **Check blades** with the current inputs. The workbench constructs a symmetric 12% section around the quarter chord. It applies station twist, collective, blade hand, clocking and axial spacing. **Export STL** saves a ZIP containing the assembly, each stage in the same coordinates, normalized case JSON, projected stations and a geometry report. Changing the case invalidates the inspection.
 
 The equivalent command from the project root is
