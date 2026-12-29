@@ -1,4 +1,6 @@
 """Axisymmetric staggered finite-volume grid and pressure projection."""
+import os
+
 import numpy as np
 
 
@@ -17,6 +19,11 @@ class Grid:
         self.volume = 2 * np.pi * self.r[:, 0] * self.h**2
         self.ambient = case.axial_m_s
         self.nu = case.viscosity_m2_s + case.eddy_viscosity_ratio * case.tip_speed * case.radius_m
+        self.native = None
+        library = os.environ.get("VORTEX_TRANSPORT_LIBRARY")
+        if library:
+            from .native_flux import Transport
+            self.native = Transport(library)
         self._prepare_projection()
 
     def _prepare_projection(self):
@@ -31,7 +38,18 @@ class Grid:
         self.forward = modes.T * np.sqrt(r)
         self.inverse = modes / np.sqrt(self.r)
         k = (np.arange(nz) + 0.5) * np.pi / nz
-        self.cosine = np.cos(np.outer(np.arange(nz) + 0.5, k)) * np.sqrt(2 / nz)
+        # The axial eigenbasis is the orthonormal type-IV cosine transform.
+        # Reuse the dense NumPy path on small grids and without SciPy.
+        self.dct = None
+        if nz >= 256:
+            try:
+                from scipy.fft import dct
+            except ImportError:
+                pass
+            else:
+                self.dct = dct
+        if self.dct is None:
+            self.cosine = np.cos(np.outer(np.arange(nz) + 0.5, k)) * np.sqrt(2 / nz)
         self.kernel = -self.h**2 / (eigen[:, None] + 4 * np.sin(k / 2)**2)
 
     def divergence(self, u, v):
@@ -39,8 +57,14 @@ class Grid:
 
     def project(self, u, v, dt):
         """Update both face arrays in place and return kinematic gauge pressure."""
-        modes = self.forward @ self.divergence(u, v) @ self.cosine
-        impulse = self.inverse @ (modes * self.kernel) @ self.cosine.T
+        radial = self.forward @ self.divergence(u, v)
+        if self.dct is None:
+            modes = radial @ self.cosine
+            impulse = self.inverse @ (modes * self.kernel) @ self.cosine.T
+        else:
+            modes = self.dct(radial,type=4,norm="ortho",workers=1,overwrite_x=True)
+            modes *= self.kernel
+            impulse = self.inverse @ self.dct(modes,type=4,norm="ortho",workers=1,overwrite_x=True)
         u[:, 1:-1] -= np.diff(impulse, axis=1) / self.h
         u[:, -1] += 2 * impulse[:, -1] / self.h
         v[1:-1] -= np.diff(impulse, axis=0) / self.h
@@ -49,6 +73,8 @@ class Grid:
 
     def transport(self, u, v, angular):
         """First-order donor-cell convection and centered molecular diffusion."""
+        if self.native is not None:
+            return self.native(self,u,v,angular)
         h, nu, r, rf = self.h, self.nu, self.r, self.rf
         uc = 0.5 * (u[:, :-1] + u[:, 1:])
         vc = 0.5 * (v[:-1] + v[1:])
