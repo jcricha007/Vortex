@@ -9,6 +9,7 @@
   "budget": 24,
   "verify_cells_per_radius": 24,
   "match_thrust": {"bounds_deg": [-0.4, 0], "tolerance_N": 0.00001},
+  "uncertainty": {"power_pct": 0.1, "grids": [20]},
   "min_thrust_N": 3.8,
   "max_power_W": 55,
   "max_tip_mach": 0.3

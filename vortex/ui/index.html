@@ -230,6 +230,11 @@
                   <label>High · °<input id="optHigh" type="number" step="any" value="0"></label>
                 </div>
                 <label class="wide">Max thrust difference · N<input id="optTolerance" type="number" step="any" value="0.00001"></label>
+                <p>Optional power error per reading. A bound repeats matching on both grids and reports the range of predicted savings.</p>
+                <div class="pair">
+                  <label>Absolute · W<input id="optErrorW" type="number" step="any" min="0"></label>
+                  <label>Relative · %<input id="optErrorPct" type="number" step="any" min="0"></label>
+                </div>
               </div>
               <button type="button" id="optRun" class="wide">Search designs</button>
             </details>
@@ -326,6 +331,7 @@
         </div>
         <div class="foot" id="optStatus" role="status"></div>
         <div class="foot" id="optComparison" hidden></div>
+          <div class="foot" id="optSensitivity" hidden></div>
         <div class="studyScroll"><table><thead><tr>
           <th>Trial</th><th>rpm</th><th>Pitch °</th><th>Root ×</th><th>Tip ×</th><th>Twist Δ°</th>
           <th>Thrust N</th><th>Shaft W</th><th>Net N m</th><th>Tip Mach</th><th>Check</th>
