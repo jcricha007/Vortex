@@ -170,6 +170,14 @@ class Handler(BaseHTTPRequestHandler):
                     from .measure import HOVER, compare
                     from .output import csv_text
                     source, text = data.get("source"), data.get("text")
+                    if data.get("forward") is True:
+                        from .forward import compare as compare_flight
+                        if data.get("benchmark") is True:
+                            case = Case.read(HOVER.with_name("robin.json"))
+                            source = "ROBIN reference"
+                            text = HOVER.with_name("robin.csv").read_text(encoding="utf-8")
+                        report = compare_flight(case, text, source)
+                        return self.event(report=report, csv=csv_text(report["rows"]))
                     if data.get("propeller") is True:
                         from .propbench import compare as compare_prop
                         report = compare_prop(case, text, source, data.get("rpm"), self.event)
