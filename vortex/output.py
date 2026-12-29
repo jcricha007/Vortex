@@ -1,5 +1,6 @@
 """Portable run records. The same bytes go to the CLI directory and browser ZIP."""
 import csv
+import hashlib
 import io
 import json
 import zipfile
@@ -68,6 +69,11 @@ def records(result):
     if result["summary"]["converged"]:
         from .loads import blade_loads
         loads, strips, roots = blade_loads(result)
+        loads["inputs_sha256"] = {
+            name: hashlib.sha256(text.encode("utf-8")).hexdigest()
+            for name, text in files.items()
+            if name in ("case.json", "summary.json") or name.startswith("rings")
+        }
         files["blade-loads.json"] = json.dumps(loads, allow_nan=False, indent=2)+"\n"
         files["blade-strips.csv"] = csv_text(strips)
         files["blade-roots.csv"] = csv_text(roots)

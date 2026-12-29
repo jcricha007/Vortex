@@ -12,6 +12,12 @@ to check load signs, operating constraints and sensitivity before comparing resu
 with test data. Measured coaxial loads, wake trajectories and section-specific
 polar coverage remain priorities.
 
+Version 0.5.3 adds [measured point comparisons](verification.md#comparing-measured-runs),
+[section polar generation](sections.md), [native KATANA projects](katana.md)
+and [steady load transfer to ANVIL](anvil.md). The local helicopter example checks the
+chain from CAD pose to discrete nodal equilibrium. Independent airfoil data, measured
+rotor torque and a supported structural benchmark are still needed to assess accuracy.
+
 ## Development and verification
 
 The 0.5 series implements [section physics](sections.md), [coaxial disks](coaxial.md),

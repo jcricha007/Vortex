@@ -1,0 +1,6 @@
+{
+  "shape": "step",
+  "step_units": "mm",
+  "mesh_size_m": 0.0045,
+  "cad_mesh_profile": "thin_features"
+}

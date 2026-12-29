@@ -1,6 +1,6 @@
 # Vortex
 
-**Rotor CFD for hover and axial flight** · 0.5.2 engineering preview
+**Rotor CFD for hover and axial flight** · 0.5.3 engineering preview
 
 Vortex solves the axisymmetric incompressible flow around one rotor or a coaxial pair.
 Blade elements apply thrust and torque to the grid, and the local flow feeds
@@ -31,6 +31,8 @@ Open a point with **Re-run** for the field view. [Operating studies](docs/studie
 describes the screening rules, limits, exports and repeatable command-line workflow.
 
 Use [Compare measurements](docs/verification.md#comparing-measured-runs) for a test stand CSV or the three NASA hover points.
+Transfer a converged run to an [ANVIL structural case](docs/anvil.md) with an equilibrium check
+for each blade strip and for the complete set of applied loads.
 
 At 1,250 rpm and 8° collective the reference case predicts a thrust coefficient
 of **0.004895**, 6.65% above the measured 0.00459. At 5° the bias grows to
