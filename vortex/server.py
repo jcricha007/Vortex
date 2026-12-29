@@ -21,6 +21,7 @@ ASSETS = {
     "/scene.js": ("text/javascript", ROOT / "ui" / "scene.js"),
     "/controls.js": ("text/javascript", ROOT / "ui" / "controls.js"),
     "/study.js": ("text/javascript", ROOT / "ui" / "study.js"),
+    "/spectrum.js": ("text/javascript", ROOT / "ui" / "spectrum.js"),
     "/hover.json": ("application/json", ROOT.parent / "examples" / "hover.json"),
     "/coaxial.json": ("application/json", ROOT.parent / "examples" / "coaxial.json"),
     "/propeller.json": ("application/json", ROOT.parent / "examples" / "propeller.json"),
@@ -144,6 +145,8 @@ class Handler(BaseHTTPRequestHandler):
                 files = records(result)
                 if "blade-loads.json" in files:
                     result["blade_loads"] = json.loads(files["blade-loads.json"])
+                if "wake-spectrum.json" in files:
+                    result["spectrum"] = json.loads(files["wake-spectrum.json"])
                 payload = base64.b64encode(pack(files)).decode("ascii")
                 self.event(result=result, archive=payload)
             finally:

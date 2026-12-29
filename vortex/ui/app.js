@@ -2,9 +2,11 @@ import {wake, loading, convergence} from "./plots.js";
 import {viewer} from "./scene.js";
 import {refresh,loadControls,readControls,stationsText,trimSettings} from "./controls.js";
 import {setupStudies} from "./study.js";
+import {loadChart} from "./spectrum.js";
 
 const $ = id => document.getElementById(id);
 const scene=viewer();
+const plotSignal=loadChart();
 let polarGrid=null;
 function useGrid(grid){
   polarGrid=grid||null;
@@ -170,6 +172,7 @@ function plotField(){
 function plots(){
   plotField();
   plotBlade();
+  plotSignal(result);
   convergence(result?.history||live);
 }
 function invalidate(){

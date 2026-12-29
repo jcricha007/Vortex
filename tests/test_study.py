@@ -54,6 +54,9 @@ class StudyTests(unittest.TestCase):
         first,second=data["rows"]
         self.assertAlmostEqual(first["power_W"], (first["Q1_Nm"]-first["Q2_Nm"])*self.c.omega)
         self.assertNotEqual(first["swing2_N"],second["swing2_N"])
+        self.assertGreater(first["thrust_rms_N"],0)
+        self.assertGreater(first["torque_rms_Nm"],0)
+        self.assertIsNotNone(first["thrust_peak_Hz"])
         self.assertEqual(first["delta_thrust_N"],0)
         self.assertEqual(sorted(r["rank"] for r in data["rows"]),[1,2])
 

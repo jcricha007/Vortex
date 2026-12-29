@@ -9,7 +9,8 @@ inspect the mean wake, and identify cases worth a blade-resolved run.
 
 Enable **Track tip vortices** to compute a time history of each blade's loads
 and inspect the modeled trajectories. Try **Counter-rotating hover** for
-an interacting pair. See [wake dynamics and refinement results](docs/wake.md).
+an interacting pair. Use **Wake loads** to inspect time histories, frequency
+spectra and shaft orders. See [wake dynamics and refinement results](docs/wake.md).
 
 ![Vortex 3D speed slice below counter-rotating blades and their modeled tip filaments](docs/wake-3d.png)
 

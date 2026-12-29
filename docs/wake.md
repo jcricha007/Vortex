@@ -15,6 +15,33 @@ Each newly shed segment contributes the exact finite-segment integral of a softe
 
 The history starts at the disk solution and builds up wake age. Reported means, peak-to-peak variation and drift use full primary turns, including when speeds differ. Extend the duration to cover the beat period for unequal speeds. The encounter frequency in each blade frame is the other blade count times the absolute signed speed difference divided by 2π. At equal co-rotation there is no periodic encounter. An isolated rotor's small last-turn variation comes from the finite wake startup.
 
+## Load variation and shaft orders
+
+**Wake loads** plots the final half of the simulated turns, rounded down to whole primary revolutions. This excludes the initialization sample. Choose a rotor, a blade or the assembly. Use the probe slider or move the pointer over the chart to read a sample. **Time history** displays the signed load in that window. The dashed line is its mean. **Peak amplitude** displays the one-sided spectrum in Hz or multiples of R1 shaft frequency. Dashed frequency markers show the kinematic blade-passage and encounter rates.
+
+The assembly sums simultaneous thrust, signed torque and shaft power before analysis. Power uses each rotor's own signed angular velocity. Two equal and opposite harmonic forces cancel in the total. Per-blade channels provide thrust only.
+
+The reported AC RMS is the root mean square after removing the mean. The spectrum uses an unweighted rectangular window. For N samples at interval Δt, bins are separated by 1/(N Δt). The zero-frequency mean is reported separately. Each positive-frequency amplitude is twice the transform magnitude divided by N, except for the even-length Nyquist bin, which appears once. A flat signal has no peak frequency.
+
+The ZIP and CLI results include the full summed time series in `loads-total.csv`, the positive-frequency amplitudes in `wake-spectrum.csv` and channels, resolution, markers and warnings in `wake-spectrum.json`. The report flags short records, off-bin markers, turn drift, truncation and polar limits. Off-bin signals spread energy across bins. Changing the sampling rate and duration can change the largest bin. These are modeled aerodynamic fluctuations. Noise, vibration and fatigue require separate analyses.
+
+Reproduce a six-point sampling check from the repository root.
+
+```sh
+python -m vortex.study examples/coaxial.json --axis wake_steps_per_rev 72 144 288 --axis wake_revolutions 4 6 --wake --out results/sampling
+```
+
+| Steps per turn | Turns | Assembly thrust AC RMS (N) | Net torque AC RMS (N m) | Largest thrust bin (Hz) |
+| ---: | ---: | ---: | ---: | ---: |
+| 72 | 4 | 21.655 | 0.544 | 83.33 |
+| 72 | 6 | 21.596 | 0.548 | 83.33 |
+| 144 | 4 | 21.414 | 0.555 | 83.33 |
+| 144 | 6 | 21.348 | 0.560 | 83.33 |
+| 288 | 4 | 21.381 | 0.558 | 83.33 |
+| 288 | 6 | 21.311 | 0.562 | 83.33 |
+
+This untrimmed example places the dominant thrust bin at four times R1 shaft speed. The final two turns at 72 steps per turn give 10.417 Hz bin spacing. Agreement with the kinematic encounter frequency checks timing and indexing. The predicted amplitude still needs independent comparison.
+
 ## Numerical checks
 
 The default counter-rotating example has a spacing of 0.35 R, 30° initial offset and opposite 1,250 rpm shafts. The first two columns use primary revolutions. The next two give last-turn mean thrust and the last column gives the downstream rotor's peak-to-peak variation.

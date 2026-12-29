@@ -241,6 +241,9 @@
               <option value="N_per_kW">Thrust / power · N/kW</option>
               <option value="swing1_N">R1 range · N</option>
               <option value="swing2_N">R2 range · N</option>
+              <option value="thrust_rms_N">Thrust AC RMS · N</option>
+              <option value="torque_rms_Nm">Net torque AC RMS · N m</option>
+              <option value="thrust_peak_Hz">Thrust peak · Hz</option>
             </select></label>
             <span id="chartReadout"></span>
           </div>
@@ -327,6 +330,24 @@
           <div class="key"><span>Loads</span><span>Field</span></div>
         </div><canvas id="history" role="img" aria-label="Relative changes of loads and velocities on a log scale"></canvas></section>
       </div>
+      <section class="panel" id="wakeLoads" hidden>
+        <div class="row paneltop">
+          <h2>Wake loads</h2>
+          <select id="signal" aria-label="Wake load channel"></select>
+          <select id="signalMode" aria-label="Horizontal axis">
+            <option value="frequency">Peak amplitude · Hz</option>
+            <option value="order">Peak amplitude · R1 order</option>
+            <option value="time">Time history · ms</option>
+          </select>
+        </div>
+        <div class="foot" id="signalStats"></div>
+        <canvas id="signalPlot" role="img" aria-label="Load history or amplitude by frequency. Move the slider to inspect values."></canvas>
+        <div class="foot row"><label for="sampleIndex">Probe</label><span id="sampleValue"></span></div>
+        <input type="range" id="sampleIndex" min="0" max="1" step="1" value="0">
+        <div class="foot" id="signalWindow"></div>
+        <div class="foot" id="signalRefs"></div>
+        <div class="foot" id="signalWarning" role="note"></div>
+      </section>
       <div id="metrics"></div>
       <div id="warnings" role="note"></div>
       <footer>Incompressible disk mean flow · Optional tip filaments follow the mean velocity</footer>

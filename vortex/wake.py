@@ -186,9 +186,11 @@ def trajectories(case, wake):
 
 
 def wake_files(result):
+    from .spectrum import files as spectrum_files
     wake = result["wake"]
     case = Case.parse(result["case"])
     files = {"wake.json": json.dumps(wake, allow_nan=False)+"\n"}
+    files.update(spectrum_files(wake))
     for s in wake["stages"]:
         files[f"loads-{s['stage']}.csv"] = csv_text(s["history"])
     points, lines = [], []

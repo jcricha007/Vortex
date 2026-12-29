@@ -10,7 +10,8 @@ const names={
 };
 const metrics={thrust_N:"T · N",power_W:"P · W",torque_Nm:"Q · N m",N_per_kW:"N/kW",
   delta_thrust_N:"ΔT · N",delta_power_W:"ΔP · W",T1_N:"T1 · N",T2_N:"T2 · N",
-  swing1_N:"R1 range · N",swing2_N:"R2 range · N"};
+  swing1_N:"R1 range · N",swing2_N:"R2 range · N",
+  thrust_rms_N:"T AC RMS · N",torque_rms_Nm:"Q AC RMS · N m",thrust_peak_Hz:"T peak · Hz"};
 const number=x=>Number.isFinite(x)?Number(x.toPrecision(6)).toString():"—";
 export function values(text){
   const v=text.split(",").map(s=>s.trim()?Number(s):NaN);
@@ -91,7 +92,9 @@ export function setupStudies(api){
   function table(){
     const axes=Object.keys(record.plan.axes);
     const columns={point:"#",...Object.fromEntries(axes.map(k=>[k,names[k]])),status:"Screen",...metrics};
-    if(!record.plan.wake){delete columns.swing1_N;delete columns.swing2_N;}
+    if(!record.plan.wake){
+      for(const key of ["swing1_N","swing2_N","thrust_rms_N","torque_rms_Nm","thrust_peak_Hz"]) delete columns[key];
+    }
     if(!record.case.secondary || record.case.secondary.enabled===false){delete columns.T2_N;delete columns.swing2_N;}
     const head=document.createElement("tr");
     for(const label of [...Object.values(columns),"Fields"]){

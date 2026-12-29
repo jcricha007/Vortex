@@ -14,6 +14,7 @@ from . import __version__
 from .case import Case, number
 from .output import csv_text, records
 from .solver import Run
+from .spectrum import analyze
 from .wake import simulate
 
 PRIMARY = {"rpm", "collective_deg", "axial_m_s", "blade_count", "cells_per_radius", "domain_scale"}
@@ -24,7 +25,7 @@ WAKE = {"wake_revolutions", "wake_steps_per_rev", "wake_core_R"}
 LIMITS = ("min_thrust_N","max_power_W","max_abs_torque_Nm")
 COLUMNS = ("thrust_N","power_W","torque_Nm","N_per_kW","T1_N","T2_N","Q1_Nm","Q2_Nm",
            "swing1_N","swing2_N","mean_CT","mean_CP","delta_thrust_N","delta_power_W",
-           "tip_mach","steps","wake_drift","rank")
+           "tip_mach","steps","wake_drift","thrust_rms_N","torque_rms_Nm","thrust_peak_Hz","rank")
 
 
 def design(case, plan):
@@ -90,6 +91,11 @@ def stats(result, case, plan):
         stages = dynamic["stages"]
         drift = max(max(s["thrust_drift"],s["torque_drift"]) for s in stages)
         info["wake_drift"] = drift
+        report, _ = analyze(dynamic)
+        prefix = "total_" if len(stages) > 1 else "R1_"
+        thrust_ac = report["channels"][prefix+"thrust_N"]
+        info.update(thrust_rms_N=thrust_ac["rms_ac"], thrust_peak_Hz=thrust_ac["peak_Hz"],
+                    torque_rms_Nm=report["channels"][prefix+"torque_Nm"]["rms_ac"])
         if drift > .01:
             reasons.append("Wake turn averages changed by over 1%")
         if any(s["truncated"] for s in stages):
