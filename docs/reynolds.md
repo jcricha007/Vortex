@@ -87,3 +87,45 @@ straight main and 17 of 18 swept main stations. The tapered tip still
 needs finer radial sampling. The mean model projects the blade onto a
 radial line, so the main results cannot isolate a three-dimensional sweep
 effect. Confirm the geometry and operating limits before comparing designs.
+
+## Low-Reynolds model comparison
+
+After checking the handoff, create a separate pose for each collective.
+Use NeuralFoil 0.4.9 for the following offline comparison.
+
+```sh
+python -m vortex.katana imported/DF-01-Tail-2B/source.katana --katana-root ../Katana --collective 9 --cad --out results/tail-9
+python -m vortex.low_re results/tail-9 --re 2500 90000 --cells 24 --out results/tail-check
+```
+
+The Reynolds bounds are explicit. The table uses 31 log-spaced Re
+levels and 45 half-degree angles from −6° to +16°. Each model uses its
+own coefficients and the lower confidence from the two networks at each
+knot. Each solve starts independently, including at the two assumed
+transition parameters, Ncrit 9 and 5. Inspect summary.csv for clipping,
+low-confidence load shares and review status. The saved case uses
+medium at Ncrit 9. It carries the computed polar and needs no model
+installation to replay.
+
+The low-re.json queries compare both the table and a 6-level, 1° subset
+to direct model evaluations at each final Re **and** incidence. The same
+span interpolation applies to all three. Counts exclude clipped strips
+from error averages. In contrast, the earlier Reynolds-only study fixes
+the incidence interpolation as well.
+
+| Tail, 3,000 rpm and +9° | Medium, Ncrit 9 | Small, Ncrit 9 | Medium, Ncrit 5 | Small, Ncrit 5 |
+| --- | ---: | ---: | ---: | ---: |
+| Two blades, thrust N | 1.666 | 1.659 | 1.785 | 1.770 |
+| Three blades, thrust N | 1.985 | 1.982 | 2.274 | 2.245 |
+
+These runs use midpoint strips on the 24 cells/R grid. The variation
+with Ncrit exceeds the change between network sizes. The assumed values
+are sensitivity inputs. Neither is a measured transition condition.
+
+Reference.csv separately compares a closed symmetric 12% section with
+the [seven sparse NACA 0012 readings](sections.md#low-reynolds-reference-and-balance-data).
+At Re 51,000 and zero incidence, medium at Ncrit 9 predicted Cd 0.0221
+against the reported 0.035, even with model confidence over 0.99.
+Do not fit a rotor correction to this discrepancy. Actual KATANA thickness,
+geometry, surface finish and test conditions can differ. Confirm lift,
+drag and rotor torque independently.
