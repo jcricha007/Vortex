@@ -102,6 +102,45 @@ the lower speeds. Spin softening, large-deformation equilibrium, laminate behavi
 grip compliance and aerodynamic feedback are omitted. Check solid mesh convergence
 and measured deflections before drawing conclusions about hardware.
 
+## Grip flexibility and directional stiffness
+
+Both `vortex.beam` and `vortex.solid` accept `--grip FLAP EDGE` in N m/rad.
+Translations and torsion remain fixed. Each bending rotation has a spring.
+The solid ties the whole root face to two rotations about X and Z through
+the KATANA origin. It projects the force vector, elastic stiffness and
+initial-stress stiffness onto the same displacement basis. The results
+include rotations for both preload and aerodynamic increment. Omit the
+option to retain the original clamp. The beam's separate `--grip-m`
+specifies the radial support position.
+
+```sh
+python -m vortex.solid results/rotor results/blade results/transfer --density 1600 --speeds 0 1500 3000 --grip 500 1000 --orthotropic examples/blade-orthotropic.json --vtk --out results/flexible
+```
+
+The optional engineering constants use the KATANA frame, with Y spanwise.
+`E_pa` gives X, Y, Z moduli. `G_pa` and `nu` give XY, XZ, YZ values in
+that order. The first axis in each Poisson ratio is the loading direction.
+The [symmetric compliance matrix](https://abaqus.uclouvain.be/English/SIMACAEMATRefMap/simamat-c-linearelastic.htm)
+must be positive definite. The solid uses its inverse for preload, stress
+and displacement. The beam uses spanwise E only. Material axes are constant
+through the whole solid. This approximation omits ply stacking, contact,
+bolt preload, slip, large rotations and dynamic spin effects.
+
+With the illustrative constants above, fixed 3000 rpm aerodynamic loads
+and the coarsest helicopter mesh below, axial tip response changed as follows.
+
+| Support and material | 0 rpm preload (mm) | 3000 rpm preload (mm) |
+| --- | ---: | ---: |
+| Clamped, isotropic | −6.4343 | −2.5203 |
+| Flexible, isotropic | −7.3685 | −2.6739 |
+| Clamped, orthotropic | −6.6206 | −2.5614 |
+| Flexible, orthotropic | −7.5549 | −2.7093 |
+
+The inputs describe a sensitivity exercise. Measure grip moment versus
+angle and directional coupon properties before comparing a real assembly.
+Mesh comparisons require identical settings. The separate band solver
+currently supports the fixed isotropic configuration only.
+
 ## Mesh refinement and solver check
 
 Repeat the same mesh, transfer and solid workflow with different target

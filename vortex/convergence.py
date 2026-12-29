@@ -34,6 +34,7 @@ def read_level(transfer,solution):
         raise ValueError("Invalid mesh size or preload residual")
     key = dict(step=provenance["step_sha256"],strips=meta["selected_strips_sha256"],
                clamp=meta["support_region"],blade=meta["blade"],frame=meta["frame"],
+               grip_Nm_rad=report.get("grip_Nm_rad"),orthotropic=report.get("orthotropic"),
                **{k:report[k] for k in ("inputs_sha256","aero_rpm","density_kg_m3","young_pa","poisson")})
     return dict(identity=key,size_m=h,report=report,transfer=transfer)
 
@@ -95,9 +96,11 @@ def study(levels):
 
 
 def cross_check(level,band_gib,progress=None):
+    r = level["report"]
+    if r.get("grip_Nm_rad") is not None or r.get("orthotropic") is not None:
+        raise ValueError("The independent check supports a fixed isotropic blade only")
     from anvil.solids import SolidCase
     from .alternate import reference
-    r = level["report"]
     speeds = _speeds(r)
     if speeds[0]!=0 or speeds[-1]<=0:
         raise ValueError("The independent check requires zero and a positive preload")
