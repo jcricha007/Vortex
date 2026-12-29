@@ -152,6 +152,13 @@ ROBIN conditions from +0.04151 to +0.04153 and +0.04154. At μ = 0.151 and
 middle loading, coning changed from 5.34° to 2.67° between these inertias.
 The thrust bias remains. Neither inertia is a measured ROBIN property.
 
+The advancing tip Mach check takes the maximum over a full turn. With a rigid
+blade and uniform inflow this occurs at the advancing azimuth. For flapping or
+a gradient, Vortex checks the stationary points of the squared relative speed
+using the tangent half-angle substitution. This catches peaks between output
+samples even for an offset starting phase. The load integration still depends
+on azimuth resolution.
+
 ## Scope and checks
 
 - This is a separate screening calculation. The axial flow grid, 3D wake and ANVIL transfer retain their original meaning.

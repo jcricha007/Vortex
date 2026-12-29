@@ -45,6 +45,33 @@ def gradient(speed, normal):
     return 15*math.pi/32 * speed/(math.hypot(speed,normal)+abs(normal))
 
 
+def peak_tip_speed(case,speed,induced,kx,flap):
+    """Peak relative speed over a revolution, including between azimuth samples."""
+    tip = case.tip_speed
+    mean = case.axial_m_s+induced
+    if not kx and not any(flap):
+        return math.hypot(tip+speed,mean)
+    cone,b,c = flap
+    sign = case.rotation
+    # Tip-normal speed = mean + p cos + q sin + u cos² + v cos sin.
+    p = induced*kx+sign*tip*c+speed*cone
+    q = -sign*tip*b
+    u,v = speed*b,speed*c
+    # t = tan(theta/2). Both components have denominator (1+t²)².
+    normal = [mean+p+u,2*(q+v),2*(mean-u),2*(q-v),mean-p+u]
+    tangent = [tip,2*sign*speed,2*tip,2*sign*speed,tip]
+    squared = np.convolve(normal,normal)+np.convolve(tangent,tangent)
+    # Differentiate squared(t)/(1+t²)^4. The degree-nine terms cancel.
+    derivative = np.zeros(9)
+    derivative[:-1] = np.arange(1,9)*squared[1:]
+    derivative[1:] += np.arange(-8,0)*squared[:-1]
+    # Including real parts of complex roots adds harmless sample points and
+    # keeps nearly repeated real roots. Also check t at infinity (theta = pi).
+    angles = np.r_[0.,math.pi/2,math.pi,-math.pi/2,2*np.arctan(np.roots(derivative[::-1]).real)]
+    x,y = np.cos(angles),np.sin(angles)
+    return float(np.hypot(tip+sign*speed*y,mean+p*x+q*y+u*x*x+v*x*y).max())
+
+
 def harmonic_balance(evaluate,case,disk,theta,initial_vi,inertia):
     """Balance disk thrust and the mean/cosine/sine flap moment about a free central hinge."""
     scale = inertia*case.omega**2

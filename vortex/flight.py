@@ -72,8 +72,7 @@ def _point(case, speed, height, samples, cos_deg=0., sin_deg=0., model=None):
     if not all(map(math.isfinite, (total, power, residual))) or total <= 0 or power <= 0 or abs(residual) > 1e-8*max(total, 1.):
         raise ValueError("Powered blade loads and momentum did not converge")
     tip_induced = induced*(1+kx*cosine)
-    normal_tip = axial+tip_induced+case.radius_m*rate+speed*cosine*beta
-    mach = float(np.hypot(case.tip_speed+case.rotation*speed*sine,normal_tip).max()/case.speed_of_sound_m_s)
+    mach = motion.peak_tip_speed(case,speed,induced,kx,fixed)/case.speed_of_sound_m_s
     if mach > .65:
         raise ValueError("Advancing tip Mach exceeds 0.65")
     warnings = []
@@ -177,7 +176,7 @@ def analyze(case, speed_m_s=0., height_R=None, samples=72, *, cos_deg=0., sin_de
     if trim and model["inertia_kg_m2"] is not None:
         raise ValueError("Free central hinges already balance first-harmonic moments. Disable hub trim.")
     if len(case.stages()) != 1:
-        raise ValueError("Use a single rotor for uniform inflow analysis")
+        raise ValueError("Use a single rotor for forward flight analysis")
     speed = number(speed_m_s, "In-plane airspeed")
     if speed < 0 or speed >= case.tip_speed*case.root:
         raise ValueError(f"Use 0 to below {case.tip_speed*case.root:.5g} m/s to avoid retreating root reverse flow")
