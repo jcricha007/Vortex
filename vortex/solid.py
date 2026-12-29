@@ -105,7 +105,7 @@ def _tip(mesh):
     return weights/weights.sum()
 
 
-def responses(case, density, speeds, progress=None):
+def responses(case, density, speeds, progress=None, capture=None):
     """Static solid increments. Vary centrifugal prestress with fixed aerodynamic force."""
     from anvil.solids import applied_forces
     mesh = case.mesh
@@ -138,6 +138,8 @@ def responses(case, density, speeds, progress=None):
             fraction, u, residual = 0., both[:,0], residuals[0]
         field = np.zeros_like(body)
         field[free] = u
+        if capture:
+            capture(mesh,rpm,field,static*fraction)
         # The KATANA radial axis is +Y. Tangential and axial directions are -X and -Z.
         x,y,z = tip @ field
         rows.append(dict(preload_rpm=rpm,solid_axial_m=float(-z),solid_tangent_m=float(-x),
@@ -148,7 +150,7 @@ def responses(case, density, speeds, progress=None):
                 mass_kg=audit["mass_kg"],preload_residual=float(residuals[1]),rows=rows)
 
 
-def compare(run, katana, transfer, density, speeds, divisions=64, progress=None):
+def compare(run, katana, transfer, density, speeds, divisions=64, progress=None, capture=None):
     """Match a single uncombined ANVIL transfer to the steady aerodynamic run."""
     audit = json.loads((transfer/"transfer.json").read_bytes())
     raw = (transfer/"solid-case.json").read_bytes()
@@ -180,7 +182,7 @@ def compare(run, katana, transfer, density, speeds, divisions=64, progress=None)
         raise ValueError("Supply one to sixteen preload speeds")
     beams = {rpm:analyze(run,katana=katana,young_pa=young,density=density,grip_m=0.,
                          divisions=divisions,preload_rpm=rpm) for rpm in speeds}
-    result = responses(case,density,speeds,progress)
+    result = responses(case,density,speeds,progress,capture)
     for row in result["rows"]:
         beam = beams[row["preload_rpm"]]
         row.update(beam_root_tension_N=beam["root_tension_N"],beam_mass_kg=beam["modeled_mass_kg"])
@@ -206,14 +208,27 @@ def main():
     p.add_argument("--density",required=True,type=float)
     p.add_argument("--speeds",nargs="+",required=True,type=float)
     p.add_argument("--divisions",type=int,default=64)
+    p.add_argument("--vtk",action="store_true",help="write a quadratic volume with displacement at each speed")
     p.add_argument("--out",required=True,type=Path)
     args = vars(p.parse_args())
     out = args.pop("out")
+    export_fields = args.pop("vtk")
+    frames = []
+    def capture(*frame):
+        frames.append(frame)
     try:
         if out.exists():
             raise ValueError("Choose a new output directory")
-        r = compare(**args,progress=lambda s:print(s,flush=True))
+        if export_fields:
+            import vtk
+            from .displacement import write_response
+        r = compare(**args,progress=lambda s:print(s,flush=True),capture=capture if export_fields else None)
         out.mkdir(parents=True)
+        if export_fields:
+            for i,(row,frame) in enumerate(zip(r["rows"],frames,strict=True),1):
+                path = out/f"response-{i:02d}.vtu"
+                write_response(path,*frame,r["aero_rpm"])
+                row.update(volume=path.name,volume_sha256=hashlib.sha256(path.read_bytes()).hexdigest())
         (out/"comparison.json").write_text(json.dumps(r,indent=2,allow_nan=False)+"\n",encoding="utf-8")
         (out/"tips.csv").write_text(csv_text(r["rows"]),encoding="utf-8",newline="")
         print(csv_text(r["rows"]))

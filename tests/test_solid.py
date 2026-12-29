@@ -1,4 +1,6 @@
 import importlib.util
+import hashlib
+import json
 from itertools import permutations
 from pathlib import Path
 import tempfile
@@ -44,8 +46,22 @@ class AuditTests(unittest.TestCase):
 
     @unittest.skipUnless(os.getenv("VORTEX_SOLID_TRANSFER"),"full ANVIL solid benchmark")
     def test_paired_mesh(self):
-        r=compare(Path(os.environ["VORTEX_ANVIL_RUN"]), Path(os.environ["VORTEX_KATANA_EXPORT"]),
-                  Path(os.environ["VORTEX_SOLID_TRANSFER"]),1600,[0,1500,3000])
+        transfer=Path(os.environ["VORTEX_SOLID_TRANSFER"])
+        if os.getenv("VORTEX_SOLID_RESULT"):
+            from vortex.anvil import read_run
+            folder=Path(os.environ["VORTEX_SOLID_RESULT"])
+            r=json.loads((folder/"comparison.json").read_bytes())
+            self.assertEqual(r["solid_case_sha256"],hashlib.sha256((transfer/"solid-case.json").read_bytes()).hexdigest())
+            meta=read_run(Path(os.environ["VORTEX_ANVIL_RUN"]),1,1)[-1]
+            self.assertEqual(meta["inputs_sha256"],r["inputs_sha256"])
+            self.assertEqual(r["density_kg_m3"],1600)
+            for i,row in enumerate(r["rows"],1):
+                self.assertEqual(row["volume"],f"response-{i:02d}.vtu")
+                self.assertEqual(hashlib.sha256((folder/row["volume"]).read_bytes()).hexdigest(),row["volume_sha256"])
+        else:
+            r=compare(Path(os.environ["VORTEX_ANVIL_RUN"]), Path(os.environ["VORTEX_KATANA_EXPORT"]),
+                      transfer,1600,[0,1500,3000])
+        self.assertEqual([p["preload_rpm"] for p in r["rows"]],[0,1500,3000])
         self.assertEqual(len(r["rows"]),3)
         self.assertLess(abs(r["rows"][-1]["solid_axial_m"]),abs(r["rows"][0]["solid_axial_m"]))
         self.assertTrue(all(p["residual"]<1e-5 for p in r["rows"]))
@@ -82,3 +98,37 @@ class SolidTests(unittest.TestCase):
         self.assertAlmostEqual(full["centrifugal_N"],result["mass_kg"]*.2*(100*np.pi)**2)
         self.assertLess(full["residual"],1e-7)
         self.assertAlmostEqual(zero["aero_work_J"],5*zero["solid_axial_m"])
+
+    @unittest.skipUnless(importlib.util.find_spec("vtk"),"optional 3D response")
+    def test_response_round_trip(self):
+        from vtk.util.numpy_support import vtk_to_numpy
+        from vortex.displacement import write_response
+        from vortex.view import ResponseView,load,vtk
+        from vortex.solid import _tip
+        case=block(6)
+        frames=[]
+        report=responses(case,1600,[0,1500],capture=lambda *args:frames.append(args))
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"volume.vtu"
+            mesh,rpm,u,pre=frames[-1]
+            write_response(path,mesh,rpm,u,pre,3000)
+            with self.assertRaises(ValueError):
+                write_response(path,mesh,rpm,u,pre,3000)
+            volume=load(path)
+            self.assertIsNone(volume.velocity)
+            self.assertEqual(volume.mesh.GetCellType(0),vtk.VTK_QUADRATIC_TETRA)
+            self.assertEqual(volume.mesh.GetNumberOfPoints(),len(mesh.nodes))
+            data=volume.mesh.GetPointData()
+            np.testing.assert_allclose(vtk_to_numpy(data.GetArray("aero_increment_m")),u)
+            np.testing.assert_allclose(vtk_to_numpy(data.GetArray("centrifugal_preload_m")),pre)
+            self.assertAlmostEqual(_tip(mesh)@vtk_to_numpy(data.GetArray("axial_mm")),
+                                   report["rows"][-1]["solid_axial_m"]*1000)
+            view=ResponseView(volume,5,"axial_mm",True)
+            try:
+                original=vtk_to_numpy(view.skin.GetPoints().GetData())
+                displacement=vtk_to_numpy(view.skin.GetPointData().GetArray("aero_increment_m"))
+                warped=vtk_to_numpy(view.warp.GetOutput().GetPoints().GetData())
+                np.testing.assert_allclose(warped,original+5*displacement,atol=1e-8)
+                self.assertIn("5x",view.caption.GetInput())
+            finally:
+                view.win.Finalize()

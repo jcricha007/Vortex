@@ -17,6 +17,34 @@ Start `Launch-Vortex.cmd` or `python -m vortex serve`. Choose **Counter-rotating
 
 The animated browser view uses a projected blade planform. The 3D slice is sampled from the meridian at cylindrical radius and shaft position using bilinear interpolation. Objects are sorted by depth for display. The plate and blade faces may intersect approximately. Use the native viewer for detailed geometric inspection.
 
+## Blade deflection
+
+In the [ANVIL solid comparison](beam.md) environment with VTK installed, use
+the original aerodynamic transfer and a fresh output directory.
+
+```sh
+python -m vortex.solid results/heli-run results/heli results/heli-transfer --density 1600 --speeds 0 1500 3000 --vtk --out results/response3d
+python -m vortex.view results/response3d/response-03.vtu --deform 10 --field axial_mm
+```
+
+The three files follow the requested speed order. Each uses the same aerodynamic
+forces. Only the centrifugal preload changes. The wireframe shows the original
+mesh. The colored surface shows the incremental aerodynamic displacement from
+the prestressed solve. Shape magnification affects the display only. The color
+scale always reports the actual computed displacement in millimeters. Its range
+includes all nodes, while the tip value in tips.csv averages the tip face by area.
+
+Press **1** for true scale, **2** for 5×, **3** for 10× or **4** for 20×.
+Press **F** to cycle through magnitude, axial (−Z), tangential (−X) and radial
+(+Y) displacement in the KATANA frame. **B** toggles the reference wireframe,
+**M** toggles surface edges and **R** resets the camera. Add
+`--snapshot results/response3d/axial.png` to save a new PNG.
+
+Each VTU retains the quadratic tetrahedra, the two rotor speeds and separate
+`aero_increment_m` and `centrifugal_preload_m` vectors in meters. The viewer
+applies only the first vector. Omit `--deform` to inspect a scalar slice instead.
+Each row in comparison.json records its volume filename and SHA-256 digest.
+
 ## Native VTK viewer
 
 Install the optional dependency into the interpreter running Vortex. The browser does not need it.

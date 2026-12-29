@@ -28,19 +28,28 @@ Version 0.5.5 adds [propeller benchmarks](verification.md#propeller-measurements
 [cyclic pitch and hub trim](flight.md#cyclic-pitch-and-hub-trim) and
 [automated equal-thrust comparisons](optimization.md#equal-thrust-comparison).
 
+Version 0.5.6 adds [paired propeller comparisons](verification.md#isolating-the-zero-lift-assumption),
+[measured section polars](sections.md#measured-low-reynolds-polars),
+[prestressed solid comparisons](beam.md) with [3D deflection](viewer.md#blade-deflection),
+[forward-flight measurements](flight.md#compare-measured-controls) and
+[uncertainty estimates at equal thrust](optimization.md#power-uncertainty).
+
 ## Next engineering checks
 
-1. Isolate the APC thrust and power discrepancy. Check blade section shape, pitch
-   reference and low-Reynolds coefficients independently. Keep separate test points
-   for evaluating any corrections.
-2. Use the KATANA section coverage report to acquire missing low-Reynolds data and
-   repeat the load comparison. Keep measured and generated polars distinguishable.
-3. Compare the rotating beam with an independently supported ANVIL solid solve at
-   zero speed and multiple spin rates. Match grip, density, elastic modulus and loads.
-4. Compare the uniform-inflow cyclic response against independent forward-flight
-   hub moments and azimuthal loads. Check sensitivity to radial and angular sampling.
-5. Check matched-thrust power changes against measurement and numerical uncertainty
-   before recommending a geometry change.
+1. Investigate the roughly 72% excess thrust in both ROBIN cases. Verify the
+   pitch datum and control conventions, then test measured blade motion and
+   nonuniform inflow. Seek independent hub moments and azimuthal blade loads.
+2. Verify the APC section transition and pitch against a measured blade.
+   Repeat the separate 6023 rpm comparison with measured section coefficients
+   and retain the same common-point screening rules.
+3. Obtain lift and drag curves for the actual KATANA FPV section down to its
+   lowest operating Reynolds number. Keep out-of-range strips visible.
+4. Refine the helicopter blade solid mesh and compare the same load case
+   with a second solver and measured deflections. Include grip compliance
+   and material directionality before extrapolating to a manufactured blade.
+5. Measure power repeatability and repeat the equal-thrust study across
+   operating conditions and section data. The example's nominal 0.0646 W
+   advantage remains unresolved with an assumed 0.1% error per reading.
 
 ## Development and verification
 

@@ -1,6 +1,6 @@
 # Vortex
 
-**Rotor CFD for hover and axial flight** · 0.5.5 engineering preview
+**Rotor CFD for hover and axial flight** · 0.5.6 engineering preview
 
 Vortex solves the axisymmetric incompressible flow around one rotor or a coaxial pair.
 Blade elements apply thrust and torque to the grid, and the local flow feeds
@@ -16,6 +16,16 @@ spectra and shaft orders. See [wake dynamics and refinement results](docs/wake.m
 
 The browser reconstructs the mean field in 3D. The optional [VTK viewer](docs/viewer.md)
 also reads **volumetric OpenFOAM and VTK results** directly.
+
+### Check a prediction
+
+Compare [propeller thrust and power](docs/verification.md#isolating-the-zero-lift-assumption)
+with and without section camber, import [measured low-Reynolds polars](docs/sections.md#measured-low-reynolds-polars)
+or [check prescribed cyclic controls](docs/flight.md#compare-measured-controls) against rotor data.
+For a KATANA blade, [compare beam and solid tip deflections](docs/beam.md)
+and [inspect the 3D response](docs/viewer.md#blade-deflection).
+Use [power uncertainty](docs/optimization.md#power-uncertainty) to see whether an
+equal-thrust improvement survives changes in grid resolution and measurement error.
 
 ### From a blade design to an operating point
 
