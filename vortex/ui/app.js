@@ -17,6 +17,8 @@ function useGrid(grid){
   $("clearGrid").hidden=!grid;
   $("saveGrid").hidden=!grid;
   $("polar").disabled=!!grid;
+  $("zeroLift").disabled=!!grid;
+  if(grid) $("zeroLift").value="";
   if(grid) $("polar").value="";
 }
 $("readGrid").onclick=()=>$("gridFile").click();
@@ -280,6 +282,7 @@ function geometry(data) {
   attachProject(null);
   $("stations").replaceChildren(...data.sections.map(station));
   notes=data.source_notes||[];
+  $("zeroLift").value=data.zero_lift_deg?.map(row=>row.join(", ")).join("\n")||"";
   $("source").textContent=notes.join(" ");
 }
 function populate(data,kind="custom") {
@@ -309,6 +312,8 @@ function readCase() {
   const polar=text?text.split(/\r?\n/).map(line=>line.split(",").map(v=>v.trim()?Number(v):NaN)):null;
   return {...inputs, schema:"vortex.case/1", name:$("caseTitle").textContent,
     radius_m:$("radius").valueAsNumber/1000, sections, polar, source_notes:notes,
+    zero_lift_deg:$("zeroLift").value.trim() ? $("zeroLift").value.trim().split(/\r?\n/).map(
+      row=>row.split(",").map(x=>x.trim()?Number(x):NaN)) : null,
     polar_grid:polarGrid, domain_scale:$("domain_scale").valueAsNumber, ...readControls()};
 }
 

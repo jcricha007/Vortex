@@ -82,12 +82,15 @@ class Sections:
         self.case = case
         self.grid = PolarGrid(case.polar_grid) if case.polar_grid else None
         self.polar = None if case.polar is None else np.asarray(case.polar).T
+        self.camber = np.array(case.zero_lift_deg).T if case.zero_lift_deg else None
 
     def evaluate(self, span, chord, speed, alpha):
         if self.grid:
             return self.grid.evaluate(span, chord * speed / self.case.viscosity_m2_s,
                                       speed / self.case.speed_of_sound_m_s, np.rad2deg(alpha))
         if self.polar is None:
+            if self.camber is not None:
+                alpha = alpha - np.deg2rad(np.interp(span, *self.camber))
             cl = np.clip(2 * np.pi * alpha, -1.2, 1.2)
             cd = 0.012 + 0.018 * cl**2
             limited = np.abs(2 * np.pi * alpha) > 1.2

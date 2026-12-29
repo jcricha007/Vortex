@@ -10,6 +10,7 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 from . import __version__
 from .case import Case, number
+from .airfoil import outline
 from .measure import statistics_for
 from .output import csv_text
 from .solver import Run
@@ -51,6 +52,25 @@ def coefficients(summary, rpm, diameter, density, advance):
     return dict(prop_CT=ct, prop_CP=cp, eta=advance*ct/cp if cp > 0 else None)
 
 
+def with_profiles(case, inputs):
+    """Apply camber to generic lift, leaving authored pitch and drag law unchanged."""
+    stations, notes = [], []
+    for fraction, path in inputs:
+        raw = Path(path).read_bytes()
+        angle = outline(raw.decode("utf-8-sig"))
+        stations.append((float(fraction), angle))
+        notes.append(f"Zero lift at {fraction} R from {Path(path).name} SHA256 {hashlib.sha256(raw).hexdigest()}")
+    return replace(case, zero_lift_deg=stations, source_notes=(*case.source_notes, *notes))
+
+
+def _reference(result, case, advance):
+    ref = result["reference"]
+    if not ref["valid"] or ref["polar_limited"]:
+        return {}, "invalid annulus" if not ref["valid"] else "section limit"
+    value = dict(thrust_N=ref["thrust_N"], shaft_power_W=ref["torque_Nm"]*case.omega)
+    return coefficients(value, case.rpm, case.radius_m*2, case.density_kg_m3, advance), "available"
+
+
 def compare(case, text, source, rpm=None, emit=None):
     if not isinstance(source, str) or not source.strip() or len(source) > 300:
         raise ValueError("Supply a table name up to 300 characters")
@@ -80,6 +100,7 @@ def compare(case, text, source, rpm=None, emit=None):
                 emit(point=i, total=len(points), step=step)
         notify(0, None)
         key = (speed, advance)
+        reference, state = {}, "excluded"
         if ct <= 0 or cp <= 0:
             status, predicted, warning, coverage = "excluded", {}, "Measured point outside positive powered operation.", {}
         else:
@@ -93,17 +114,20 @@ def compare(case, text, source, rpm=None, emit=None):
                     predicted = (coefficients(result["summary"], speed, diameter, case.density_kg_m3, advance)
                                  if result["summary"]["converged"] else {})
                     coverage = result["coverage"]["stages"][0]
-                    cache[key] = status, predicted, warning, coverage
+                    cache[key] = status, predicted, warning, coverage, *_reference(result, operating, advance)
                 except (ValueError, ArithmeticError) as exc:
-                    cache[key] = "failed", {}, str(exc), {}
-            status, predicted, warning, coverage = cache[key]
+                    cache[key] = "failed", {}, str(exc), {}, {}, "failed"
+            status, predicted, warning, coverage, reference, state = cache[key]
         for quantity, measured in zip(("prop_CT", "prop_CP", "eta"), [ct, cp, *eff]):
             value = predicted.get(quantity)
+            annular = reference.get(quantity)
             delta = value - measured if value is not None else None
             rows.append(dict(sample=i, rpm=speed, collective_deg=case.collective_deg, J=advance,
                              axial_m_s=axial, quantity=quantity, measured=measured, predicted=value,
                              error=delta, bias_pct=100*delta/abs(measured) if measured and delta is not None else None,
                              uncertainty=None, within_band=None, status=status, warnings=warning,
+                             bemt_status=state, bemt=annular,
+                             bemt_error=annular-measured if annular is not None else None,
                              flagged_sections=coverage.get("flagged"), flagged_thrust_share=coverage.get("thrust_share"),
                              flagged_torque_share=coverage.get("torque_share"),
                              section_limits=" | ".join(coverage.get("reasons", {}))))
@@ -111,6 +135,22 @@ def compare(case, text, source, rpm=None, emit=None):
                 sha256=hashlib.sha256(text.encode()).hexdigest(), solves=len(cache), rows=rows,
                 convention="n in rev/s, D in m. CT=T/(rho n^2 D^4), CP=P/(rho n^3 D^5), J=V/(nD)",
                 statistics=statistics_for(rows, ("prop_CT", "prop_CP", "eta")))
+
+
+def paired(baseline, candidate):
+    """Compare errors on one common set of test rows, including their review status."""
+    if baseline["sha256"] != candidate["sha256"]:
+        raise ValueError("Use the same measurement table")
+    quantities = ("prop_CT", "prop_CP", "eta")
+    common = [[], []]
+    for a,b in zip(baseline["rows"], candidate["rows"], strict=True):
+        if any(a[k] != b[k] for k in ("sample","rpm","J","quantity","measured")):
+            raise ValueError("Operating points differ")
+        if a["status"] == b["status"] == "compared":
+            for rows, row in zip(common, (a,b)):
+                rows.append(row)
+    return dict(samples=[r["sample"] for r in common[0] if r["quantity"]=="prop_CT"],
+                baseline=statistics_for(common[0],quantities), candidate=statistics_for(common[1],quantities))
 
 
 def main():
@@ -122,8 +162,11 @@ def main():
     p.add_argument("--blades", type=int)
     p.add_argument("--cells", type=int)
     p.add_argument("--rpm", type=float, help="required only for a J CT CP eta table")
+    p.add_argument("--profile", nargs=2, action="append", metavar=("R/R", "DAT"),
+                   help="cambered generic model at this radius, repeat in order from root to tip")
     p.add_argument("measurements", type=Path)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--paired", action="store_true", help="also solve the unmodified case for a paired comparison")
     args = p.parse_args()
     try:
         if args.out.exists():
@@ -137,7 +180,17 @@ def main():
             case = Case.read(args.case)
             if args.cells is not None:
                 case = replace(case, cells_per_radius=args.cells)
-        report = compare(case, args.measurements.read_bytes().decode(), args.measurements.name, args.rpm)
+        original = case
+        if args.paired and not args.profile:
+            raise ValueError("Supply --profile for a paired comparison")
+        if args.profile:
+            case = with_profiles(case, args.profile)
+        inputs = (args.measurements.read_bytes().decode(), args.measurements.name, args.rpm)
+        report = compare(case, *inputs)
+        if args.paired:
+            report["baseline"] = compare(original, *inputs)
+            report["paired"] = paired(report["baseline"],report)
+            print("Common screened samples",json.dumps(report["paired"]))
         first = report["rows"][0]
         case = replace(case, rpm=first["rpm"], axial_m_s=first["axial_m_s"])
         args.out.mkdir(parents=True)
@@ -145,7 +198,8 @@ def main():
             (args.out/name).write_text(json.dumps(obj, indent=2, allow_nan=False)+"\n", encoding="utf-8")
         (args.out/"residuals.csv").write_text(csv_text(report["rows"]), encoding="utf-8", newline="")
         print(report["solves"], "solves.", json.dumps(report["statistics"]))
-        return 2 if any(r["status"] in ("failed", "unsettled") for r in report["rows"]) else 0
+        rows = report["rows"] + report.get("baseline",{}).get("rows",[])
+        return 2 if any(r["status"] in ("failed", "unsettled") for r in rows) else 0
     except (OSError, ArithmeticError, ValueError) as exc:
         p.error(str(exc))
 
