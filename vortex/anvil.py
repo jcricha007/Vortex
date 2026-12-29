@@ -125,7 +125,24 @@ def _model(data, template, support, young_pa, poisson):
     return mesh, supports, material
 
 
-def export(run, out, *, mesh=None, template=None, katana=None, vortex_frame=False,
+def quarter_chord(katana,rotor,rows):
+    """Interpolate the posed quarter chord, preserving each projected lever arm."""
+    from .surface import assembly
+    sections = _json(katana/"cad"/"manifest.json")["sections"]
+    curves = []
+    radial = np.asarray(rotor.sections)[:,0]*rotor.radius_m
+    for blade,points in enumerate(assembly(rotor,katana/"cad")):
+        q = np.asarray([.75*p[s["leading_edge_index"]]+.125*(
+                         p[s["trailing_edge_upper_index"]]+p[s["trailing_edge_lower_index"]])
+                         for p,s in zip(points,sections,strict=True)])
+        angle = np.deg2rad(rotor.phase_deg)+2*np.pi*blade/rotor.blade_count
+        if not np.allclose(q @ [np.cos(angle),np.sin(angle),0.],radial,rtol=0.,atol=1.e-9):
+            raise ValueError("Posed quarter chord differs from the projected station radii")
+        curves.append(q[:,[1,0,2]]*[-1,1,-1])
+    return np.asarray([[np.interp(r["r_m"],radial,x) for x in curves[r["blade"]-1].T] for r in rows])
+
+
+def export(run, out, *, mesh=None, template=None, katana=None, vortex_frame=False, posed=False,
            stage=1, blade=None, region="all", max_distance, support=None, young_pa=None, poisson=None,
            body_density=None, angular_accel=0., gravity=(0., 0., 0.), acceleration=(0., 0., 0.)):
     """Write only after ANVIL has accepted and independently reloaded the new solid case."""
@@ -157,6 +174,18 @@ def export(run, out, *, mesh=None, template=None, katana=None, vortex_frame=Fals
     eligible = set().union(*(model.region_nodes(name) for name in regions)) - fixed
     nodes = np.asarray(model.nodes)
     points, forces = in_frame(rows, origin, bool(katana))
+    placement = None
+    if posed:
+        if not katana:
+            raise ValueError("Posed strip placement requires KATANA")
+        placed = quarter_chord(katana,rotor,rows)
+        added = np.cross(placed-points,forces).sum(axis=0)
+        if abs(added[2])>1.e-9*max(1.,np.linalg.norm(forces,axis=1).sum()*rotor.radius_m):
+            raise ValueError("Quarter-chord placement changed the shaft reaction")
+        placement = dict(line="posed quarter chord",added_moment_Nm=added.tolist(),
+                         maximum_shift_m=float(np.linalg.norm(placed-points,axis=1).max()),
+                         strip_points_m=placed.tolist())
+        points = placed
     nodal, patches = distribute(points, forces, nodes, eligible, max_distance)
     aero = balance(points, forces, nodes, nodal)
     aero_count = int(nodal.any(axis=1).sum())
@@ -202,6 +231,10 @@ def export(run, out, *, mesh=None, template=None, katana=None, vortex_frame=Fals
                  load_region=region, loaded_nodes=len(loaded), max_distance_m=max_distance,
                  patches=patches, balance=check, warnings=report["warnings"], omitted=report["omitted"],
                  scope="Steady air loads only. Review load path and restraints before structural analysis.")
+    if placement:
+        audit["placement"] = placement
+        audit["warnings"] = [*audit["warnings"],
+            "Posed lever arms only. The aerodynamic solution uses the projected blade."]
     if inertia:
         audit.update(schema="vortex.anvil/2", body=inertia, aerodynamic_balance=aero,
                      aerodynamic_nodes=aero_count, scope="Steady air loads and rigid-body inertial snapshot.",
@@ -227,6 +260,7 @@ def main():
     frame.add_argument("--katana", type=Path, help="vortex.katana --cad export directory")
     frame.add_argument("--vortex-frame", action="store_true", help="mesh is in global Vortex axes and metres")
     parser.add_argument("--stage", type=int, default=1)
+    parser.add_argument("--posed",action="store_true",help="place projected loads on the posed KATANA quarter chord")
     parser.add_argument("--blade", type=int, help="1-based blade number, default all blades on the selected stage")
     parser.add_argument("--region", default="all", help="ANVIL load face group, default all named surfaces")
     parser.add_argument("--max-distance", type=float, required=True, help="surface search limit in metres")

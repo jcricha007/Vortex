@@ -60,6 +60,42 @@ For each strip, the nearest 128 eligible nodes within that distance form a patch
 
 This distribution preserves resultant forces and moments. Local stress near load patches and supports depends on the chosen distribution and restraint. The aerodynamic model omits chordwise pressure, sectional pitching moments, sweep and coning effects on the load line, unsteady forces, deformation feedback and fatigue. A structural solution requires a separate solver run and engineering review.
 
+## Transfer all blades of a hover point
+
+Start with an eligible [hover map](hover-map.md) point. Mesh each
+physical blade separately from the original STEP at that collective.
+Inspect the body list before selecting ANVIL's zero-based body index.
+Exclude the hub, grips, linkages and all non-blade bodies.
+
+```sh
+python -m anvil mesh-solid blade-recipe.json --cad straight-6/cad/geometry.step --body 0 --output mesh-a --timeout 540
+python -m anvil mesh-solid blade-recipe.json --cad straight-6/cad/geometry.step --body 1 --output mesh-b --timeout 540
+python -m vortex.rotor_transfer straight/point-004 straight-6 --meshes PATH-A/mesh.json PATH-B/mesh.json --out reactions --young-pa 70e9 --poisson .30 --max-distance .020
+```
+
+The recipe uses the same fields as examples/anvil-helicopter-mesh.json.
+For DF-01 the blade bodies were 0 and 1, plus body 2 for the three-blade
+tail. The thin-feature mesh settings were 7.5 mm straight, 5 mm swept and
+2.2 mm for the tails. The 7.5 mm swept trial differed from CAD volume by
+2.49% and failed the 2% ANVIL limit. The finer mesh passed. The maximum
+patch distances were 20 mm on the mains and 6 mm on the tails.
+
+Vortex identifies each blade from its projected root and tip and locates
+the root plane in the blade's own radial direction. It checks pose,
+body uniqueness, source hashes, volume and the solved strip data before
+writing the complete set. The posed method interpolates the verified
+quarter-chord line at each strip. Shaft torque stays fixed. The difference
+from the straight reference line adds a bending moment recorded in each
+transfer receipt. For a single transfer the same option is `--posed`.
+An assembled reaction check also requires transverse forces and bending
+moments to cancel in symmetric hover.
+
+Open each blade's solid-case.json separately in ANVIL. The example
+material and planar root clamp are illustrative. These cases apply
+static aerodynamic reactions only. They omit centrifugal loading,
+hub compliance, gyroscopic loads, local pitching moments and structural
+feedback. They provide no strength or fatigue assessment.
+
 ## Local check
 
 With KATANA 0.7.0 and ANVIL 0.40.0 the 325 mm sample at 3,000 rpm and 6 degrees collective converged using the generic section model. A 9 mm standard mesh trial failed the native element checks. The 4.5 mm thin-feature recipe passed on the paired STEP. Mesh sizing is specific to this geometry.
