@@ -45,6 +45,10 @@ separates aerodynamic and inertial loads and checks the complete rotor at the sh
 
 Evaluate [centrifugal stiffening with finite rotations](docs/rotating.md)
 at the same strip loads with and without rotation.
+Compare [spanwise laminate schedules](docs/rotating.md#spanwise-laminate-schedules),
+[KATANA grip compliance](docs/rotating.md#spindle-grip-and-root-attachment),
+[mesh and gauge checks](docs/rotating.md#check-structural-refinement-and-measurements)
+and [two-way sectional feedback](docs/rotating.md#feed-deformation-back-to-the-flow).
 Inspect [combined blade loads in 3D](docs/viewer.md#inspect-combined-blade-loads)
 or review reactions and spanwise section loads in CSV. Both DF-01 main
 blade screens require nonlinear follow-up. See the [main audit](docs/main-audit.md)
