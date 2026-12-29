@@ -1,6 +1,19 @@
 # Vortex study archive
 
-Start with [Vortex-0.5.12-Studies.zip](Vortex-0.5.12-Studies.zip).
+Start with [Vortex-0.5.13-Studies.zip](Vortex-0.5.13-Studies.zip).
+Use the [hover map guide](../docs/hover-map.md) to load any combined
+`04-maps/<rotor>/map.json` in Results. These are illustrative isolated
+screens with unconfirmed operating inputs.
+
+| Folder | Result | Boundary |
+| --- | --- | --- |
+| 01-coaxial | 40 paired starts at 19, 38 and 57 cells/R, including two minimum travel settings | Nominal stage thrust errors remain −11.72% and +5.22% at 57 cells/R after 40 radii. The computed section exceeds the 0.3% start criterion. |
+| 02-low-re | Two networks and two transition settings for both tails, with separate symmetric-section readings | Transition sensitivity changes thrust. No measured DF-01 polars. |
+| 03-tip | 16 fixed-grid solves across four tip integration settings | Comparing four and eight subdivisions checks radial integration only. |
+| 04-maps | 108 original solves, two longer repeats and 11 follow-up runs. The original table retains 25 of 36 points. | Six tail tip holds and four main root holds remain. A separate wider table covers the three-blade tail at 2,400 rpm and +6°. |
+| 05-transfer | Nine individually meshed blades, all four rotor force and moment balances | Static aerodynamic loads with ideal clamps. No stress, spin or strength evaluation. |
+
+The prior [Vortex-0.5.12-Studies.zip](Vortex-0.5.12-Studies.zip) covers import checks and the first paired starts.
 Open the README inside the ZIP for source locations and replay commands.
 The [KATANA handoff notes](../docs/katana.md#handoff-for-validation)
 explain how to create test requests for a different blade.
@@ -71,6 +84,7 @@ in Engineering Studies. The local checker verifies these cross-archive links.
 
 | Archive | Contents |
 | --- | --- |
+| [Vortex-0.5.13-Studies.zip](Vortex-0.5.13-Studies.zip) | Aligned coaxial trials, transition and tip checks, DF-01 hover maps, measurement conditions and blade reactions |
 | [Vortex-0.5.12-Studies.zip](Vortex-0.5.12-Studies.zip) | Handoff checks, DF-01 strip queries and loads, coaxial start sensitivity, timing and solver agreement |
 | [Vortex-0.5.11-Studies.zip](Vortex-0.5.11-Studies.zip) | Section accuracy and timings, shaft comparisons, blade compliance and coaxial interaction |
 | [Vortex-0.5.10-Studies.zip](Vortex-0.5.10-Studies.zip) | Six folders with flow diagnostics, APC and hover checks, layered meshes, design search, UI reviews and the project transfer receipt |
