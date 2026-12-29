@@ -27,7 +27,7 @@ python -m vortex.solid results/heli-run results/heli results/heli-transfer --den
 python -m vortex.view results/response3d/response-03.vtu --deform 10 --field axial_mm
 ```
 
-The three files follow the requested speed order. Each uses the same aerodynamic
+Files follow the distinct preload speeds in ascending order. Each uses the same aerodynamic
 forces. Only the centrifugal preload changes. The wireframe shows the original
 mesh. The colored surface shows the incremental aerodynamic displacement from
 the prestressed solve. Shape magnification affects the display only. The color
