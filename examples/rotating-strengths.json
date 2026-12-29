@@ -1,0 +1,11 @@
+{
+  "label": "Illustrative screening values only, no material qualification",
+  "interface_shear_pa": 35000000,
+  "allowables": {
+    "UD": {
+      "Xt_pa": 1500000000, "Xc_pa": 950000000,
+      "Yt_pa": 40000000, "Yc_pa": 150000000,
+      "S_pa": 65000000, "interaction": -0.5
+    }
+  }
+}
