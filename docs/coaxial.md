@@ -173,6 +173,26 @@ requires both starts to pass and every signed stage load to agree within
 limits and starting-grid failures. A low combined CT error alone is
 insufficient evidence for a new section law.
 
+## Compare longer integrations
+
+Set **Minimum flow travel in radii** to 40 in the interaction panel
+or append `--min-travel 40` to either stage audit command or to
+`python -m vortex.interaction`. Use a new output folder. The default
+is 10. The starting grid still uses the normal stop test. Each target,
+including the independent uniform start, must pass three consecutive
+checks after the requested minimum. A step cap still takes precedence.
+Flow travel integrates peak speed over time in units of rotor radius.
+It is a numerical settling diagnostic, separate from physical wake age.
+
+At 57 cells/R the original maximum start differences were 0.327% on
+the nominal grid and 0.388% for the computed section. Both exceeded
+the 0.3% screening threshold. With 40 radii minimum, the nominal pair
+reached 0.230%, the two offset checks stayed below 0.232% and the
+computed section still differed by 0.323%. Leave the latter unscored.
+The nominal upper and lower CT biases were −11.72% and +5.22%.
+The paired audit does not substitute for the isolated control runs
+required for thrust and power ratios.
+
 ## Earlier hover example
 
 An exploratory 8-cell/R comparison used the 1,250 rpm hover case. At 0.25 R separation, the co-rotating pair gave 770.16 N and the counter-rotating pair 800.57 N. At 0.40 R these became 776.02 N and 807.44 N. All four passed the numerical stopping criteria. This is a sensitivity example, with no experimental validation. The [DUST study](https://github.com/TheMahaanOne/coaxial-rotor-dust) informed the choice of spacing and phase variables. Its hardware and measured numbers are different.

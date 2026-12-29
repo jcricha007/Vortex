@@ -24,6 +24,7 @@ export function setupMeasurements(api){
       }
       return tr;
     }));
+    $("interactionNote").textContent+=" Minimum travel "+report.min_travel_R+" R.";
     if(report.seed_cells){
       const used=report.trials.filter(t=>t.initialization?.used).length;
       $("interactionNote").textContent+=" Used "+used+" of "+report.coarse_solves+
@@ -63,7 +64,7 @@ export function setupMeasurements(api){
       const seed=$("interactionSeed").value;
       const limit=$("interactionTolerance").value;
       await api.stream("/interaction",{case:api.readCase(),gaps,hands,seed_cells:seed?Number(seed):null,
-        start_tolerance_pct:limit?Number(limit):null},event=>{
+        start_tolerance_pct:limit?Number(limit):null,min_travel_R:Number($("interactionTravel").value||10)},event=>{
         if(event.report) showInteraction(event);
         else{
           $("progress").max=event.total;

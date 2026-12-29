@@ -46,13 +46,13 @@ def matrix(c,grid=None):
 
 
 def solve(job):
-    label,c,shift,seed,tol = job
-    warm = _trial(c,None,1,2,seed,shift_cells=shift)
-    cold = _trial(c,None,2,2,shift_cells=shift)
+    label,c,shift,seed,tol,travel = job
+    warm = _trial(c,None,1,2,seed,shift_cells=shift,min_travel_R=travel)
+    cold = _trial(c,None,2,2,shift_cells=shift,min_travel_R=travel)
     check = check_start(warm,cold,tol)
     row = dict(variant=label,cells=c.cells_per_radius,shift_cells=shift,
                spacing_R=c.secondary["spacing_R"],root=c.root,eddy_ratio=c.eddy_viscosity_ratio,
-               seed=seed,tolerance_pct=tol,status=warm["status"],reason=warm["reason"],
+               seed=seed,tolerance_pct=tol,min_travel_R=travel,status=warm["status"],reason=warm["reason"],
                max_difference_pct=check["maximum_pct"],cold_steps=cold.get("steps"),
                warm_steps=warm.get("steps"),coarse_steps=(warm["initialization"] or {}).get("steps"))
     # A changed root is a different physical blade. Keep the observations off it.
@@ -85,11 +85,14 @@ def main():
     p.add_argument("--cells",type=int,nargs="+",default=[19,38])
     p.add_argument("--seed",type=int,default=16)
     p.add_argument("--max-steps",type=int,default=18000)
+    p.add_argument("--min-travel",type=float,default=10.,help="minimum flow travel on each target grid in radii")
     p.add_argument("--alignment-only",action="store_true",
                    help="omit the diffusion and root variations")
     p.add_argument("--jobs",type=int,choices=range(1,9),default=1)
     p.add_argument("--computed",action="store_true",help="include the optional NeuralFoil section")
     args = p.parse_args()
+    if not 10<=args.min_travel<=1000:
+        p.error("Require minimum travel from 10 to 1000 radii")
     if (len(set(args.cells))!=len(args.cells) or not 8<=args.seed<min(args.cells)
             or max(args.cells)>MAX_CELLS or len(args.cells)>8 or not 1<=args.max_steps<=20000):
         p.error("Use up to eight distinct resolutions above the 8+ cell seed, at most 60, and 1-20000 steps")
@@ -98,7 +101,7 @@ def main():
         import neuralfoil
         grid = computed_section(neuralfoil)
     base = replace(Case.read(REFERENCE),max_steps=args.max_steps)
-    jobs = [(key,c,offset,args.seed,.3) for n in args.cells
+    jobs = [(key,c,offset,args.seed,.3,args.min_travel) for n in args.cells
             for key,c,offset in matrix(replace(base,cells_per_radius=n),grid)
             if not (args.alignment_only and key.startswith(("diffusion","root")))]
     args.out.mkdir(parents=True)

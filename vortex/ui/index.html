@@ -219,6 +219,9 @@
                 <label class="wide">Check both starts within %
                   <input id="interactionTolerance" type="number" step="any" min="0" max="100" placeholder="Blank skips the second solve">
                 </label>
+                <label class="wide">Minimum flow travel in radii
+                  <input id="interactionTravel" type="number" value="10" min="10" max="1000" step="any">
+                </label>
                 <button type="button" class="wide" id="runInteraction">Compare isolated rotors</button>
               </details>
               <p>Both phases are absolute, measured from +X. Equal radii.</p>

@@ -198,7 +198,9 @@ class Run:
         self.window.append((values, state))
         return row
 
-    def solve(self, progress=None):
+    def solve(self, progress=None, *, min_travel_R=10.):
+        if type(min_travel_R) not in (int,float) or not 10<=min_travel_R<=1000:
+            raise ValueError("Minimum flow travel must be between 10 and 1000 radii")
         loads = self.sample_all()
         last = self.checkpoint(loads)
         stable = 0
@@ -208,7 +210,7 @@ class Run:
                 loads = self.sample_all()
                 if self.travel - last["travel_R"] >= 0.5:
                     last = self.checkpoint(loads)
-                    good = (self.travel >= 10 and last["load_change"] < 0.001
+                    good = (self.travel >= min_travel_R and last["load_change"] < 0.001
                             and last["field_change"] < 0.003
                             and last.get("twist_residual_deg",0.)<=1.e-4)
                     stable = stable + 1 if good else 0

@@ -27,7 +27,7 @@ def reference(case):
     return MEASURED
 
 
-def _trial(c, emit, i, total,seed_cells=None, *, shift_cells=0.):
+def _trial(c, emit, i, total,seed_cells=None, *, shift_cells=0.,min_travel_R=10.):
     initialization = None
     phase = "coarse" if seed_cells else "target"
     def progress(step, _):
@@ -44,7 +44,7 @@ def _trial(c, emit, i, total,seed_cells=None, *, shift_cells=0.):
             initialization = dict(cells_per_radius=seed_cells,steps=coarse.steps,used=coarse.converged)
             phase = "target"
             progress(0,None)
-        result = run.solve(progress)
+        result = run.solve(progress,min_travel_R=min_travel_R)
         check = stats(result,c,{})
     except (ArithmeticError,ValueError) as exc:
         return dict(status="failed",reason=f"{phase} grid {exc}",stages=[],warnings="",
@@ -156,9 +156,11 @@ def isolated_lower(pair):
     return replace(lower,eddy_viscosity_ratio=ratio)
 
 
-def study(case, gaps=None, hands=None, emit=None, *, seed_cells=None,start_tolerance_pct=None):
+def study(case, gaps=None, hands=None, emit=None, *, seed_cells=None,start_tolerance_pct=None,min_travel_R=10.):
     if len(case.stages())!=2:
         raise ValueError("Enable both rotors before comparing their interaction")
+    if not 10<=number(min_travel_R,"Minimum flow travel")<=1000:
+        raise ValueError("Require minimum travel from 10 to 1000 radii")
     if seed_cells is not None and (type(seed_cells) is not int or not 8<=seed_cells<case.cells_per_radius):
         raise ValueError("Start at 8 or more cells/R below the target resolution")
     verify = start_tolerance_pct is not None
@@ -186,9 +188,9 @@ def study(case, gaps=None, hands=None, emit=None, *, seed_cells=None,start_toler
     trials = []
     def solve(c,role):
         index = len(trials)*(2 if verify else 1)+1
-        trial = _trial(c,emit,index,total,seed_cells)
+        trial = _trial(c,emit,index,total,seed_cells,min_travel_R=min_travel_R)
         if verify:
-            uniform = _trial(c,emit,index+1,total)
+            uniform = _trial(c,emit,index+1,total,min_travel_R=min_travel_R)
             trial["start_check"] = check_start(trial,uniform,start_tolerance_pct)
         trials.append(dict(role=role,rotation=c.rotation,spacing_R=c.secondary["spacing_R"] if c.secondary else None,
                            lower_rotation=c.secondary_case().rotation if c.secondary else None,
@@ -209,7 +211,7 @@ def study(case, gaps=None, hands=None, emit=None, *, seed_cells=None,start_toler
         profiles.extend(rings)
     return dict(schema="vortex.interaction/1", case=base.data(), solves=total,
                 trials=trials,seed_cells=seed_cells,coarse_solves=count if seed_cells else 0,
-                start_tolerance_pct=start_tolerance_pct,
+                start_tolerance_pct=start_tolerance_pct,min_travel_R=min_travel_R,
                 rows=rows,stages=stages,profiles=profiles,
                 effective_viscosity_m2_s=base.viscosity_m2_s+base.eddy_viscosity_ratio*base.tip_speed*base.radius_m,
                 source="Nagashima via NASA TP 3675 Fig. 27 and Lee et al. (2009) Fig. 7"
@@ -228,6 +230,7 @@ def main():
     p.add_argument("--seed-cells",type=int,help="initialize each target from its own coarser solution")
     p.add_argument("--start-tolerance-pct",type=float,help="also check uniform starts against this percent limit")
     p.add_argument("--max-steps",type=int,help="limit per grid, up to 20000")
+    p.add_argument("--min-travel",type=float,default=10.,help="minimum target-grid flow travel in radii")
     p.add_argument("--out",type=Path,required=True)
     args = p.parse_args()
     try:
@@ -239,7 +242,7 @@ def main():
         if args.max_steps is not None:
             case = replace(case,max_steps=args.max_steps)
         report = study(case,args.spacing,args.hands,seed_cells=args.seed_cells,
-                       start_tolerance_pct=args.start_tolerance_pct)
+                       start_tolerance_pct=args.start_tolerance_pct,min_travel_R=args.min_travel)
         args.out.mkdir(parents=True)
         for key in ("rows","stages","profiles"):
             if report[key]:
