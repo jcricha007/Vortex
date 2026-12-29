@@ -13,6 +13,15 @@ def rotate(points, angle):
     return np.asarray(points) @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
 
 
+def symmetric_section(samples=96):
+    """Unit-chord closed 12% section, trailing edge to upper side first."""
+    beta = np.linspace(0, 2*np.pi, samples, endpoint=False)
+    x = (1 + np.cos(beta)) / 2
+    h = np.sign(np.sin(beta)) * 0.6 * (0.2969*np.sqrt(x) - 0.126*x - 0.3516*x**2
+                                        + 0.2843*x**3 - 0.1036*x**4)
+    return x,h
+
+
 def analytic(c):
     """Closed symmetric 12% section, quarter-chord pitch axis."""
     span, chord, twist = np.array(c.sections).T
@@ -21,10 +30,7 @@ def analytic(c):
     regular = np.linspace(c.root, 1, 25)
     extra = [f for f in regular if np.min(abs(authored-f)) > 1e-9]
     stations = np.sort(np.r_[authored, extra])
-    beta = np.linspace(0, 2*np.pi, 96, endpoint=False)
-    x = (1 + np.cos(beta)) / 2
-    h = np.sign(np.sin(beta)) * 0.6 * (0.2969*np.sqrt(x) - 0.126*x - 0.3516*x**2
-                                        + 0.2843*x**3 - 0.1036*x**4)
+    x,h = symmetric_section()
     rings = []
     for f in stations:
         width = np.interp(f, span, chord)

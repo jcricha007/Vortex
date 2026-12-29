@@ -7,6 +7,9 @@ from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 
 
+MAX_CELLS = 60
+
+
 def number(x, label):
     if type(x) not in (int, float) or not -1e100 < x < 1e100:
         raise ValueError(f"{label} must be a finite number")
@@ -74,7 +77,7 @@ class Case:
         if not isinstance(self.name, str) or not self.name.strip() or len(self.name) > 100:
             raise ValueError("Enter a case name up to 100 characters")
         for key, low, high in [
-            ("blade_count", 1, 12), ("cells_per_radius", 8, 40), ("max_steps", 1, 20000),
+            ("blade_count", 1, 12), ("cells_per_radius", 8, MAX_CELLS), ("max_steps", 1, 20000),
             ("radius_m", 0.005, 30), ("rpm", 1, 100000), ("collective_deg", -60, 60),
             ("axial_m_s", 0, 150), ("density_kg_m3", 0.01, 5),
             ("viscosity_m2_s", 1e-7, 0.01), ("speed_of_sound_m_s", 180, 500),

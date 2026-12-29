@@ -8,7 +8,7 @@ from pathlib import Path
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS","1")
 
-from .case import Case, number
+from .case import MAX_CELLS, Case, number
 from .output import csv_text
 from .study import stats
 from .trim import trim
@@ -37,8 +37,8 @@ def validate(case,plan):
         if x<0 or (key.endswith("_pct") and x>=100):
             raise ValueError("Use nonnegative limits and percentages below 100")
     grid = plan.get("verify_cells_per_radius")
-    if grid is not None and (type(grid)!=int or not case.cells_per_radius<grid<=40):
-        raise ValueError("Choose a finer verification grid through 40 cells/R")
+    if grid is not None and (type(grid)!=int or not case.cells_per_radius<grid<=MAX_CELLS):
+        raise ValueError("Choose a finer verification grid through 60 cells/R")
     tolerance = number(plan.get("tolerance_N"),"Thrust tolerance")
     for p in points:
         if not isinstance(p,dict) or set(p)!={"axial_m_s","density_kg_m3","thrust_N","duration_s"}:

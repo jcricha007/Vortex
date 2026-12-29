@@ -19,7 +19,7 @@ with rpm and angles in degrees at input.
 | `speed_of_sound_m_s` | Used for Mach diagnostics only |
 | `eddy_viscosity_ratio` | Prescribed extra viscosity divided by ΩR². Zero disables this term. |
 | `polar` | Optional triples of angle of attack in degrees, lift coefficient and drag coefficient |
-| `cells_per_radius`, `max_steps` | Integer resolution from 8 to 40, and step cap from 1 to 10,000 |
+| `cells_per_radius`, `max_steps` | Integer resolution from 8 to 60, and step cap from 1 to 20,000 per grid |
 | `source_notes` | Optional import assumptions carried into the run |
 
 The active pitch is twist plus collective, constrained to 0–60°. Chord and twist

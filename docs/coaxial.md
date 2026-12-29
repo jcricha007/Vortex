@@ -143,6 +143,36 @@ data cannot separate their effects. The opposite signs of the two stage
 errors persist even on the aligned meshes. See the [archived histories](../validation/README.md)
 for the stopping checks and the start-sensitive 10 cells/R case.
 
+## Separate numerical and section assumptions
+
+The paired audit runs the same 80 mm geometry on aligned meshes. Use
+the [optional accelerated backend](acceleration.md) for the finer grids.
+Install NeuralFoil 0.4.9 to include the computed section. Skip the
+computed flag to use only the generic section law.
+
+```sh
+python -m vortex.stage_audit --cells 19 38 --computed --jobs 4 --out results/coaxial-audit
+python -m vortex.stage_audit --cells 57 --alignment-only --computed --max-steps 20000 --jobs 3 --out results/coaxial-fine
+```
+
+At 19, 38 and 57 cells/R the gap spans 4, 8 and 12 cells. Shifting
+both disks half a cell relative to the grid keeps the physical gap,
+mesh pitch and source weights consistent. The two signs also move the
+open boundaries by half a cell relative to the disks. Compare the two
+shifts with each other and with the nominal case at the same resolution.
+Separate runs halve or double the eddy-viscosity coefficient, change
+the assumed rectangular cutout to 18% or 24%, or use the closed 12%
+symmetric profile from the surface model. The last option uses a
+Mach-zero Reynolds grid with 24 levels and 26 angles.
+
+Inspect stages.csv for the uniform and seeded CT on both stages. Bias
+uses the uniform solution at the published controls. A changed root
+receives only a difference from the nominal simulation. The comparison
+requires both starts to pass and every signed stage load to agree within
+0.3%. Check audit.json for both histories, any reversed flow, polar
+limits and starting-grid failures. A low combined CT error alone is
+insufficient evidence for a new section law.
+
 ## Earlier hover example
 
 An exploratory 8-cell/R comparison used the 1,250 rpm hover case. At 0.25 R separation, the co-rotating pair gave 770.16 N and the counter-rotating pair 800.57 N. At 0.40 R these became 776.02 N and 807.44 N. All four passed the numerical stopping criteria. This is a sensitivity example, with no experimental validation. The [DUST study](https://github.com/TheMahaanOne/coaxial-rotor-dust) informed the choice of spacing and phase variables. Its hardware and measured numbers are different.
