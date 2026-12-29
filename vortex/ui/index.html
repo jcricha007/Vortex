@@ -56,9 +56,11 @@
           <section>
             <div class="row">
               <h2>Rotor</h2><button type="button" class="link" id="import">Import geometry</button>
-              <input type="file" accept=".csv,.dat" id="csvFile" hidden>
+              <input type="file" accept=".csv,.dat,.katana" id="csvFile" hidden>
             </div>
-            <p>KATANA stations.csv or pyHyp rotor .dat</p>
+            <p>KATANA project, stations.csv or pyHyp rotor .dat</p>
+            <label class="wide">KATANA pitch override · °<input type="number" step="any" id="importPitch" placeholder="Use project collective"></label>
+            <button id="detachModel" type="button" class="link" hidden>Detach KATANA preview</button>
             <div class="pair">
               <label>Radius <span>mm</span><input id="radius" type="number" step="any" required></label>
               <label>Blades<input id="blade_count" type="number" required></label>

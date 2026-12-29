@@ -53,7 +53,15 @@ $("gridFile").onchange=async()=>{
 const keys = ["rpm", "blade_count", "collective_deg", "axial_m_s", "density_kg_m3", "root_cutout",
   "viscosity_m2_s", "speed_of_sound_m_s", "cells_per_radius", "max_steps", "eddy_viscosity_ratio"];
 let notes=[], result=null, zip=null, controller=null, live=[], exemplar="hover";
-let prepared=null, view="orbit";
+let prepared=null, view="orbit", katanaProject=null;
+function attachProject(project){
+  katanaProject=project;
+  $("detachModel").hidden=!project;
+}
+$("detachModel").onclick=()=>{
+  attachProject(null);clearPreparation();
+  message("Kept projected stations. Check blades now uses an assumed section.");
+};
 function clearPreparation(){
   prepared=null;
   $("inspection").hidden=true;
@@ -66,8 +74,15 @@ $("inspect").onclick=async()=>{
   clearPreparation();busy(true);
   message("Checking exported blade surfaces…");
   try{
-    prepared=await parse("/geometry",readCase());
-    prepared.case=readCase();
+    const model=readCase();
+    const data=katanaProject?await parse("/katana",{project:katanaProject,case:model}):await parse("/geometry",model);
+    showInspection(data,model);
+  }catch(e){clearPreparation();fail(e);}
+  finally{busy(false);}
+};
+function showInspection(data,model){
+    prepared=data;
+    prepared.case=model;
     const report=prepared.report, box=$("geometryReport");
     box.replaceChildren();
     function line(s,warn=false){
@@ -87,9 +102,7 @@ $("inspect").onclick=async()=>{
     $("solid").hidden=false;
     selectView("solid");
     message("Blade surfaces checked. STL bundle ready.");
-  }catch(e){clearPreparation();fail(e);}
-  finally{busy(false);}
-};
+}
 $("skin").onclick=()=>saveArchive("vortex-geometry.zip",prepared.archive);
 $("copyStations").onclick=()=>{ $("sections2").value=stationsText(readStations()); edit(); };
 function plotBlade(){
@@ -237,6 +250,7 @@ function station(row) {
 }
 
 function geometry(data) {
+  attachProject(null);
   $("stations").replaceChildren(...data.sections.map(station));
   notes=data.source_notes||[];
   $("source").textContent=notes.join(" ");
@@ -330,7 +344,10 @@ async function run(trim=false) {
           }
         }
         if(event.result) {
-          if(event.result.trim) populate(event.result.case);
+          if(event.result.trim){
+            const project=katanaProject;
+            populate(event.result.case);attachProject(project);
+          }
           result=event.result;
           const f=result.field;
           f.speed_m_s=f.axial_m_s.map((row,i)=>row.map((v,j)=>Math.hypot(v,f.radial_m_s[i][j],f.swirl_m_s[i][j])));
@@ -363,7 +380,7 @@ async function example(kind, solve=false){
 }
 $("inputs").oninput=e=>{
   if(e.target.closest("#studySetup")||e.target.closest("#measurementSetup")||e.target.closest("#foilSetup")) return;
-  if(!["example","csvFile","gridFile"].includes(e.target.id) && !e.target.id.startsWith("trim")) edit();
+  if(!["example","csvFile","gridFile","importPitch"].includes(e.target.id) && !e.target.id.startsWith("trim")) edit();
 };
 $("trimRun").onclick=()=>{if(!controller && $("form").reportValidity()) run(true);};
 $("example").onchange=e=>example(e.target.value);
@@ -403,7 +420,13 @@ for(const [button,id] of [["open","caseFile"],["import","csvFile"]]){
       const text=await file.text();
       if(id==="caseFile") populate((await parse("/validate",JSON.parse(text))).case);
       else {
-        if(file.name.toLowerCase().endsWith(".dat")) {
+        if(file.name.toLowerCase().endsWith(".katana")){
+          const project=JSON.parse(text);
+          const collective=$("importPitch").value===""?null:$("importPitch").valueAsNumber;
+          const data=await parse("/katana",{project,collective});
+          populate(data.case);attachProject(project);
+          showInspection(data,data.case);
+        }else if(file.name.toLowerCase().endsWith(".dat")) {
           const data=await parse("/pyhyp",text);
           $("radius").value=Number((data.radius_m*1000).toPrecision(14));
           for(const key of ["blade_count","root_cutout","collective_deg"]) $(key).value=data[key];

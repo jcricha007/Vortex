@@ -68,7 +68,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.send_error(403)
         if self.path not in ("/solve", "/wake", "/stations", "/pyhyp", "/validate", "/polar",
-                             "/geometry", "/trim", "/study", "/study-point", "/study-plan", "/measure", "/airfoil"):
+                             "/geometry", "/trim", "/study", "/study-point", "/study-plan", "/measure",
+                             "/airfoil", "/katana"):
             return self.send_error(404)
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -99,6 +100,26 @@ class Handler(BaseHTTPRequestHandler):
                     return self.event(**pyhyp_planform(data))
                 sections, notes = katana_sections(data)
                 return self.event(sections=sections, source_notes=notes)
+            if self.path == "/katana":
+                from .katana import preview as katana_preview
+                from .geometry import bundle
+                if not isinstance(data,dict) or set(data)-{"project","collective","case"}:
+                    raise ValueError("Expected a KATANA document and optional operating settings")
+                current = Case.parse(data["case"]) if "case" in data else None
+                if current and sum((25+len(c.sections))*c.blade_count for c,_ in current.stages())>1600:
+                    raise ValueError("Reduce the number of blade stations for browser preview")
+                if not ACTIVE.acquire(blocking=False):
+                    return self.event(error="A solve is in progress. Retry after it finishes.")
+                try:
+                    try:
+                        model,report,preview,files=katana_preview(data.get("project"),
+                            current.collective_deg if current else data.get("collective"),current)
+                    except (TypeError,KeyError,AttributeError,IndexError,RuntimeError) as exc:
+                        raise ValueError("Invalid KATANA geometry or operating point") from exc
+                    return self.event(case=model.data(), report=report, preview=preview,
+                                      archive=base64.b64encode(bundle(files)).decode("ascii"))
+                finally:
+                    ACTIVE.release()
             wrapped = self.path in ("/trim","/study","/study-point","/study-plan","/measure")
             if wrapped and not isinstance(data, dict):
                 raise ValueError("Expected a case and settings")

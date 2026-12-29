@@ -19,6 +19,9 @@ also reads **volumetric OpenFOAM and VTK results** directly.
 
 ### From a blade design to an operating point
 
+Open a [KATANA project](docs/katana.md) with its posed blade sections or import a station table.
+The [airfoil polar builder](docs/sections.md) accepts section coordinates and four-digit NACA codes.
+
 Use **Check blades** to examine geometry and **Trim to a target** for thrust or
 torque. On counter-rotating pairs, [balance both targets](docs/controls.md#simultaneous-thrust-and-torque-balance)
 with independent pitches. Use **Study** to compare one or two variables.
