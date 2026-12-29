@@ -90,6 +90,37 @@ margin this calls for six Reynolds levels, 1,219 to 18,059, and incidence
 to the 47% and 81% stations. These weights prioritize tests and do not
 estimate coefficient errors. The template contains no invented coefficients.
 
+## Low-Reynolds reference and balance data
+
+```sh
+python -m vortex.sectiontest compare results/fpv/case.json examples/naca0012-low-re.csv --span 0.81 --out results/reference
+python -m vortex.sectiontest reduce results/request/request.json balance.csv --source "Test series and coupon revision" --out results/reduced
+```
+
+The first command checks sparse Cl or Cd observations at one active station.
+It never creates a polar from isolated readings. The NACA 0012 checks include
+three zero-incidence Cd measurements from [Zhou et al., page 8](https://doi.org/10.1016/j.ijheatfluidflow.2010.07.008)
+and four approximate Cl readings from [Ohtake et al., figures 5 and 9](https://www.jstage.jst.go.jp/article/jjsass/55/644/55_644_439/_article/-char/en).
+The plot readings are visual estimates, useful for large discrepancies only.
+At Re 10,500 the generic law gives Cd 0.012 versus measured 0.038 at 0°.
+At Re 10,000 and 5° it gives Cl 0.55 versus roughly 0.19. The 81% FPV
+station is close in thickness to NACA 0012. Its precise shape, roughness,
+flow conditions and other blade stations still require separate checks.
+
+For direct testing, fill **balance-template.csv** from the station request.
+Duplicate rows for repeated observations, with a unique run ID per reading.
+Supply actual test coupon chord and span, incident speed, density, kinematic
+viscosity, wind-axis lift and drag, and both signed tares in SI units.
+The reducer subtracts tares and divides by dynamic pressure times planform
+area. It checks each reading against the target Reynolds number within 2%
+by default. Adjust with `--max-re-error-pct` for a documented test tolerance.
+Do not average across different surface treatments or tunnel setups.
+
+Inspect missing targets in report.json and sample standard deviations in
+repeatability.csv. Single readings have no scatter estimate. Use polars.csv
+with `vortex.sectionstudy --data` and the same source and measured label
+after checking the tunnel corrections. The common-domain checks still apply.
+
 ## Section data coverage
 
 After a steady solve open **Section data coverage** for the actual Reynolds number, Mach, span and angle at each strip. The same data appear in `polar-strips.csv` and `polar-coverage.json`. The latter records which axes were held constant, observed and table ranges, and a suggested grid per rotor. Constant axes accept all queries by construction. A numerical lookup inside the bounds does not establish physical accuracy.
