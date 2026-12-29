@@ -32,6 +32,8 @@ def rebuild(record,report,index):
             or winner["design"]!=best):
         raise ValueError("No consistent, selected design")
     scheduled = report["studies"][best-1]
+    if report["design_space"].get("elastic") or scheduled.get("elastic"):
+        raise ValueError("For CAD regeneration use a rigid design report. Elastic twist is a loaded state.")
     if (scheduled["status"]!="selected" or type(index)!=int
             or not 1<=index<=len(scheduled["selected"])):
         raise ValueError("Choose a selected schedule point by its one-based index")

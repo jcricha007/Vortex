@@ -312,6 +312,16 @@
                   <label>Flap · N m/rad<input id="schFlap" type="number" min="0" step="any"></label>
                   <label>Edge · N m/rad<input id="schEdge" type="number" min="0" step="any"></label>
                 </div>
+                  <label class="wide"><input id="elasticCheck" type="checkbox"> Couple elastic twist to loads</label>
+                  <div id="elasticInputs" hidden>
+                    <p>Steady torsion about a spanwise axis. Use measured rigidity when available. Drive replay requires a rigid schedule.</p>
+                    <div class="pair">
+                      <label>Elastic axis · x/c<input id="elasticAxis" type="number" min="0" max="1" value="0.35" step="any"></label>
+                      <label>Reference chord · mm<input id="elasticChord" type="number" min="0" value="20" step="any"></label>
+                      <label>Reference GJ · N m²<input id="elasticRigidity" type="number" min="0" value="0.08" step="any"></label>
+                      <label>Twist limit · °<input id="elasticLimit" type="number" min="0" max="10" value="2" step="any"></label>
+                    </div>
+                  </div>
               </div>
               <label class="wide"><input id="driveCheck" type="checkbox"> Replay actuator response</label>
               <div id="driveInputs" hidden>
@@ -425,7 +435,7 @@
         <button id="driveCSV" hidden>Response CSV</button>
         <div id="schDesignTable" class="studyScroll" hidden><table><thead><tr>
           <th>Design</th><th>Root ×</th><th>Tip ×</th><th>Twist Δ°</th><th>Blade g</th>
-          <th>Max mm</th><th>Max MPa</th><th>Upper Wh</th><th>Selection</th>
+          <th>Max mm</th><th>Max MPa</th><th>Elastic °</th><th>Upper Wh</th><th>Selection</th>
         </tr></thead><tbody id="schDesignRows"></tbody></table></div>
         <div class="studyScroll"><table><thead><tr>
           <th>Point</th><th>m/s</th><th>kg/m³</th><th>s</th><th>rpm</th><th>Pitch °</th>

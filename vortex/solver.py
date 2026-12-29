@@ -164,7 +164,8 @@ class Run:
                 if self.travel - last["travel_R"] >= 0.5:
                     last = self.checkpoint(loads)
                     good = (self.travel >= 10 and last["load_change"] < 0.001
-                            and last["field_change"] < 0.003)
+                            and last["field_change"] < 0.003
+                            and last.get("twist_residual_deg",0.)<=1.e-4)
                     stable = stable + 1 if good else 0
                     if stable >= 3:
                         self.converged = True
