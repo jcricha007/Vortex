@@ -1,0 +1,86 @@
+# Vortex study archive
+
+Start with [Vortex-0.5.10-Studies.zip](Vortex-0.5.10-Studies.zip). Extract
+the ZIP and choose **Results → Load review or comparison** in the workbench.
+Open `05-results/rotor-comparison.json` to inspect three matched structural
+reviews. Compare like operating points before interpreting a power difference.
+
+## What the studies establish
+
+| Evidence | Result | Boundary |
+| --- | --- | --- |
+| [NASA hover](../docs/verification.md#caradonnatung-hover) | Predicted CT was 15.78%, 6.65% and 6.03% high at 5°, 8° and 12°, at 1,250 rpm | Three measured thrust coefficients. Torque is computed only. Tip Mach exceeds the incompressible screening range. |
+| [UIUC tunnel](../docs/verification.md#reproduce-all-eight-apc-tables) | On 28 common rows from 129, the camber change reduced CT mean absolute error from 0.05646 to 0.00532 and CP error from 0.03101 to 0.00324 | Includes every exclusion. No common static points. The published geometry is approximate. |
+| [ROBIN](../docs/discrepancies.md) | Seven shared comparisons. CT/σ bias ranges from +0.04164 at the 75% datum to −0.00252 at 24% | A sensitivity check. Do not select the pitch datum using measured thrust. |
+| FPV station models | Predicted reversed flow on 4 of 4 grids. Three reached their step limit | The station polar is numerical. Withhold this case pending profile, mesh and tunnel checks. |
+| [Solid and beam](../docs/beam.md#nested-materials-on-a-quadratic-solid) | At 3,000 rpm axial displacement magnitude was 3.186, 3.062 and 3.004 mm for 23,135, 34,246 and 47,493 elements. The beam gave 2.949 mm. | Numerical comparison using illustrative properties. The last mesh change is comparable to the beam difference. No coupon or blade test is implied. |
+| [Design family](../docs/optimization.md#compare-blade-counts-and-aerodynamic-profiles) | Three of four candidates met the example schedule. Design 4 used 0.34% less upper shaft work than the original | The assumed camber and 0.5% power allowance limit the conclusion. |
+| [Project exchange](../integration/valinor/README.md) | Four files returned byte-for-byte through a portable project | Verifies document preservation. Hosted editing remains separate. |
+
+Use the [UIUC Volume 1](https://m-selig.ae.illinois.edu/props/volume-1/propDB-volume-1.html)
+APC Slow Flyer 10×4.7 data and the
+[NASA hover](https://ntrs.nasa.gov/citations/19820004169) and
+[ROBIN](https://ntrs.nasa.gov/citations/20000057579) reports to review the
+experimental inputs. Follow the coefficient definitions in each study.
+Propeller CT uses rotational frequency and diameter. Rotor CT uses disk area
+and tip speed. CT/σ also divides by rotor solidity.
+
+## Rebuild the project comparison
+
+The 2,800 rpm hover point has three structural meshes. The interactive
+comparison and VALINOR receipt use the 22,168-element run. The separate
+0.5.8 hover visualization uses the 32,207-element refinement. They share
+aerodynamic inputs. Check the solid identifier as well as the input digests.
+
+To reproduce the four-document transfer, extract the following in separate
+folders and follow the [project exchange instructions](../integration/valinor/README.md).
+
+| Archive | Member |
+| --- | --- |
+| 0.5.8 Hover | `helicopter/01-hover/run/case.json` |
+| 0.5.8 Hover | `helicopter/01-hover/blade.katana` |
+| Engineering Studies | `winner47/response/comparison.json` |
+| 0.5.10 Studies | `05-results/winner47-review59.json` |
+
+The finer report is also under `winner47/finer/response/comparison.json`
+in Engineering Studies. The local checker verifies these cross-archive links.
+
+## Inventory
+
+| Archive | Contents |
+| --- | --- |
+| [Vortex-0.5.10-Studies.zip](Vortex-0.5.10-Studies.zip) | Six folders with flow diagnostics, APC and hover checks, layered meshes, design search, UI reviews and the project transfer receipt |
+| [Vortex-0.5.9-Studies.zip](Vortex-0.5.9-Studies.zip) | Higher harmonics, computed section polars, grip response, drive transients and elastic trim |
+| [Vortex-0.5.8-Hover.zip](Vortex-0.5.8-Hover.zip) | Selected hover geometry, posed CAD, steady flow, ANVIL transfer, displacement volume and image |
+| [Vortex-0.5.8-Axial.zip](Vortex-0.5.8-Axial.zip) | Corresponding axial operating point with its own pose, flow, loads and displacement |
+| [Vortex-0.5.8-Screening.zip](Vortex-0.5.8-Screening.zip) | Remaining design, motion, grip, FPV and section studies from that review |
+| [Vortex-Engineering-Studies.zip](Vortex-Engineering-Studies.zip) | Intermediate numerical studies, including rejected trials, historical comparisons, CAD section tables, sensitivity runs and transfer records |
+| [Vortex-Early-Studies.zip](Vortex-Early-Studies.zip) | Early mean-flow and wake studies, grids, coaxial, controls and replay tables |
+| [Vortex-FPV-Polar-Request.zip](Vortex-FPV-Polar-Request.zip) | Section coordinates and blank test request. Contains no measurements. |
+
+The three 0.5.8 ZIPs preserve the contents of a single large review. Their
+shared README refers to sibling folders. Each has its own updated checksum
+list. Keep their checksum lists separate if combining the contents.
+The early and intermediate sets preserve numerical records, omitting
+scratch meshes, redundant solver decks, caches, local logs and executables.
+Some files are repeated to make the focused studies usable on their own.
+File counts do not indicate independent experiments. Old runs use the model
+versions recorded at the time. The MRF preparation files contain no native
+OpenFOAM validation.
+
+## Local verification
+
+From a checkout containing the archives, run the following.
+
+```sh
+python -m tools.check_studies
+python -m tools.check_studies --replay
+python -m unittest discover
+```
+
+The first command checks [index.json](index.json), ZIP integrity, member
+checksums where present, the paired error calculation, FPV status and document
+matches. The second also runs the built-in solver at all three NASA hover
+points. Its 1e-6 relative CT threshold checks numerical reproducibility against
+saved computations. The script prints measured CT separately. The simulator
+needs NumPy. The archive integrity check uses the standard library.

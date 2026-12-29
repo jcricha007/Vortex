@@ -1,0 +1,53 @@
+{
+  "schema": "vortex.study-index/1",
+  "archives": [
+    {
+      "name": "Vortex-0.5.10-Studies.zip",
+      "bytes": 194248,
+      "entries": 35,
+      "sha256": "78be5a8c6608112d54a085601a5facf46d403a2a7c5d9afd266f7410b266a163"
+    },
+    {
+      "name": "Vortex-0.5.8-Axial.zip",
+      "bytes": 10134602,
+      "entries": 29,
+      "sha256": "3b5a38c1be1d5a79b05ae9c19278877bbac8ef5165e8f161f6286db625e63c78"
+    },
+    {
+      "name": "Vortex-0.5.8-Hover.zip",
+      "bytes": 10131707,
+      "entries": 29,
+      "sha256": "26f13aa6b8433dccda6860083bc553ea5e60317a2eb42a7e1276691e166bf7dc"
+    },
+    {
+      "name": "Vortex-0.5.8-Screening.zip",
+      "bytes": 5215926,
+      "entries": 32,
+      "sha256": "ebcc6987cec146728fc83b3592e2b1ef91f8976a82cccf5ac493bbecb17f41da"
+    },
+    {
+      "name": "Vortex-0.5.9-Studies.zip",
+      "bytes": 374694,
+      "entries": 34,
+      "sha256": "b1393fdfd4b558d001db0d7004957521d7ed7bd25bcf7fd698a24eca31ac1528"
+    },
+    {
+      "name": "Vortex-Early-Studies.zip",
+      "bytes": 2183043,
+      "entries": 317,
+      "sha256": "50e6a917e60895c99d041e5effb0998b844ea35462be3bc3d9cbfa43b17c5367"
+    },
+    {
+      "name": "Vortex-Engineering-Studies.zip",
+      "bytes": 7991579,
+      "entries": 1079,
+      "sha256": "d5d63ba6da42665f886058bec410678a61b2c507deab80565c64c9c685cff8c7"
+    },
+    {
+      "name": "Vortex-FPV-Polar-Request.zip",
+      "bytes": 9375,
+      "entries": 8,
+      "sha256": "3001620e050ba7f33d3511f2ca55a4cd07f079a3608878cb18898d4206a98b9e"
+    }
+  ]
+}
