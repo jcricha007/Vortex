@@ -1,6 +1,6 @@
 # Vortex
 
-**Rotor CFD for hover and axial flight** · 0.5.1 engineering preview
+**Rotor CFD for hover and axial flight** · 0.5.2 engineering preview
 
 Vortex solves the axisymmetric incompressible flow around one rotor or a coaxial pair.
 Blade elements apply thrust and torque to the grid, and the local flow feeds
@@ -22,6 +22,8 @@ also reads **volumetric OpenFOAM and VTK results** directly.
 Use **Check blades** to examine geometry and **Trim to a target** for thrust or
 torque. On counter-rotating pairs, [balance both targets](docs/controls.md#simultaneous-thrust-and-torque-balance)
 with independent pitches. Use **Study** to compare one or two variables.
+Grid, domain and wake sampling sweeps automatically report
+[numerical sensitivity](docs/studies.md#numerical-sensitivity) at matched operating points.
 Open a point with **Re-run** for the field view. [Operating studies](docs/studies.md)
 describes the screening rules, limits, exports and repeatable command-line workflow.
 

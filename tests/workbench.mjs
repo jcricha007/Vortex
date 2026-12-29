@@ -57,9 +57,15 @@ globalThis.document={getElementById:id=>{assert.ok(ids[id],"missing "+id);return
   createElement:tag=>new Element(tag),querySelector:()=>new Element(),documentElement:new Element()};
 await import("../vortex/ui/app.js");
 async function ready(){
-  const until=Date.now()+90000;
-  while(ids.inputs.disabled && Date.now()<until) await sleep(20);
-  assert.equal(ids.inputs.disabled,false,ids.message.textContent);
+  // Each trim can advance through several complete steady solves. A slow host
+  // may exceed 90 s in total while continuing to stream trial and step events.
+  let last="",changed=Date.now();
+  while(ids.inputs.disabled){
+    const message=ids.message.textContent;
+    if(message!==last){last=message;changed=Date.now();}
+    assert.ok(Date.now()-changed<90000,"No progress for 90 s on "+calls.at(-1)+" · "+last);
+    await sleep(20);
+  }
 }
 await ready();
 assert.equal(ids.status.textContent,"Converged",ids.message.textContent);
@@ -121,4 +127,13 @@ ids.stage.value="1";ids.stage.onchange();
 assert.notEqual(ids.cutDetail.textContent,first);
 ids.cut.value=ids.cut.max;ids.cut.oninput();
 assert.match(ids.cutValue.textContent,/Tip .*0\.000 N m/);
+ids.studyWake.checked=true;
+ids.axisA.value="wake_steps_per_rev";ids.valuesA.value="72, 36";
+await ids.runStudy.onclick();
+assert.equal(ids.adjacent.hidden,false,ids.message.textContent);
+assert.equal(ids.exportChanges.hidden,false);
+assert.equal(ids.differenceRows.children.length,1);
+assert.match(ids.studyStatus.textContent,/Numerical sensitivity/);
+assert.doesNotMatch(ids.studyStatus.textContent,/power #/);
+ids.studyY.value="thrust_rms_N";ids.studyY.onchange();
 console.log("Workbench integration passed",calls.join(" "));

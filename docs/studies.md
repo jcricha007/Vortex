@@ -24,11 +24,27 @@ Each combination has a one-based point number. A fresh directory protects earlie
 
 Use distinct variables and values. The lower speed modes are mutually exclusive. A sweep of primary rpm or pitch changes a linked secondary. Explicit secondary values take precedence. Put phase or wake settings last to reuse the preceding converged mean when only a wake parameter changes. Split very large campaigns into runs of at most 10,000 points.
 
+## Numerical sensitivity
+
+Varying cells/R, domain scale, wake steps per turn, wake duration or core radius switches the study to **Numerical sensitivity**. Keep these variables fixed for power ranking. The chart uses the first varying numerical axis as its horizontal coordinate. The ordinary comparison and point replay remain available.
+
+The **Adjacent changes** table orders each numerical variable from low to high and holds the other variable fixed. For two numerical axes it reports both directions. Each difference is the result at the higher setting minus the result at the lower setting. Percentages use the absolute lower-setting value as denominator. Signed torque changes stay in N m, including near zero net torque. Increasing a core radius changes the model's smoothing. A larger setting need not be more accurate.
+
+The table flags pairs touching a failed, unsettled or review point and leaves their differences blank. A solver result outside the user's operating limits can still support a numerical comparison. A missing or flagged level never creates a connection across the gap. The CLI adds `sensitivity.csv` when the plan finishes. The workbench exports the same table through **Changes CSV**. Partial checkpoints retain individual points until all neighboring levels have been attempted.
+
+```sh
+python -m vortex.study examples/hover.json --axis cells_per_radius 16 8 12 --axis collective_deg 5 8 --out results/grid
+```
+
+This example compares 8 to 12 and 12 to 16 cells/R separately at each pitch. At 8° the thrust changes were −0.013% and +0.462%, respectively. This nonmonotonic sequence alone cannot establish grid independence. See the [wake sampling example](wake.md#load-variation-and-shaft-orders) for a two-axis case.
+
 ## Interpreting results
 
 Steady studies use the converged disk solution. Wake studies use means over the last primary revolution and report peak-to-peak thrust variation on each stage. Cumulative shaft power is the sum of signed angular velocity times signed torque for each rotor. Net torque is the algebraic sum. The mean_CT and mean_CP fields always reference the axisymmetric solution. See [wake dynamics](wake.md) for limitations with differing frequencies.
 
-The lowest positive shaft power ranks first among eligible points. Equal power favors higher thrust, then input order. Without a thrust requirement the least-loaded case can win. Results under the following conditions remain in the table.
+For operating studies at fixed numerical settings, the lowest positive shaft power ranks first among eligible points. Equal power favors higher thrust, then input order. Without a thrust requirement the least-loaded case can win. Results under the following conditions remain in the table.
+
+Wake AC RMS and the dominant thrust frequency use the final half of the primary turns rounded down to whole turns. Other wake loads and range columns still use the last primary turn. The two time windows can give different ranges. Check the full signal before interpreting any peak.
 
 | Status | Interpretation |
 | --- | --- |

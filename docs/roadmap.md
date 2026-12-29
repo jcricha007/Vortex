@@ -5,6 +5,13 @@ The workbench supports isolated and coaxial screening. Version 0.5.1 adds
 and [repeatable operating studies](studies.md). These workflows run locally while native
 OpenFOAM qualification proceeds separately.
 
+Version 0.5.2 adds [simultaneous thrust and torque trim](controls.md#simultaneous-thrust-and-torque-balance),
+[steady blade reactions](blade-loads.md), [load histories and spectra](wake.md#load-variation-and-shaft-orders)
+and [matched numerical comparisons](studies.md#numerical-sensitivity). Use these tools
+to check load signs, operating constraints and sensitivity before comparing results
+with test data. Measured coaxial loads, wake trajectories and section-specific
+polar coverage remain priorities.
+
 ## Development and verification
 
 The 0.5 series implements [section physics](sections.md), [coaxial disks](coaxial.md),
