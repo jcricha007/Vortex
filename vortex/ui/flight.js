@@ -1,0 +1,64 @@
+const $=id=>document.getElementById(id);
+const fmt=x=>Number(x.toPrecision(5)).toString();
+const theme=key=>getComputedStyle(document.documentElement).getPropertyValue("--"+key);
+
+export function setupFlight(api){
+  const panel=$("flightPanel"),chart=$("flightPlot"),probe=$("flightProbe");
+  let rows=[];
+  function draw(){
+    if(panel.hidden || !rows.length) return;
+    const i=probe.valueAsNumber,r=rows[i];
+    const {width:w,height:h}=chart.getBoundingClientRect(),d=window.devicePixelRatio||1;
+    chart.width=Math.round(w*d);chart.height=Math.round(h*d);
+    const c=chart.getContext("2d");
+    c.scale(d,d);c.font="11px Consolas,monospace";c.textAlign="right";
+    const t=rows.map(r=>r.thrust_N);
+    let low=Math.min(...t),high=Math.max(...t);
+    const pad=.08*(high-low || Math.max(1,Math.abs(low)));
+    low-=pad;high+=pad;
+    const x=k=>73+(w-98)*k/t.length,y=v=>10+(high-v)/(high-low)*(h-39);
+    for(let j=0;j<=4;j++){
+      const v=low+(high-low)*j/4;
+      c.fillStyle=theme("dim");c.strokeStyle=theme("line");
+      c.fillText(fmt(v)+" N",68,y(v)+4);
+      c.fillText(j*90+"°",x(t.length*j/4)+9,h-8);
+      c.beginPath();c.moveTo(x(0),y(v));c.lineTo(x(t.length),y(v));c.stroke();
+    }
+    c.strokeStyle=theme("main");c.lineWidth=1.8;c.beginPath();
+    [...t,t[0]].forEach((v,k)=>c.lineTo(x(k),y(v)));c.stroke();
+    c.fillStyle=theme("warm");c.beginPath();c.arc(x(i),y(r.thrust_N),4,0,2*Math.PI);c.fill();
+    $("flightReadout").textContent="Blade 1 at "+fmt(r.azimuth_deg)+"° · "+fmt(r.thrust_N)+
+      " N · Root flap "+fmt(r.root_flap_Nm)+" N m · Edge "+fmt(r.root_edge_Nm)+" N m"+
+      (r.limited?" · Polar limit":"");
+  }
+  probe.oninput=draw;
+  new ResizeObserver(draw).observe(chart);
+  $("flightClose").onclick=()=>{panel.hidden=true;};
+  $("flightSetup").oninput=()=>{panel.hidden=true;};
+  $("flightRun").onclick=async()=>{
+    if(api.active()) return;
+    api.busy(true);panel.hidden=true;
+    try{
+      const height=$("flightHeight").value.trim();
+      const {report,csv}=await api.parse("/flight",{case:api.readCase(),speed_m_s:$("flightSpeed").valueAsNumber,
+        height_R:height===""?null:Number(height),samples:$("flightSteps").valueAsNumber});
+      const s=report.summary;
+      rows=report.azimuth;
+      $("flightTitle").textContent=report.case.name+" · "+report.speed_m_s+" m/s in plane · "+
+        (report.height_R===null?"Free air":report.height_R+" R clearance")+" · μ "+fmt(s.advance_ratio);
+      $("flightRows").replaceChildren(...[["Free air, axial",report.free_air_axial],["Selected",s]].map(([text,a])=>{
+        const tr=document.createElement("tr");tr.insertCell().textContent=text;
+        for(const n of [a.thrust_N,a.shaft_power_W,a.induced_m_s,a.torque_Nm,a.Mx_Nm,a.My_Nm,a.advancing_tip_mach]){
+          tr.insertCell().textContent=fmt(n);
+        }
+        return tr;
+      }));
+      $("flightWarnings").textContent=[...new Set([...report.warnings,...report.reference_warnings])].join(" ");
+      $("flightCSV").onclick=()=>api.download("azimuth.csv",new Blob([csv],{type:"text/csv"}));
+      $("flightJSON").onclick=()=>api.download("flight.json",new Blob([JSON.stringify(report,null,2)+"\n"],{type:"application/json"}));
+      probe.max=rows.length-1;probe.value=0;panel.hidden=false;draw();
+      api.message("Uniform inflow comparison ready. The 3D field remains axial.");
+    }catch(e){api.fail(e);}
+    finally{api.busy(false);}
+  };
+}
