@@ -311,6 +311,7 @@ function populate(data,kind="custom") {
   $("example").value=kind;
   $("caseTitle").textContent=data.name;
   for(const k of keys) $(k).value=data[k];
+  $("tip_subdivisions").value=String(data.tip_subdivisions??1);
   $("eddy_viscosity_ratio").value=data.eddy_viscosity_ratio??.0005;
   $("domain_scale").value=data.domain_scale??1;
   useGrid(data.polar_grid);
@@ -333,6 +334,7 @@ function readCase() {
   const text=$("polar").value.trim();
   const polar=text?text.split(/\r?\n/).map(line=>line.split(",").map(v=>v.trim()?Number(v):NaN)):null;
   return {...inputs, schema:"vortex.case/1", name:$("caseTitle").textContent,
+    tip_subdivisions:Number($("tip_subdivisions").value),
     radius_m:$("radius").valueAsNumber/1000, sections, polar, source_notes:notes,
     zero_lift_deg:$("zeroLift").value.trim() ? $("zeroLift").value.trim().split(/\r?\n/).map(
       row=>row.split(",").map(x=>x.trim()?Number(x):NaN)) : null,

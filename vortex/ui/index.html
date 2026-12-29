@@ -216,6 +216,14 @@
             </fieldset>
             <div class="pair">
               <label>Cells / R<input id="cells_per_radius" type="number" min="8" max="60" required></label>
+              <label>Blade strips beyond 90% R
+                <select id="tip_subdivisions">
+                  <option value="1">Cell midpoint</option>
+                  <option value="2">2 per interval</option>
+                  <option value="4">4 per interval</option>
+                  <option value="8">8 per interval</option>
+                </select>
+              </label>
               <label>Step limit<input id="max_steps" type="number" min="1" max="20000" required></label>
             </div>
             <details>
