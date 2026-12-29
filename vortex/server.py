@@ -18,6 +18,7 @@ ASSETS = {
     "/style.css": ("text/css", ROOT / "ui" / "style.css"),
     "/app.js": ("text/javascript", ROOT / "ui" / "app.js"),
     "/plots.js": ("text/javascript", ROOT / "ui" / "plots.js"),
+    "/scene.js": ("text/javascript", ROOT / "ui" / "scene.js"),
     "/hover.json": ("application/json", ROOT.parent / "examples" / "hover.json"),
     "/coaxial.json": ("application/json", ROOT.parent / "examples" / "coaxial.json"),
     "/propeller.json": ("application/json", ROOT.parent / "examples" / "propeller.json"),

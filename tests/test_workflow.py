@@ -2,6 +2,8 @@ import base64
 import csv
 import io
 import json
+import shutil
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -136,7 +138,7 @@ class ServerTests(unittest.TestCase):
         cls.thread.join()
 
     def request(self, path, data=None, **headers):
-        conn = HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+        conn = HTTPConnection("127.0.0.1", self.server.server_port, timeout=60)
         try:
             if data is None:
                 conn.request("GET", path, headers=headers)
@@ -149,7 +151,8 @@ class ServerTests(unittest.TestCase):
             conn.close()
 
     def test_assets_and_restricted_origin(self):
-        for path in ["/", "/app.js", "/plots.js", "/style.css", "/hover.json", "/propeller.json"]:
+        for path in ["/", "/app.js", "/plots.js", "/scene.js", "/style.css",
+                     "/hover.json", "/propeller.json", "/coaxial.json"]:
             self.assertEqual(self.request(path)[0], 200)
         self.assertEqual(self.request("/../README.md")[0], 404)
         self.assertEqual(self.request("/", Host="other.invalid")[0], 403)
@@ -171,3 +174,19 @@ class ServerTests(unittest.TestCase):
         self.assertFalse(done["result"]["summary"]["converged"])
         with zipfile.ZipFile(io.BytesIO(base64.b64decode(done["archive"]))) as z:
             self.assertEqual(json.loads(z.read("summary.json"))["summary"], done["result"]["summary"])
+
+    def test_wake_workbench(self):
+        case = replace(Case.read(EXAMPLE.with_name("coaxial.json")), cells_per_radius=8)
+        status, body = self.request("/wake", case.data())
+        self.assertEqual(status, 200)
+        done = json.loads(body.splitlines()[-1])
+        result = done["result"]
+        self.assertEqual(len(result["wake"]["stages"]), 2)
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(done["archive"]))) as z:
+            self.assertEqual(json.loads(z.read("wake.json")), result["wake"])
+            self.assertIn("wake.vtk", z.namelist())
+        if shutil.which("node"):
+            version = subprocess.check_output(["node", "-v"], text=True)
+            if int(version.strip().lstrip("v").split(".")[0]) >= 23:
+                script = Path(__file__).with_name("scene.mjs")
+                subprocess.run(["node", str(script)], input=json.dumps(result).encode(), check=True, timeout=45)
