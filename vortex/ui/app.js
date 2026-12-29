@@ -120,7 +120,10 @@ function display() {
   if(result?.trim){
     const t=result.trim;
     const item=document.createElement("div");
-    item.textContent=t.settings.control+" = "+number(t.setting,4)+" · "+t.trials.length+
+    item.textContent=t.settings.control==="both_collectives"?
+      "R1 "+number(t.setting[0],4)+"° · R2 "+number(t.setting[1],4)+"° · "+t.trials.length+
+      " trim trials · Errors "+number(t.error[0],4)+" N, "+number(t.error[1],4)+" N m":
+      t.settings.control+" = "+number(t.setting,4)+" · "+t.trials.length+
       " trim trials · "+t.settings.metric+" error "+number(t.error,4);
     $("passage").append(item);
   }
@@ -280,7 +283,8 @@ async function run(trim=false) {
     await stream(route,request,event=>{
         if(event.trial){
           $("progress").value=event.step;
-          message("Trim "+event.trial+" · setting "+number(event.setting,4)+" · step "+event.step);
+          const value=Array.isArray(event.setting)?event.setting.map(x=>number(x,3)+"°").join(" / "):number(event.setting,4);
+          message("Trim "+event.trial+" · setting "+value+" · step "+event.step);
         }
         if(event.wake_stage){
           $("progress").max=event.steps;

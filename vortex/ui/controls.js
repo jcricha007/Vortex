@@ -12,6 +12,14 @@ export function refresh(){
   const rpm=num("rpm"), blades=num("blade_count"), radius=num("radius")/1000;
   const mode=$("speedMode").value;
   const dual=$("dual").checked;
+  const pair=$("trimControl").value==="both_collectives";
+  const allowed=dual && Number($("spin").value)===-1;
+  $("trimSingle").hidden=$("trimSingle").disabled=pair;
+  $("trimPair").hidden=$("trimPair").disabled=!pair;
+  $("trimRun").disabled=pair && !allowed;
+  $("trimHint").textContent=allowed?"Sets independent pitches at fixed speeds. Torque is signed about +Z.":
+    "Enable a counter-rotating pair to balance thrust and torque.";
+  $("trimHint").classList.toggle("warn",!allowed);
   $("second").disabled=$("second").hidden=!dual;
   $("wakeConfig").disabled=$("wakeConfig").hidden=!$("filaments").checked;
   $("rpm2").disabled=mode==="linked";
@@ -82,6 +90,11 @@ export function readControls(){
 }
 
 export function trimSettings(){
+  if($("trimControl").value==="both_collectives"){
+    return {control:"both_collectives",thrust_N:num("trimThrust"),thrust_tol_N:num("trimThrustTol"),
+      torque_Nm:num("trimTorque"),torque_tol_Nm:num("trimTorqueTol"),r1_low:num("trimMin1"),
+      r1_high:num("trimMax1"),r2_low:num("trimMin2"),r2_high:num("trimMax2")};
+  }
   return {control:$("trimControl").value,metric:$("trimMetric").value,target:num("trimTarget"),
     tolerance:num("trimTolerance"),low:num("trimLo"),high:num("trimHi")};
 }
@@ -91,7 +104,9 @@ $("speedMode").onchange=()=>{
   refresh();
 };
 $("trimControl").onchange=()=>{
+  refresh();
   const k=$("trimControl").value;
+  if(k==="both_collectives") return;
   const second=k.startsWith("secondary"),speed=k.endsWith("rpm");
   const lower=$("speedMode").value==="ratio"?num("rpm2")*num("rpm"):num("rpm2");
   const x=speed?(second?lower:num("rpm")):(second?num("pitch2"):num("collective_deg"));

@@ -25,6 +25,9 @@ def adjust(case, control, value):
 
 
 def trim(case, settings, progress=None):
+    if isinstance(settings, dict) and settings.get("control") == "both_collectives":
+        from .balance import balance
+        return balance(case, settings, progress)
     keys = {"control","metric","target","low","high","tolerance"}
     if not isinstance(settings, dict) or set(settings) != keys:
         raise ValueError("Specify control, metric, target, low, high and tolerance")
