@@ -18,17 +18,24 @@ def validate(spec):
 
 def compliance(disk,spec):
     """Torque to twist at strip centers, fixed at the active blade root."""
+    flexibility = torsional_flexibility(disk.case, spec, disk.r, disk.case.root*disk.case.radius_m)
+    return np.minimum.outer(flexibility,flexibility)
+
+
+def torsional_flexibility(case, spec, radii, root):
+    """Compliance to a pure end torque, including changes of chord at every station."""
     validate(spec)
-    case = disk.case
     r,chord,_ = np.asarray(case.sections).T
-    root = case.root*case.radius_m
-    x = np.unique(np.r_[root,disk.r,r[r>case.root]*case.radius_m])
+    radii = np.asarray(radii,dtype=float)
+    if (not np.isfinite(radii).all() or not r[0]*case.radius_m<=root<case.radius_m
+            or np.any(radii<root) or np.any(radii>case.radius_m)):
+        raise ValueError("Torsion queries must lie on the blade outboard of the clamp")
+    x = np.unique(np.r_[root,radii,r[r*case.radius_m>root]*case.radius_m])
     c = np.interp(x/case.radius_m,r,chord)/spec["reference_chord_m"]
     # Exact integral of 1/GJ for piecewise linear c and GJ proportional to c^4.
     a,b = c[:-1],c[1:]
     delta = np.diff(x)*(a*a+a*b+b*b)/(3*a**3*b**3*spec["reference_GJ_Nm2"])
-    flexibility = np.interp(disk.r,x,np.r_[0,np.cumsum(delta)])
-    return np.minimum.outer(flexibility,flexibility)
+    return np.interp(radii,x,np.r_[0,np.cumsum(delta)])
 
 
 class ElasticRun(Run):
