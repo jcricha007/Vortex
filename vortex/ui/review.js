@@ -71,7 +71,77 @@ function plot(items,channel,index){
   });
 }
 
+function setupHoverMap(){
+  const panel=$("hoverMapPanel"), info=$("hoverMapInfo"), detail=$("hoverMapDetail");
+  const metric=$("hoverMapMetric"),body=$("hoverMapBody");
+  let map=null;
+  function validate(m){
+    const axis=(a,n)=>Array.isArray(a)&&a.length&&a.length<=n&&
+      a.every((v,i)=>Number.isFinite(v)&&(!i||v>a[i-1]));
+    if(m?.schema!=="vortex.hover-map/1"||typeof m.name!=="string"||
+       !axis(m.speeds,16)||!axis(m.collectives,12)||!Array.isArray(m.rows)||
+       m.rows.length!==m.speeds.length*m.collectives.length||m.rows.length>100)
+      throw Error("Choose a complete Vortex hover map.");
+    const seen=new Set(),poses=new Map();
+    for(const r of m.rows){
+      const key=[r.rpm,r.collective_deg].join("/");
+      if(!m.speeds.includes(r.rpm)||!m.collectives.includes(r.collective_deg)||seen.has(key)||
+         !/^[a-f0-9]{64}$/.test(r.pose)||(poses.has(r.collective_deg)&&poses.get(r.collective_deg)!==r.pose)||
+         !["eligible","review","unsettled","failed"].includes(r.status)||
+         !Number.isInteger(r.queries)||r.queries<1||!Number.isInteger(r.covered)||r.covered>r.queries||r.covered<0||
+         ![r.min_Re,r.max_Re].every(Number.isFinite)||r.min_Re<=0||r.min_Re>r.max_Re||
+         (r.status==="eligible"&&(r.review_strips!==0||r.covered!==r.queries||
+           ![r.thrust_N,r.torque_Nm,r.power_W,r.thrust_per_kW].every(Number.isFinite)||
+           r.thrust_N<=0||r.power_W<=0)))
+        throw Error("Inconsistent position, pose or eligibility in hover map.");
+      poses.set(r.collective_deg,r.pose);seen.add(key);
+    }
+    if(new Set(poses.values()).size!==poses.size) throw Error("Collectives require separate CAD poses.");
+    return m;
+  }
+  function render(){
+    if(!map)return;
+    const k=metric.value, valid=map.rows.filter(r=>r.status==="eligible").map(r=>r[k]);
+    const lo=Math.min(...valid),hi=Math.max(...valid);
+    const head=document.createElement("tr");
+    for(const label of ["Pitch / rpm",...map.speeds]){
+      const th=document.createElement("th");th.textContent=String(label);head.append(th);
+    }
+    $("hoverMapHead").replaceChildren(head);body.replaceChildren();
+    for(const pitch of map.collectives){
+      const tr=document.createElement("tr"),th=document.createElement("th");
+      th.textContent=fmt(pitch)+"°";tr.append(th);
+      for(const rpm of map.speeds){
+        const r=map.rows.find(v=>v.rpm===rpm&&v.collective_deg===pitch);
+        const cell=tr.insertCell(),b=document.createElement("button"),ok=r.status==="eligible";
+        b.textContent=ok?fmt(r[k]):r.status;
+        b.className=ok?"level"+(hi>lo?Math.round(4*(r[k]-lo)/(hi-lo)):2):"excluded";
+        b.onclick=()=>{
+          detail.textContent=[r.point,rpm+" rpm",fmt(pitch)+"°",r.status,r.reason,
+            r.covered+"/"+r.queries+" covered","Re "+fmt(r.min_Re)+"–"+fmt(r.max_Re),
+            "Pose "+r.pose.slice(0,10)].filter(Boolean).join(" · ");
+        };
+        cell.append(b);
+      }
+      body.append(tr);
+    }
+    panel.hidden=false;
+    info.textContent=map.name+" · "+valid.length+"/"+map.rows.length+" eligible · Isolated screening only";
+    detail.textContent="Darker teal indicates a larger value on this map. Review points are excluded.";
+  }
+  metric.onchange=render;
+  $("hoverMapFile").onchange=async e=>{
+    const file=e.target.files[0];if(!file)return;
+    panel.hidden=true;map=null;
+    try{
+      if(file.size>1000000)throw Error("Choose a map below 1 MB.");
+      map=validate(JSON.parse(await file.text()));render();
+    }catch(error){info.textContent=error.message;}finally{e.target.value="";}
+  };
+}
+
 export function setupResults(active,save){
+  setupHoverMap();
   const dialog=$("resultsDesk"),items=[];
   const note=$("reviewNote");
   const redraw=()=>{
