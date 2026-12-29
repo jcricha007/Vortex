@@ -121,8 +121,24 @@
             <details>
               <summary>Fluid &amp; section model</summary>
               <label class="wide">Domain scale <span>1 to 2</span><input id="domain_scale" type="number" step="any" min="1" max="2" required></label>
-              <button id="readGrid" type="button" class="link">Import polar grid CSV</button>
-              <input id="gridFile" type="file" accept=".csv" hidden>
+              <button id="readGrid" type="button" class="link">Import polar CSV or JSON</button>
+              <input id="gridFile" type="file" accept=".csv,.json" hidden>
+              <details id="foilSetup">
+                <summary>Generate screening polar</summary>
+                <p>Thin-airfoil lift with assumed Cd = Cd₀ + k Cl². No Reynolds, Mach or stall model. Applying replaces the current polar.</p>
+                <label class="wide">NACA code<input id="foilCode" type="text" value="0012" maxlength="4"></label>
+                <div class="pair">
+                  <label>Cd₀<input id="foilCd" type="number" step="any" value="0.012"></label>
+                  <label>k<input id="foilK" type="number" step="any" value="0.018"></label>
+                </div>
+                <div class="pair">
+                  <button type="button" id="foilApply">Use NACA</button>
+                  <button type="button" id="foilRead">Use XY file</button>
+                </div>
+                <input id="foilFile" type="file" accept=".dat,.csv" hidden>
+                <p>Selig DAT or KATANA profiles-xy CSV.</p>
+              </details>
+              <button id="saveGrid" type="button" class="link" hidden>Save polar JSON</button>
               <button id="clearGrid" type="button" class="link" hidden>Remove grid</button>
               <p id="gridSource"></p>
               <div class="pair">

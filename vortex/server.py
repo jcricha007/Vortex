@@ -68,7 +68,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.send_error(403)
         if self.path not in ("/solve", "/wake", "/stations", "/pyhyp", "/validate", "/polar",
-                             "/geometry", "/trim", "/study", "/study-point", "/study-plan", "/measure"):
+                             "/geometry", "/trim", "/study", "/study-point", "/study-plan", "/measure", "/airfoil"):
             return self.send_error(404)
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -80,7 +80,15 @@ class Handler(BaseHTTPRequestHandler):
         self.start("application/x-ndjson")
         try:
             data = json.loads(body)
+            if self.path == "/airfoil":
+                from .airfoil import generate
+                if not isinstance(data,dict) or set(data)-{"code","text","cd0","quadratic"}:
+                    raise ValueError("Expected profile coordinates or NACA code and drag settings")
+                return self.event(**generate(**data))
             if self.path == "/polar":
+                if isinstance(data,dict) and "grid" in data:
+                    from .polars import PolarGrid
+                    return self.event(grid=PolarGrid(data["grid"]).data)
                 if not isinstance(data, dict) or not isinstance(data.get("text"), str):
                     raise ValueError("Expected polar CSV text and source")
                 return self.event(grid=read_grid(data["text"], data.get("source")))

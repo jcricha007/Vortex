@@ -1,5 +1,24 @@
 # Section physics and reference loads
 
+## Generate an airfoil polar
+
+In **Fluid & section model → Generate screening polar**, choose a four-digit NACA section or a Selig DAT outline. KATANA's unposed `profiles-xy` CSV files also work. Enter the assumed zero-lift drag and quadratic drag factor, apply the grid and save its JSON to keep the source label and fingerprint. **Import polar CSV or JSON** reopens it. Applying a grid replaces the active section model.
+
+```sh
+python -m vortex.airfoil --naca 2412 --out results/2412
+python -m vortex.airfoil --dat foil.dat --cd0 .011 --quadratic .02 --out results/custom
+python -m vortex.airfoil --katana path/to/cad-handoff --out results/profiles
+python -m vortex run examples/propeller.json --polar-grid results/2412/polar.csv --out results/foil-run
+```
+
+The generator integrates the camber slope with [thin airfoil theory](https://ocw.mit.edu/courses/16-100-aerodynamics-fall-2005/ff4a132896f0cf896b9f82929a55a40a_16100lectre16_cg.pdf). Coordinates run from the upper trailing edge through a common leading edge and back along the lower surface. Both surfaces must be single-valued in x. The KATANA handoff option checks each profile fingerprint and retains its authored blade span fraction. For a root offset or precone, remap these fractions to shaft radius before using that grid.
+
+The estimate uses $C_l=2\pi(\alpha-\alpha_0)$ in radians, with $C_d=C_{d0}+k C_l^2$ as a separate assumption. The default coefficients reproduce the generic Vortex drag law. The common angle range extends at most 10° either side of each zero-lift angle in half-degree steps. NACA 2412 gives about −2.077° zero lift. This model omits thickness effects, stall, viscous Reynolds dependence and compressibility. For quantitative work supply section-specific measurements or a separately evaluated polar.
+
+`polar.json` retains the section metadata. `polar.csv` and its source sidecar serve Vortex. For up to 16 sections, `katana-polar.csv` repeats identical coefficients at the Reynolds and Mach bounds so KATANA's bounded interpolator can query the constant model. Repetition adds no Reynolds or Mach information. Verify radial coverage before transfer.
+
+## Tabulated data
+
 Use **Fluid & section model → Import polar grid CSV** or add `--polar-grid section.csv` to a run. Vortex accepts KATANA's six-column CSV with optional confidence.
 
 ```csv
