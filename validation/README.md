@@ -1,6 +1,18 @@
 # Vortex study archive
 
-Start with [Vortex-0.5.10-Studies.zip](Vortex-0.5.10-Studies.zip). Extract
+Start with [Vortex-0.5.11-Studies.zip](Vortex-0.5.11-Studies.zip).
+Open the README inside the ZIP for source locations and replay commands.
+The [KATANA handoff notes](../docs/katana.md#handoff-for-validation)
+explain how to create test requests for a different blade.
+
+| Folder | Result | Boundary |
+| --- | --- | --- |
+| 01-sections | Over 104 withheld points, pooled Cl MAE fell from 0.01077 to 0.00982. Cd MAE fell from 0.001144 to 0.000934. The fixed-strip timing improved 2.19×. | Three UIUC profiles informed the interpolation choice. Timing covers local blade loads only. |
+| 02-shaft | Camber gave the smallest power MAE, 4.19 W, on 11 common tunnel conditions. All 16 computed static power estimates were low. | Both torque and power derive from published CP at reference density. The independent stand template is blank. |
+| 03-stiffness | The two-zone model calibrated on ECN blade 66 gave +0.4% flap and −7.8% edge error at the blade 67 tip. | The 325 mm KATANA demonstration uses illustrative loads and materials. No KATANA specimen results were supplied. |
+| 04-coaxial | All 12 spacing and direction settings at 12 cells/R passed the numerical checks. At 32 cells/R the reference stage biases were −12.03% and +6.86%. | Only the 80 mm counter-rotating point has comparison data. Both isolated controls failed to settle at 40 cells/R by 10,000 steps. |
+
+For the interactive structural comparison, use [Vortex-0.5.10-Studies.zip](Vortex-0.5.10-Studies.zip). Extract
 the ZIP and choose **Results → Load review or comparison** in the workbench.
 Open `05-results/rotor-comparison.json` to inspect three matched structural
 reviews. Compare like operating points before interpreting a power difference.
@@ -49,6 +61,7 @@ in Engineering Studies. The local checker verifies these cross-archive links.
 
 | Archive | Contents |
 | --- | --- |
+| [Vortex-0.5.11-Studies.zip](Vortex-0.5.11-Studies.zip) | Section accuracy and timings, shaft comparisons, blade compliance and coaxial interaction |
 | [Vortex-0.5.10-Studies.zip](Vortex-0.5.10-Studies.zip) | Six folders with flow diagnostics, APC and hover checks, layered meshes, design search, UI reviews and the project transfer receipt |
 | [Vortex-0.5.9-Studies.zip](Vortex-0.5.9-Studies.zip) | Higher harmonics, computed section polars, grip response, drive transients and elastic trim |
 | [Vortex-0.5.8-Hover.zip](Vortex-0.5.8-Hover.zip) | Selected hover geometry, posed CAD, steady flow, ANVIL transfer, displacement volume and image |
@@ -80,7 +93,9 @@ python -m unittest discover
 
 The first command checks [index.json](index.json), ZIP integrity, member
 checksums where present, the paired error calculation, FPV status and document
-matches. The second also runs the built-in solver at all three NASA hover
-points. Its 1e-6 relative CT threshold checks numerical reproducibility against
+matches. It also recomputes the three-model shaft errors and verifies stage
+power and thrust balances. The second command replays the static APC point,
+glass beam, ECN gauges, eight-cell coaxial comparison and all three NASA
+hover points. Its 1e-6 relative CT threshold checks numerical reproducibility against
 saved computations. The script prints measured CT separately. The simulator
 needs NumPy. The archive integrity check uses the standard library.

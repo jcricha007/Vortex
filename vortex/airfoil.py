@@ -218,6 +218,8 @@ def katana_csv(result):
     count=len(result["sections"])
     if count>16:
         raise ValueError("KATANA polar import accepts at most 16 radial levels")
+    if len(result.get("reynolds") or [])>32:
+        raise ValueError("KATANA polar import accepts at most 32 Reynolds levels")
     stream=io.StringIO()
     writer=csv.writer(stream,lineterminator="\n")
     writer.writerow(HEADER)
@@ -267,7 +269,7 @@ def main():
         (args.out/"polar.csv").write_text(result.pop("csv"),encoding="utf-8",newline="\n")
         (args.out/"polar.source.txt").write_text(result["grid"]["source"]+"\n",encoding="utf-8")
         export_rows = len(result["grid"]["rows"]) * (4 if len(result["sections"]) == 1 else 2)
-        if (len(result["sections"])<=16 and export_rows <= 32768
+        if (len(result["sections"])<=16 and export_rows <= 32768 and len(result.get("reynolds") or [])<=32
                 and len({r[3] for r in result["grid"]["rows"]}) <= 721):
             (args.out/"katana-polar.csv").write_text(katana_csv(result),encoding="utf-8",newline="\n")
             (args.out/"katana-polar.source.txt").write_text(result["grid"]["source"]+"\n",encoding="utf-8")

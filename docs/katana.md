@@ -10,6 +10,31 @@ python -m vortex run results/heli/case.json --out results/heli-run
 
 In **Rotor → Import geometry**, choose a `.katana` file. A successful import replaces the case with the project's rotor, RPM, pitch, axial velocity, density and any attached polar. The initial solver configuration is 12 cells/R and up to 6,500 steps. The blade preview uses the sampled KATANA profiles, with station twist and collective applied once. **Check blades** resamples the project after pitch changes. **Detach KATANA preview** keeps the projected case and returns to the assumed section for geometry checks. A saved case or a study replay contains projected stations. Reopen the original project to recover CAD inspection after reopening a case.
 
+## Handoff for validation
+
+Start with the original .katana project per blade revision. The commands
+above generate the full CAD and case directory. Preserve the unposed
+profiles, posed assembly, STEP, manifest and KATANA receipt together. Keep
+station numbers and the authored reference for collective, twist and
+rotation. A STEP file by itself cannot supply the section measurements.
+
+```sh
+python -m vortex.sectionstudy results/heli results/heli-run --out results/section-request
+python -m vortex.stiffness results/heli examples/static-blade.json --out results/static-request
+```
+
+| Record | Use in Vortex |
+| --- | --- |
+| Normalized unposed coordinates and profile digests | Match each Cl/Cd sweep to the exact station. Keep measured and computed sources separate. |
+| RPM, collective, axial speed, air properties and blade revision | Reconstruct operating points. At the same pitch, additional steady runs can share one section request. |
+| Signed drive torque, tare and absolute bounds | Fill the [shaft template](../examples/shaft-template.csv). Include independent mechanical watts only when available. |
+| Material revision, layup, clamp radius and support | Replace the illustrative properties with coupon data. Keep known loads and signed grip, bending and torsion readings on the [pose-specific test sheet](beam.md#static-blade-and-material-checks). |
+
+If only geometry is available, generate the blank requests and retain the
+numerical predictions as screening data. Repeat the section and static
+requests after a pose or blade change. Use the [section workflow](sections.md#katana-station-measurements)
+to verify Reynolds and incidence coverage after the new solution.
+
 ## Rebuild a scheduled blade
 
 Use the helicopter CAD export above for a [design comparison](optimization.md#compare-blade-designs).

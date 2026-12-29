@@ -28,6 +28,18 @@ class InterpolationTests(TestCase):
         with self.assertRaises(ValueError):
             measured(a+c, "other", "linear")
 
+    def test_six_sweeps_fit_native_reynolds_limit(self):
+        from vortex.airfoil import katana_csv
+        def source(n):
+            return "reynolds,alpha_deg,cl,cd\n" + "".join(
+                f"{i*1000},{a},.2,.04\n" for i,a in product(range(1,n+1),[-2,2]))
+        p = measured(source(6),"test","inverse-sqrt")
+        self.assertEqual(len(p["reynolds"]),31)
+        self.assertTrue(set(p["measured_reynolds"])<=set(p["reynolds"]))
+        self.assertEqual(len(katana_csv(p).splitlines()),1+4*31*2)
+        with self.assertRaisesRegex(ValueError,"32 Reynolds"):
+            katana_csv(measured(source(17),"test","inverse-sqrt"))
+
     def test_station_grid_checks_fingerprints_and_measurements(self):
         stations = [dict(radius=r, index=i, sha256=str(i)*64) for i,r in enumerate([.2,1.])]
         req = dict(sections=stations, geometry_hash="f"*64, observed_Re=[1100,3500],

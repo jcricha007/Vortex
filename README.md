@@ -30,9 +30,10 @@ The [engineering plan](docs/roadmap.md) separates numerical checks from measurem
 
 ### Check a prediction
 
-The [study archive](validation/README.md) contains eight ZIPs, including measured
+The [study archive](validation/README.md) contains nine ZIPs, including measured
 comparisons, numerical studies and their limitations. Run `python -m tools.check_studies --replay`
-to verify the archive and reproduce the three published hover comparison runs.
+to verify the archive and repeat the NASA hover, static APC power, blade stiffness
+and coaxial checks.
 
 Replay [blade motion and disk measurements](docs/flight.md#offset-hinge-and-independent-measurements)
 or [reduce wind-tunnel forces](docs/sections.md#low-reynolds-reference-and-balance-data).

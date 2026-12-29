@@ -2,6 +2,12 @@
   "schema": "vortex.study-index/1",
   "archives": [
     {
+      "name": "Vortex-0.5.11-Studies.zip",
+      "bytes": 294853,
+      "entries": 27,
+      "sha256": "2a7cbebad8a7c53156892f5942bd4b2592cab2c5bf94849ac12d2ba4fdfdbe92"
+    },
+    {
       "name": "Vortex-0.5.10-Studies.zip",
       "bytes": 194248,
       "entries": 35,

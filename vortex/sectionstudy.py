@@ -165,7 +165,7 @@ def compile_grid(request,text,kind,source,law="log"):
     if law != "log":
         label += " | inverse-sqrt Re"
     return _result(rows,label,stations,data_kind=kind,source=source,input_sha256=digest,
-                   interpolation=law,station_test_levels=[p["measured_reynolds"] for p in sweeps],
+                   interpolation=law,reynolds=levels,station_test_levels=[p["measured_reynolds"] for p in sweeps],
                    station_log_holdouts=[p["log_holdouts"] for p in sweeps],
                    station_holdouts=[p["holdouts"] for p in sweeps],
                    scope="Common Reynolds and incidence overlap. Constant across Mach.")
