@@ -80,5 +80,6 @@ viscosity and a simplified tip correction. Treat the results as preliminary.
 
 - [Model, units, import formats and numerical limits](docs/model.md)
 - [Section polar grids, NeuralFoil and CCBlade comparisons](docs/sections.md)
+- [Coaxial cases and signed stage balances](docs/coaxial.md)
 - [Checks against NASA data and mesh sensitivity](docs/verification.md)
 - [Development plan and relevant open-source projects](docs/roadmap.md)

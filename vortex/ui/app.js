@@ -24,6 +24,17 @@ $("gridFile").onchange=async()=>{
 const keys = ["rpm", "blade_count", "collective_deg", "axial_m_s", "density_kg_m3", "root_cutout",
   "viscosity_m2_s", "speed_of_sound_m_s", "cells_per_radius", "max_steps", "eddy_viscosity_ratio"];
 let notes=[], result=null, zip=null, controller=null, live=[], exemplar="hover";
+let secondary=null, rotation=1, phase=0;
+$("dual").onchange=()=>{
+  $("second").hidden=!$("dual").checked;
+  if($("dual").checked && !secondary){
+    $("rpm2").value=$("rpm").value;
+    $("pitch2").value=$("collective_deg").value;
+  }
+};
+function stageRings(){
+  return result?.stages?.[Number($("stage").value)]?.rings || result?.rings;
+}
 
 function message(s, bad=false) {
   $("message").textContent=s;
@@ -69,6 +80,16 @@ function display() {
   $("download").disabled=!result;
   $("metrics").replaceChildren();
   $("warnings").replaceChildren();
+  $("stageInfo").replaceChildren();
+  $("stage").hidden=result?.stages?.length!==2;
+  if($("stage").hidden) $("stage").value="0";
+  else for(const [i,stage] of result.stages.entries()){
+    const line=document.createElement("div");
+    const m=stage.summary;
+    line.textContent=(i?"Lower":"Upper")+"   "+number(m.thrust_N)+" N  ·  "+
+      number(m.torque_Nm,4)+" N·m  ·  "+number(m.shaft_power_W,1)+" W";
+    $("stageInfo").append(line);
+  }
   if(s){
     const stats=["Tip Mach "+number(s.tip_mach,3),"Disk load "+number(s.disk_loading_Pa,1)+" Pa",
       "Cₚ "+number(s.CP,6), "Max |∇·u| "+s.max_divergence_s_inv.toExponential(1)+" /s"];
@@ -86,7 +107,7 @@ function display() {
 }
 function plots(){
   wake(result);
-  loading(result?.rings);
+  loading(stageRings());
   convergence(result?.history||live);
 }
 function invalidate(){
@@ -136,6 +157,14 @@ function populate(data,kind="custom") {
   $("caseTitle").textContent=data.name;
   for(const k of keys) $(k).value=data[k];
   $("domain_scale").value=data.domain_scale??1;
+  rotation=data.rotation??1; phase=data.phase_deg??0; secondary=data.secondary||null;
+  $("dual").checked=!!secondary && secondary.enabled!==false;
+  $("second").hidden=!$("dual").checked;
+  $("gap").value=secondary?.spacing_R??.35;
+  $("phase").value=secondary?.phase_deg??0;
+  $("spin").value=String((secondary?.rotation??-rotation)*rotation);
+  $("rpm2").value=secondary?.rpm??data.rpm;
+  $("pitch2").value=secondary?.collective_deg??data.collective_deg;
   useGrid(data.polar_grid);
   $("radius").value=Number((data.radius_m*1000).toPrecision(14));
   $("polar").value=data.polar?.map(row=>row.join(", ")).join("\n")||"";
@@ -153,7 +182,10 @@ function readCase() {
   const polar=text?text.split(/\r?\n/).map(line=>line.split(",").map(v=>v.trim()?Number(v):NaN)):null;
   return {...inputs, schema:"vortex.case/1", name:$("caseTitle").textContent,
     radius_m:$("radius").valueAsNumber/1000, sections, polar, source_notes:notes,
-    polar_grid:polarGrid, domain_scale:$("domain_scale").valueAsNumber};
+    polar_grid:polarGrid, domain_scale:$("domain_scale").valueAsNumber, rotation, phase_deg:phase,
+    secondary:$("dual").checked ? {...secondary,enabled:true,spacing_R:$("gap").valueAsNumber,
+      rotation:rotation*Number($("spin").value),phase_deg:$("phase").valueAsNumber,
+      rpm:$("rpm2").valueAsNumber,collective_deg:$("pitch2").valueAsNumber}:null};
 }
 
 async function post(path, data, signal) {
@@ -277,7 +309,7 @@ for(const [button,id] of [["open","caseFile"],["import","csvFile"]]){
   };
 }
 $("quantity").onchange=$("vectors").onchange=()=>wake(result);
-$("radial").onchange=()=>loading(result?.rings);
+$("stage").onchange=$("radial").onchange=()=>loading(stageRings());
 $("theme").onclick=()=>{ document.documentElement.classList.toggle("light"); plots(); };
 new ResizeObserver(plots).observe(document.querySelector("main"));
 display();

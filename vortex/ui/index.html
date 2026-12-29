@@ -65,6 +65,21 @@
             <p id="source"></p>
           </section>
           <section>
+            <label><input id="dual" type="checkbox"> Add a coaxial rotor</label>
+            <div id="second" hidden>
+              <div class="pair">
+                <label>Spacing <span>z/R</span><input type="number" step="any" min="0.15" max="3" id="gap"></label>
+                <label>Phase <span>°</span><input type="number" step="any" id="phase"></label>
+                <label>Speed <span>rpm</span><input type="number" step="any" id="rpm2"></label>
+                <label>Collective <span>°</span><input type="number" step="any" id="pitch2"></label>
+              </div>
+              <label class="wide">Relative rotation<select id="spin">
+                <option value="-1">Counter-rotating</option><option value="1">Co-rotating</option>
+              </select></label>
+              <p>Equal radii. Phase affects the unsteady wake only.</p>
+            </div>
+          </section>
+          <section>
             <h2>Flow solver</h2>
             <div class="pair">
               <label>Cells / R<input id="cells_per_radius" type="number" min="8" max="40" required></label>
@@ -100,12 +115,13 @@
     <main>
       <div class="title row">
         <div>
-          <small>ISOLATED ROTOR &nbsp;/&nbsp; AXISYMMETRIC DISK</small>
+          <small>ROTOR FLOW &nbsp;/&nbsp; AXISYMMETRIC DISK</small>
           <h1 id="caseTitle">Rotor study</h1>
         </div>
         <div id="status" role="status">Loading</div>
       </div>
       <div class="numbers" id="numbers"></div>
+      <div id="stageInfo"></div>
       <section class="panel field">
         <div class="row paneltop">
           <h2>Wake field</h2>
@@ -124,6 +140,7 @@
       </section>
       <div class="charts">
         <section class="panel"><div class="paneltop row"><h2>Blade loading</h2>
+          <select id="stage" aria-label="Load stage" hidden><option value="0">Upper</option><option value="1">Lower</option></select>
           <select id="radial" aria-label="Ring quantity">
             <option value="dT_dr_N_m">dT/dr · N/m</option><option value="alpha_deg">Angle of attack · °</option>
             <option value="axial_m_s">Axial · m/s</option><option value="swirl_m_s">Swirl · m/s</option>
