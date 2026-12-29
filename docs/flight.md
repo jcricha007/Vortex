@@ -113,9 +113,48 @@ omits sideslip, coning, flapping, compressibility, hub and fuselage interactions
 The thrust comparison leaves hub moments and blade histories unverified.
 Check blade motion, airfoil data and inflow before using the model to set controls.
 
+## Nonuniform inflow and flapping
+
+**Forward flight & ground effect** controls both the interactive rotor and the
+measurement replay. The default is still uniform inflow with rigid blades.
+Try the following at a single forward-flight condition.
+
+```sh
+python -m vortex.flight examples/robin.json --speed 20 --inflow linear --inertia-kg-m2 0.04 --out results/hinge
+python -m vortex.flight examples/robin.json --speed 20 --inflow linear --flap-deg 3 -1 0.5 --out results/prescribed
+```
+
+The same switches work on `vortex.forward`. A prescribed triple is coning,
+cosine and sine in degrees at absolute azimuth. Positive flap is upstream.
+The same triple applies at every condition in one replay. The tip induced
+velocity, blade angle and signed time derivative appear in the azimuth CSV.
+The axial reference remains a rigid free-air rotor without cyclic.
+
+The linear model retains the fore-aft term in [NDARC, section 12-4.1.3](https://ntrs.nasa.gov/api/citations/20230003601/downloads/NASA%20TP-20220000355%20appxA.pdf).
+Induced velocity varies as the mean times 1 + k (r/R) cos ψ, with
+k = (15π/32) tan(χ/2) and skew χ from the in-plane and total normal
+mean velocities. The thrust balance uses disk-mean momentum. Induced power
+integrates each strip force times its local induced velocity. A local
+upwash region triggers a warning. Lateral gradients are omitted.
+
+For small angles, the additional normal velocity is r β̇ + V β cos ψ.
+See [NASA's relative velocity calculation](https://ntrs.nasa.gov/citations/19910005490).
+Given a **per-blade** flap inertia, the central-hinge option balances thrust
+and the mean and first harmonics of the [flap moment equation](https://ntrs.nasa.gov/citations/19930094488)
+I Ω² (β″ + β) = M with derivatives in rotor phase. The first harmonics
+cancel on the left. Hub trim is disabled for a free hinge. Reported moments
+are aerodynamic. Gravity, offset hinges, stiffness, lag and higher harmonics
+are omitted. Inputs and solutions are limited to 12° peak flapping.
+
+At 144 samples and 24 cells/R, using illustrative inertias of 0.04 and
+0.08 kg m² with the gradient changed the mean CT/σ error on the same eight
+ROBIN conditions from +0.04151 to +0.04153 and +0.04154. At μ = 0.151 and
+middle loading, coning changed from 5.34° to 2.67° between these inertias.
+The thrust bias remains. Neither inertia is a measured ROBIN property.
+
 ## Scope and checks
 
 - This is a separate screening calculation. The axial flow grid, 3D wake and ANVIL transfer retain their original meaning.
 - Ground calculations require zero axial speed and at least 0.5 R clearance. In-plane speed must stay below the active root rotational speed. The solver rejects reverse flow and advancing tip Mach above 0.65.
-- The model omits radial flow, nonuniform inflow, wake skew and swirl, flapping, control linkage dynamics, dynamic stall, compressibility and interactions with other rotors. Inspect polar limits and sampling sensitivity.
+- The model omits radial flow, resolved wake skew, swirl, control linkage dynamics, dynamic stall, compressibility and interactions with other rotors. Inspect polar limits and sampling sensitivity.
 - The hover example at one radius and zero in-plane speed recovers an induced velocity factor of 0.9375. At large clearance the model returns to its free-air limit. Reversing shaft direction reverses the rolling moment and shaft torque while preserving thrust and power. These are numerical consistency tests. Experimental validation is pending.

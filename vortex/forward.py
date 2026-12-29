@@ -1,4 +1,4 @@
-"""Replay measured cyclic controls in the rigid uniform-inflow model."""
+"""Replay measured cyclic controls with a selected inflow and flap model."""
 import argparse
 import csv
 from dataclasses import replace
@@ -13,6 +13,7 @@ import numpy as np
 
 from .case import Case, number
 from .flight import analyze
+from . import motion
 from .measure import statistics_for
 from .output import csv_text
 
@@ -59,12 +60,12 @@ def _records(text):
     return parsed
 
 
-def _replay(case,r,samples):
+def _replay(case,r,samples,model=None):
     angle = math.radians(r["tilt_deg"])
     c = replace(case,rpm=r["rpm"],collective_deg=r["collective_deg"],
                 axial_m_s=r["speed_m_s"]*math.sin(angle))
     report = analyze(c,r["speed_m_s"]*math.cos(angle),samples=samples,
-                     cos_deg=r["cos_deg"],sin_deg=r["sin_deg"])
+                     cos_deg=r["cos_deg"],sin_deg=r["sin_deg"],model=model)
     s = report["summary"]
     s["freestream_advance_ratio"] = r["speed_m_s"]/c.tip_speed
     s["CT"] = s["thrust_N"]/(c.density_kg_m3*math.pi*c.radius_m**2*c.tip_speed**2)
@@ -74,9 +75,9 @@ def _replay(case,r,samples):
     return report
 
 
-def _solve(case, row, samples):
+def _solve(case, row, samples, model):
     try:
-        report = _replay(case,row,samples)
+        report = _replay(case,row,samples,model)
     except (ValueError,ArithmeticError) as exc:
         return dict(status="failed",warnings=[str(exc)]), None
     s = report["summary"]
@@ -97,13 +98,13 @@ def _prediction(row,point,traces):
     return point["summary"][key]
 
 
-def _control_check(case, rows, samples, error_deg):
+def _control_check(case, rows, samples, error_deg,model):
     """Replay independent pitch perturbations once per condition, shared by all channels."""
     controls = ("collective_deg","cos_deg","sin_deg")
     corners = []
     for offsets in product((-error_deg,error_deg),repeat=3):
         pitch = {k:rows[0][k]+d for k,d in zip(controls,offsets)}
-        point,traces = _solve(case,{**rows[0],**pitch},samples)
+        point,traces = _solve(case,{**rows[0],**pitch},samples,model)
         corners.append(dict(**pitch,status=point["status"],warnings=point["warnings"]))
         for r in rows:
             value = _prediction(r,point,traces)
@@ -116,7 +117,8 @@ def _control_check(case, rows, samples, error_deg):
     return corners
 
 
-def compare(case,text,source,samples=144,*,control_error_deg=0.):
+def compare(case,text,source,samples=144,*,control_error_deg=0.,model=None):
+    model = motion.settings(model)
     if not isinstance(source,str) or not source.strip() or len(source)>300:
         raise ValueError("Supply a source name up to 300 characters")
     rows = _records(text)
@@ -129,7 +131,7 @@ def compare(case,text,source,samples=144,*,control_error_deg=0.):
     for r in rows:
         groups.setdefault(r["point"],[]).append(r)
     for label,group in groups.items():
-        point,traces = _solve(case,group[0],samples)
+        point,traces = _solve(case,group[0],samples,model)
         points[label] = point
         for r in group:
             predicted = _prediction(r,point,traces)
@@ -141,14 +143,14 @@ def compare(case,text,source,samples=144,*,control_error_deg=0.):
             if control_error_deg:
                 r.update(control_error_deg=control_error_deg,corner_count=0,corner_min=None,corner_max=None)
         if control_error_deg:
-            point["control_corners"] = (_control_check(case,group,samples,control_error_deg)
+            point["control_corners"] = (_control_check(case,group,samples,control_error_deg,model)
                                         if point["status"]=="compared" else [])
     return dict(schema="vortex.forward/1",case=case.data(),source=source,samples=samples,
                 control_error_deg=control_error_deg,
-                convention="Uniform inflow · Recorded pitch schedule · Positive tilt into the disk",
+                motion=model,convention=model["inflow"].title()+" inflow · Recorded pitch schedule · Positive tilt into the disk",
                 sha256=hashlib.sha256(text.encode()).hexdigest(),points=points,rows=rows,
                 statistics=statistics_for(rows,(*HUB,*BLADE)),
-                scope="Prescribed controls. Uniform inflow, rigid blades. No vehicle trim or flapping.")
+                scope="Prescribed controls and aerodynamic moments. Hinge reactions and vehicle trim excluded.")
 
 
 def main():
@@ -157,6 +159,7 @@ def main():
     p.add_argument("data",type=Path)
     p.add_argument("--samples",type=int,default=144)
     p.add_argument("--cells",type=int)
+    motion.arguments(p)
     p.add_argument("--control-error-deg",type=float,default=0.,
                    help="replay all eight +/- pitch combinations on compared conditions")
     p.add_argument("--out",type=Path,required=True)
@@ -166,7 +169,7 @@ def main():
         if args.cells is not None:
             c=replace(c,cells_per_radius=args.cells)
         r=compare(c,args.data.read_bytes().decode(),args.data.name,args.samples,
-                  control_error_deg=args.control_error_deg)
+                  control_error_deg=args.control_error_deg,model=motion.options(args))
         args.out.mkdir(parents=True)
         (args.out/"forward.json").write_text(json.dumps(r,indent=2,allow_nan=False)+"\n",encoding="utf-8")
         (args.out/"residuals.csv").write_text(csv_text(r["rows"]),encoding="utf-8",newline="")
