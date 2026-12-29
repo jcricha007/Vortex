@@ -46,3 +46,31 @@ contact stresses. Its zero-speed response can differ from the small-motion
 [solid calculation](anvil.md). The beam and solid use different kinematics,
 mass discretizations and geometry approximations. Compare the two fixed
 loads within this study to isolate rotation. No strength rating follows.
+
+## Spanwise laminate schedules
+
+```sh
+python -m vortex.rotating straight/point-004 straight-6 examples/rotating-laminate.json --divisions 64 --out laminate
+```
+
+The optional [material card](../examples/rotating-laminate.json) is an
+illustrative balanced skin over a light core. Zone ends use fractions of
+structural span from the first CAD section to the tip. Every break is
+inserted in the mesh. Within each zone, bands run from the exterior
+inward. Each inner scale shrinks the polygon about its area centroid.
+The remaining central polygon uses the core material.
+
+Ply thickness sets the relative contributions to each band's membrane
+stiffness and density. The scale boundaries set the actual band area.
+This is a homogenized model, so doubling all ply thicknesses in one band
+without changing the boundaries leaves that band unchanged. Angles are
+degrees from the span direction. The solver transforms the plane-stress
+stiffness for each ply, sums by thickness and eliminates the free transverse
+membrane strain. It rejects extension-shear coupling. Band area weights
+use squared scales. Bending, approximate torsion and transverse mass
+moments use fourth powers. The report lists the resulting coefficients.
+
+The calculation omits local ply bending, stacking-order effects, warping,
+delamination and failure. Inspect those separately before using a layup
+as a manufacturing specification. No DF-01 material measurements were
+provided with the geometry.
