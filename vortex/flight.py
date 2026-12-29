@@ -40,8 +40,8 @@ def _point(case, speed, height, samples, cos_deg=0., sin_deg=0., model=None):
             fraction -= (1/(4*height))**2 * (vi**2/(vi**2+speed**2) if speed else 1.)
         induced = vi*fraction
         kx = motion.gradient(speed,axial+induced) if model["inflow"]=="linear" else gx
-        beta = terms[0]+terms[1]*cosine+terms[2]*sine
-        rate = case.rotation*case.omega*(terms[2]*cosine-terms[1]*sine)
+        beta,derivative = motion.angles(theta,terms)
+        rate = case.rotation*case.omega*derivative
         induced_field = induced*(1+(kx*cosine+ky*sine)[:,None]*disk.r/case.radius_m)
         normal = axial+induced_field+rate[:,None]*(disk.r-hinge)+(speed*cosine*beta)[:,None]
         loads = disk.loads(normal,swirl,offset)
@@ -222,7 +222,7 @@ def analyze(case, speed_m_s=0., height_R=None, samples=72, *, cos_deg=0., sin_de
                 trim_history=history, zero_cyclic=comparison,
                 samples=samples, summary=summary, free_air_axial=baseline, azimuth=rows,
                 warnings=warnings, reference_warnings=reference_warnings,
-                motion=model,model=model["inflow"]+" inflow with optional first-harmonic motion",
+                motion=model,model=model["inflow"]+" inflow with optional harmonic motion",
                 convention="Air along +X. Thrust and torque on air. Root and hub moments on rotor.")
 
 

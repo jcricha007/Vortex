@@ -229,7 +229,31 @@ additional plot-reading uncertainty. Use them only to check the fit.
 Neighboring points on one trace are correlated. This checks interpolation
 within a revolution. It cannot validate the flight solver, other rotors or
 unseen operating points. In particular, keep this trace separate from ROBIN.
-The flight model still uses the first harmonic only.
+
+## Higher harmonics and time response
+
+Choose one to four flap harmonics in the workbench or add `--harmonics 3`
+to a flight or forward comparison. The default remains one. Enter coning
+followed by cosine and sine pairs in harmonic order for prescribed motion.
+Measured flap requires at least 2k + 2 distinct samples for order k. The
+disk velocity plane remains first order. The solver differentiates each
+pair at its own frequency and checks peak flap and advancing Mach between
+output samples. Repeat with more azimuth samples to check integration error.
+
+For the articulated model each pair sees the effective stiffness
+Ω² [(1 − k²) I + e S]. The numerical balance includes every retained pair.
+This describes a rigid blade on an ideal hinge, with no elastic flap modes.
+On the 12 ROBIN cases above, eight qualified for scoring at all orders,
+one needed review and three failed. Changing from one to four harmonics
+changed mean CT/σ bias from +0.041560 to +0.041564.
+
+The separate axial time model in `vortex.inflow` advances the induced
+velocity v in m/s. It uses the [uniform apparent mass in equation 4](https://ntrs.nasa.gov/api/citations/19870015049/downloads/19870015049.pdf#page=10)
+and a downstream axial speed V. The derivative is
+(T/(ρ A) − 2 v (V + v)) / (128 R/(75 π)). Re-evaluate element thrust and
+power at all four Runge–Kutta stages. At equilibrium this recovers the
+free-air uniform axial flight calculation. This time model excludes
+flapping, lateral inflow, ground proximity and resolved wake transport.
 
 ## Scope and checks
 

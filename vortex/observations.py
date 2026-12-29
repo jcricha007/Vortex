@@ -10,10 +10,11 @@ from .case import number
 from .motion import settings
 
 
-def _fit(samples, name):
-    if len(samples)<4:
-        raise ValueError(f"Supply at least four independent observations for {name}")
-    matrix = np.array([[1.,r*math.cos(t),r*math.sin(t)] for t,r in samples])
+def _fit(samples, name,order=1):
+    if len(samples)<2*order+2:
+        raise ValueError(f"Supply at least {2*order+2} independent observations for {name}")
+    matrix = np.array([[1.]+[r*f(k*t) for k in range(1,order+1)
+                             for f in (math.cos,math.sin)] for t,r in samples])
     values = np.array(list(samples.values()))
     coeff,_,rank,s = np.linalg.lstsq(matrix,values,rcond=None)
     if rank<3 or s[0]/s[-1]>100:
@@ -67,7 +68,7 @@ def fit(text,groups,model):
         if blade:
             if model["inertia_kg_m2"] is not None or model["flap_deg"] is not None or "flap_deg" in channels:
                 raise ValueError("Use measured flap as an input or a comparison, never both")
-            record["flap_deg"] = _fit(blade,"flap")
+            record["flap_deg"] = _fit(blade,"flap",model["harmonics"])
             point.update(flap_deg=record["flap_deg"]["coefficients"])
         if disc:
             if model["inflow"]!="uniform" or "tip_induced_m_s" in channels:

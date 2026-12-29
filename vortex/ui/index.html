@@ -166,13 +166,17 @@
                 <label>Inflow<select id="flightInflow"><option value="uniform">Uniform</option><option value="linear">Linear aft gradient</option></select></label>
                   <label>Flapping<select id="flapMode"><option value="rigid">Rigid</option><option value="prescribed">Prescribed</option><option value="hinge">Articulated hinge</option></select></label>
               </div>
-                <label>Hinge radius · mm<input id="hingeRadius" type="number" min="0" step="any" value="0"></label>
+                  <div class="pair">
+                    <label>Hinge radius · mm<input id="hingeRadius" type="number" min="0" step="any" value="0"></label>
+                    <label>Flap harmonics<input id="flapOrder" type="number" min="1" max="4" step="1" value="1"></label>
+                  </div>
                 <div id="flapInputs" hidden>
                 <label>Coning · °<input id="flapCone" type="number" step="any" value="0"></label>
                 <div class="pair">
                   <label>Cosine flap · °<input id="flapCos" type="number" step="any" value="0"></label>
                   <label>Sine flap · °<input id="flapSin" type="number" step="any" value="0"></label>
                 </div>
+                  <label>Higher cosine, sine pairs · °<input id="flapHigher" placeholder="2/rev, then 3/rev, then 4/rev"></label>
               </div>
               <div id="hingeInputs" hidden>
                   <label>Blade inertia · kg m²<input id="flapInertia" type="number" min="0" step="any" placeholder="About hinge"></label>

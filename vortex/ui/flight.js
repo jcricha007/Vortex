@@ -5,6 +5,8 @@ const theme=key=>getComputedStyle(document.documentElement).getPropertyValue("--
 export function readMotion(){
   const model={inflow:$("flightInflow").value||"uniform"};
   model.hinge_m=$("hingeRadius").valueAsNumber/1000;
+  model.harmonics=$("flapOrder").valueAsNumber;
+  if(!Number.isInteger(model.harmonics)||model.harmonics<1||model.harmonics>4) throw new Error("Choose 1–4 flap harmonics.");
   if(!(model.hinge_m>=0)) throw new Error("Enter a nonnegative hinge radius.");
   if($("flapMode").value==="hinge"){
     model.inertia_kg_m2=$("flapInertia").valueAsNumber;
@@ -15,6 +17,9 @@ export function readMotion(){
     }
   }else if($("flapMode").value==="prescribed"){
     model.flap_deg=["flapCone","flapCos","flapSin"].map(id=>$(id).valueAsNumber);
+    const extra=$("flapHigher").value.trim();
+    if(extra) model.flap_deg.push(...extra.split(/[,\s]+/).map(v=>v?Number(v):NaN));
+    if(model.flap_deg.length!==1+2*model.harmonics) throw new Error("Enter one cosine and sine pair per harmonic.");
     if(!model.flap_deg.every(Number.isFinite)) throw new Error("Enter all three flap angles.");
   }
   return model;
@@ -74,7 +79,7 @@ export function setupFlight(api){
       $("flightTitle").textContent=report.case.name+" · "+report.speed_m_s+" m/s in plane · "+
         (report.height_R===null?"Free air":report.height_R+" R clearance")+" · μ "+fmt(s.advance_ratio)+
         " · "+report.motion.inflow+" inflow · Tip "+fmt(s.tip_induced_min_m_s)+" to "+fmt(s.tip_induced_max_m_s)+
-        " m/s · Flap (cone, cos, sin) "+s.flap_deg.map(fmt).join(", ")+"°";
+        " m/s · Flap (cone, cos/sin pairs) "+s.flap_deg.map(fmt).join(", ")+"°";
       const controls=report.controls;
       $("flightControls").textContent=(controls.trimmed?"Trimmed":"Manual")+" cyclic · Cos "+
         fmt(controls.cos_deg)+"° · Sin "+fmt(controls.sin_deg)+"° · Amplitude "+fmt(controls.amplitude_deg)+
