@@ -36,9 +36,10 @@ Version 0.5.6 adds [paired propeller comparisons](verification.md#isolating-the-
 
 ## Next engineering checks
 
-1. Investigate the roughly 72% excess thrust in both ROBIN cases. Verify the
-   pitch datum and control conventions, then test measured blade motion and
-   nonuniform inflow. Seek independent hub moments and azimuthal blade loads.
+1. Investigate the excess thrust in all eight screened [NASA ROBIN conditions](flight.md#robin-cross-check).
+   Test measured blade motion and nonuniform inflow. Seek independent hub
+   moments and azimuthal blade loads. The upper speed group exceeds the
+   advancing-tip Mach limit.
 2. Verify the APC section transition and pitch against a measured blade.
    Repeat the separate 6023 rpm comparison with measured section coefficients
    and retain the same common-point screening rules.

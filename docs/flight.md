@@ -50,8 +50,12 @@ reference to run a bundled comparison without replacing the edited rotor, or
 import a flight CSV for the current geometry. The command-line equivalent is
 
 ```sh
-python -m vortex.forward examples/robin.json examples/robin.csv --samples 144 --cells 24 --out results/forward-check
+python -m vortex.forward examples/robin.json examples/robin.csv --samples 144 --cells 24 --control-error-deg 0.5 --out results/forward-check
 ```
+
+The full NASA table includes three conditions outside the model's speed range.
+The command saves forward.json and residuals.csv, identifies the failed points
+and exits with status 2 when any condition failed. Inspect the reported reasons.
 
 Use the example CSV header. Each point identifies one operating condition.
 The speed is total airspeed. Forward shaft tilt resolves it into the in-plane
@@ -67,28 +71,47 @@ respects shaft direction. The optional uncertainty is an absolute half-width
 in the channel's units. Limited and low-confidence predictions stay available
 for review and are excluded from error summaries. Failed points have no prediction.
 
+### Pitch sensitivity
+
+Set **Pitch uncertainty** in degrees or use `--control-error-deg` to perturb
+collective and the two cyclic terms independently. Each compared condition
+runs the eight combinations of positive and negative offsets. Leave it blank
+or set zero to skip the sweep. Each channel retains its nominal value and
+statistics. Its corner_min and corner_max include only combinations that pass
+the same screening. Check corner_count and the individual controls, status and
+warnings in forward.json. A partial range omits rejected combinations. Eight
+samples cannot establish extrema between samples or a confidence interval.
+
 ### ROBIN cross-check
 
-The [NASA test report](https://ntrs.nasa.gov/citations/20000057579) describes
-the four-blade articulated rotor, 33.88 in radius, 2.61 in chord, 24% cutout
-and −8° twist. Use the tail as zero azimuth. The case uses a 75% radius pitch
-datum. [Georgia Tech, Tables 6–8 and Eq. 46](https://repository.gatech.edu/server/api/core/bitstreams/ab597fb9-5000-4b42-b8fe-a03502e04be8/content)
-give the 0.151 advance-ratio condition. Its 10.3° collective is 16.3° at zero
-radius. The 0.05 condition uses [Tables 3.6–3.7](https://repository.gatech.edu/bitstreams/298554b0-9169-401b-833b-23545294ed89/download).
-We converted the latter source's control signs to the additive convention
-in Eq. 46 using the common 0.15 condition and inferred speed from advance ratio.
-The reference uses nominal air properties and ignores sideslip, coning, flapping,
-hub and fuselage interactions. It compares thrust under prescribed cyclic
-controls. It provides no direct validation of hub moments or section histories.
+The 12 conditions use [NASA TM-2000-210286, Table 4](https://ntrs.nasa.gov/citations/20000057579).
+The four-blade articulated rotor has a 33.88 in radius, 2.61 in chord, 24%
+cutout and −8° twist. The collective datum is at 75% radius. The input speed
+uses the reported advance ratio times nominal tip speed at 2,000 rpm. The
+summary distinguishes freestream_advance_ratio from the in-plane advance_ratio.
+Use the tail as zero azimuth. We use −A1, −B1 and the negative shaft angle
+for additive cosine pitch, sine pitch and forward tilt respectively, consistent
+with [Georgia Tech, Tables 6–8 and Eq. 46](https://repository.gatech.edu/server/api/core/bitstreams/ab597fb9-5000-4b42-b8fe-a03502e04be8/content).
+For the middle loading at μ = 0.051 the NASA table gives CT/σ = 0.0649.
+The 0.0639 value in a [secondary source, Table 3.6](https://repository.gatech.edu/bitstreams/298554b0-9169-401b-833b-23545294ed89/download)
+appears at μ = 0.012 in the primary report.
 
-At 24 cells/R and 144 samples per turn the lower-speed test gives CT/σ =
-0.10971 versus 0.0639 measured (+71.7%). The 0.151 case gives CT = 0.01109
-versus 0.00643 (+72.4%). Refining the latter from 12 to 40 cells/R moved CT
-from 0.01117 to 0.01105. The large positive bias persists. A row marked
-compared contributes to the error statistics, even when the error is large.
-The generic model omits compressibility at these advancing-tip Mach numbers.
-Resolve the pitch reference, blade motion, airfoil data and inflow distribution
-before using these predictions to specify controls.
+At 24 cells/R and 144 samples per turn all eight compared conditions overpredict
+thrust. The mean CT/σ error is +0.04151. The high-load μ = 0.151 condition hits
+the lift limit. All three μ ≥ 0.231 points exceed the 0.65 advancing-tip Mach
+limit with the nominal air properties. Keep these rows visible and unscored.
+
+| Middle loading | NASA CT/σ | Predicted CT/σ | Bias | Screened combinations at ±0.5° | Sampled CT/σ range |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| μ = 0.051 | 0.0649 | 0.10999 | +69.5% | 8/8 | 0.10409 to 0.11595 |
+| μ = 0.151 | 0.0656 | 0.11302 | +72.3% | 6/8 | 0.10554 to 0.12050 |
+
+Neither the sampled control errors at NASA's stated ±0.5° accuracy nor grid
+refinement explains the mismatch. At μ = 0.151 and middle loading, refining
+from 12 to 40 cells/R moved CT from 0.01117 to 0.01106. The rigid rotor
+omits sideslip, coning, flapping, compressibility, hub and fuselage interactions.
+The thrust comparison leaves hub moments and blade histories unverified.
+Check blade motion, airfoil data and inflow before using the model to set controls.
 
 ## Scope and checks
 

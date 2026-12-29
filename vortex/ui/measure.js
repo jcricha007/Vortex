@@ -5,9 +5,16 @@ export function setupMeasurements(api){
   const panel=$("measurementPanel");
   function render({report,csv}){
     const flight=report.schema==="vortex.forward/1";
+    const sensitivity=flight && report.control_error_deg>0;
+    $("measurementCorners").hidden=!sensitivity;
     $("measurementAxis").textContent=flight?"Speed m/s":"J";
     const stats=Object.entries(report.statistics).map(([q,s])=>
       q+" · "+s.count+" compared · bias "+fmt(s.bias)+" · RMSE "+fmt(s.rmse));
+    if(flight){
+      const count=status=>report.rows.filter(r=>r.status===status).length;
+      stats.push(count("review")+" for review · "+count("failed")+" failed");
+      if(sensitivity) stats.push("Pitch ±"+fmt(report.control_error_deg)+"° · range over screened combinations only");
+    }
     $("measurementSummary").textContent=[report.case.name,report.source,report.convention,...stats].filter(Boolean).join("  /  ");
     $("measurementRows").replaceChildren(...report.rows.map(r=>{
       const tr=document.createElement("tr");
@@ -17,6 +24,11 @@ export function setupMeasurements(api){
       const label=r.point==null?r.sample:r.point+(r.azimuth_deg==null?"":" · "+fmt(r.azimuth_deg)+"°");
       for(const cell of [label,r.rpm,r.collective_deg,flight?r.speed_m_s:r.J,r.quantity,r.measured,r.predicted,r.error,
         r.bias_pct,r.uncertainty,check]) tr.insertCell().textContent=typeof cell==="string"?cell:fmt(cell);
+      if(sensitivity){
+        const cell=tr.insertCell();
+        cell.textContent=r.status!=="compared"?"Skipped":r.corner_count===0?"0/8 eligible":
+          fmt(r.corner_min)+" to "+fmt(r.corner_max)+" · "+r.corner_count+"/8";
+      }
       return tr;
     }));
     $("measurementWarnings").textContent=[...new Set(report.rows.map(r=>r.warnings).filter(Boolean))].join(" · ");
@@ -31,7 +43,12 @@ export function setupMeasurements(api){
     try{
       if(file?.size>4000000) throw new Error("Measurement CSV exceeds 4 MB.");
       const request=file?{source:file.name,text:await file.text()}:{benchmark:true};
-      if(forward) request.forward=true;
+      if(forward){
+        request.forward=true;
+        const control=$("flightControlError");
+        if(!control.reportValidity()) return;
+        if(control.value!=="") request.control_error_deg=control.valueAsNumber;
+      }
       if(propeller){
         request.propeller=true;
         request.rpm=$("propRPM").value.trim() ? $("propRPM").valueAsNumber : null;
