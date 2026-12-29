@@ -4,6 +4,8 @@ from unittest.mock import patch
 
 from vortex.case import Case
 from vortex.hover_map import plan
+from vortex.map_review import reconcile
+from vortex.tip_request import targets
 
 
 class MapTests(unittest.TestCase):
@@ -37,3 +39,59 @@ class MapTests(unittest.TestCase):
             for speeds in ([1000,1000],[1000,-800],[],[float("inf")],list(range(100,130))):
                 with self.assertRaises(ValueError):
                     plan(["a"],speeds,[3000,400000],24,4)
+
+    def test_request_brackets_only_flagged_sections(self):
+        a,b,c = sections = [dict(radius=r) for r in (.4,.94584,1.)]
+        q = dict(r_R=.98,Re=39324.,alpha_deg=9.499)
+        selected,levels,angles = targets(sections,[q,dict(q,r_R=1.,Re=60391.,alpha_deg=11.414)])
+        self.assertEqual(selected,[b,c])
+        self.assertEqual(levels,list(range(35000,65001,5000)))
+        self.assertEqual((angles[0],angles[-1]),(8.5,12.))
+        self.assertEqual(targets(sections,[dict(q,r_R=.4)])[0],[a])
+        for flags in ([],[dict(q,r_R=.39)],[dict(q,alpha_deg=-1e6),q]):
+            with self.assertRaises(ValueError):
+                targets(sections,flags)
+
+    def test_review_combines_pitch_slices_and_withholds_failed_points(self):
+        def frame(cells,angles):
+            rows = [dict(collective_deg=a,rpm=500,pose=str(a),hash="same",rotation=1,
+                         thrust_N=10. if cells==24 else 10.1,power_W=100.,
+                         thrust_per_kW=100. if cells==24 else 101.,queries=5,covered=5,
+                         review_strips=0,status="eligible",reason="") for a in angles]
+            return dict(schema="vortex.hover-map/1",geometry="v",speeds=[500],collectives=angles,rows=rows,
+                        limits=[2500,90000],blade_count=2,density_kg_m3=1.225,flow_inputs={"axial_m_s":0},
+                        rotation=1,section_model="test",cells_per_radius=cells,tip_subdivisions=4,scope="test")
+        a,b,c = frame(24,[6,9]),frame(38,[6]),frame(38,[9])
+        c["rows"][0].update(status="review",reason="low confidence")
+        r,s = reconcile([a,b,c])["rows"]
+        self.assertAlmostEqual(r["thrust_spread_pct"],1.)
+        self.assertIsNone(s["power_spread_pct"])
+        self.assertIsNone(s["thrust_per_kW"])
+        self.assertIn("low confidence",s["reason"])
+        self.assertEqual(a["rows"][1]["status"],"eligible")
+        for bad in ([a],[a,b],[a,b,c,c],[a,b,dict(c,rotation=-1)],[a,b,dict(c,flow_inputs={})]):
+            with self.assertRaises(ValueError):
+                reconcile(bad)
+        c["rows"][0]["pose"]="wrong"
+        with self.assertRaisesRegex(ValueError,"pose"):
+            reconcile([a,b,c])
+
+        old = dict(frame(38,[6,9]),max_steps=15000)
+        new = dict(frame(38,[6]),max_steps=20000)
+        for m in (old,new):
+            m["rows"][0].update(model="medium",ncrit=9,steps=15000,case_sha256="a"*64)
+        new["rows"][0].update(steps=17000,case_sha256="b"*64)
+        for status in ("review","eligible"):
+            old["rows"][0]["status"]=status
+            with self.assertRaisesRegex(ValueError,"unsettled"):
+                reconcile([a,old],[new])
+        old["rows"][0].update(status="unsettled",reason="step limit")
+        report=reconcile([a,old],[new])
+        self.assertEqual(report["rows"][0]["status"],"eligible")
+        self.assertEqual(report["retries"][0]["previous_steps"],15000)
+        self.assertEqual(old["rows"][0]["status"],"unsettled")
+        with self.assertRaises(ValueError):
+            reconcile([a,old],[new,new])
+        new["rows"][0]["steps"]=14000
+        with self.assertRaises(ValueError):
+            reconcile([a,old],[new])

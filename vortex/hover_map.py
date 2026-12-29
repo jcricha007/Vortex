@@ -12,7 +12,12 @@ from .output import csv_text,records
 from .sectionmodel import build
 
 
-def plan(folders,rpms,limits,cells,tip):
+def flow_inputs(c):
+    return {k:getattr(c,k) for k in ("radius_m","axial_m_s","phase_deg","root_cutout","domain_scale",
+                                      "eddy_viscosity_ratio","viscosity_m2_s","speed_of_sound_m_s")}
+
+
+def plan(folders,rpms,limits,cells,tip,max_steps=15000):
     if not 1<=len(folders)<=12 or not 1<=len(rpms)<=16 or len(folders)*len(rpms)>100:
         raise ValueError("Use 1–12 poses, 1–16 speeds and at most 100 operating points")
     speeds = sorted(number(x,"RPM") for x in rpms)
@@ -24,8 +29,7 @@ def plan(folders,rpms,limits,cells,tip):
         c,req = envelope(folder,limits)
         if c.axial_m_s!=0:
             raise ValueError("Hover maps require zero axial speed")
-        key = (req["geometry_hash"],c.sections,c.radius_m,c.rotation,c.blade_count,c.root,
-               c.phase_deg,c.density_kg_m3,c.viscosity_m2_s,c.speed_of_sound_m_s,c.eddy_viscosity_ratio,
+        key = (req["geometry_hash"],c.sections,flow_inputs(c),c.rotation,c.blade_count,c.density_kg_m3,
                tuple(s["sha256"] for s in req["sections"]))
         if entries and key!=identity:
             raise ValueError("Map requires the same geometry, profiles, fluid and rotation at every pose")
@@ -34,7 +38,7 @@ def plan(folders,rpms,limits,cells,tip):
             raise ValueError("Use distinct collective angles with distinct CAD poses")
         pitches.add(c.collective_deg)
         poses.add(req["pose_hash"])
-        c = replace(c,cells_per_radius=cells,max_steps=15000,wake_enabled=False,tip_subdivisions=tip,
+        c = replace(c,cells_per_radius=cells,max_steps=max_steps,wake_enabled=False,tip_subdivisions=tip,
                     source_notes=[*c.source_notes,"Illustrative isolated hover map. Confirm controls and hand."])
         for speed in speeds:
             replace(c,rpm=speed)  # Validate every point before the first solve.
@@ -65,8 +69,8 @@ def run_pose(job):
     return batch
 
 
-def study(folders,rpms,out,limits,cells=24,tip=4,jobs=1):
-    entries = plan(folders,rpms,limits,cells,tip)
+def study(folders,rpms,out,limits,cells=24,tip=4,jobs=1,max_steps=15000):
+    entries = plan(folders,rpms,limits,cells,tip,max_steps)
     if type(jobs) is not int or not 1<=jobs<=8:
         raise ValueError("Choose from one to eight workers")
     out.mkdir(parents=True)
@@ -81,7 +85,8 @@ def study(folders,rpms,out,limits,cells=24,tip=4,jobs=1):
     report = dict(schema="vortex.hover-map/1",name=base.name,geometry=req["geometry_hash"],
                   speeds=speeds,collectives=[e[1].collective_deg for e in entries],rows=rows,
                   cells_per_radius=cells,tip_subdivisions=tip,limits=limits,blade_count=base.blade_count,
-                  density_kg_m3=base.density_kg_m3,rotation=base.rotation,
+                  density_kg_m3=base.density_kg_m3,rotation=base.rotation,flow_inputs=flow_inputs(base),
+                  max_steps=base.max_steps,
                   section_model=f"NeuralFoil {neuralfoil.__version__} medium checked with small, Ncrit 9, Mach 0",
                   scope="Illustrative isolated hover. Only eligible results may be compared. "
                         "Unconfirmed controls and direction. No measured performance or structural limits.")
@@ -98,10 +103,11 @@ def main():
     p.add_argument("--cells",type=int,default=24)
     p.add_argument("--tip-subdivisions",type=int,default=4)
     p.add_argument("--jobs",type=int,default=1)
+    p.add_argument("--max-steps",type=int,default=15000)
     p.add_argument("--out",type=Path,required=True)
     args = p.parse_args()
     try:
-        study(args.poses,args.rpm,args.out,args.re,args.cells,args.tip_subdivisions,args.jobs)
+        study(args.poses,args.rpm,args.out,args.re,args.cells,args.tip_subdivisions,args.jobs,args.max_steps)
     except (ValueError,OSError,ArithmeticError,KeyError,ImportError) as exc:
         p.error(str(exc))
 
