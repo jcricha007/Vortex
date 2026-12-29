@@ -1,6 +1,33 @@
 # Vortex study archive
 
-Start with [Vortex-0.5.14-Studies.zip](Vortex-0.5.14-Studies.zip).
+Start with [Vortex-0.5.15-Studies.zip](Vortex-0.5.15-Studies.zip).
+The [rotating blade guide](../docs/rotating.md) explains the inputs and
+reproduction commands. The four DF-01 point-004 cases reuse the rigid
+controls from 0.5.14. The coupled runs use the illustrative laminate and
+seated grip, with one representative blade and whole-rotor thrust.
+
+| Configuration | Rigid thrust | Coupled thrust | Peak motion with coupled loads | Change in thrust |
+| --- | ---: | ---: | ---: | ---: |
+| Straight, 500 rpm at +6° | 43.420 N | 48.511 N | 4.36% span | +11.72% |
+| Swept, 500 rpm at +6° | 40.307 N | 42.182 N | 4.47% span | +4.65% |
+| Two-blade tail, 3000 rpm at +9° | 1.6591 N | 1.6614 N | 0.54% span | +0.14% |
+| Three-blade tail, 3000 rpm at +9° | 1.9771 N | 1.9786 N | 0.45% span | +0.08% |
+
+At fixed air loads and 256 divisions, peak motion on the isotropic
+straight main decreased from 22.37% to 2.08% of span when spin was
+included. On the swept main it decreased from 24.49% to 2.35%.
+These controls share the same beam geometry and material within each
+comparison. The older small-motion solid result uses a different model.
+
+All 12 structural combinations passed the last two refinements of
+32, 64, 128 and 256 divisions. The coupled baseline uses 64 divisions
+and 0.55 relaxation. Doubling divisions changed thrust by at most
+0.051%. Reducing relaxation to 0.35 changed it by at most 0.12%.
+The flow mesh stayed fixed. These changes quantify numerical sensitivity
+only. The separate blade 67 static gauge check has +0.21% flap and
+−7.85% edge tip errors. No DF-01 measurements were supplied.
+
+The earlier [Vortex-0.5.14-Studies.zip](Vortex-0.5.14-Studies.zip) checks the load transfer.
 It contains assembled and root loads, 189 section cuts, native readback
 comparisons and nine linear equilibrium records. The [structural guide](../docs/anvil.md)
 describes the calculations. These are isolated DF-01 screens using a uniform
@@ -104,6 +131,7 @@ in Engineering Studies. The local checker verifies these cross-archive links.
 
 | Archive | Contents |
 | --- | --- |
+| [Vortex-0.5.15-Studies.zip](Vortex-0.5.15-Studies.zip) | Four rigid replays, 48 structural meshes, 12 coupled runs and ECN static gauge comparisons |
 | [Vortex-0.5.14-Studies.zip](Vortex-0.5.14-Studies.zip) | DF-01 combined loads, normalized radial pull, spanwise cuts and static checks |
 | [Vortex-0.5.13-Studies.zip](Vortex-0.5.13-Studies.zip) | Aligned coaxial trials, transition and tip checks, DF-01 hover maps, measurement conditions and blade reactions |
 | [Vortex-0.5.12-Studies.zip](Vortex-0.5.12-Studies.zip) | Handoff checks, DF-01 strip queries and loads, coaxial start sensitivity, timing and solver agreement |
@@ -144,7 +172,9 @@ power and thrust balances, strip metrics, comparisons between starts and
 the timing sample medians. It matches the new structural summaries to the
 earlier aerodynamic loads and checks mass scaling, grip moments, static
 reactions, energy and large-motion warnings. Repeating the native solves
-requires the separate meshes. The second command replays the static APC point,
+requires the separate meshes. It also checks the rotating comparisons,
+structural mesh criteria, signed coupled loads and checkpoint residuals.
+The second command replays the finite-rotation ECN gauges, static APC point,
 glass beam, ECN gauges, eight-cell coaxial comparison, ten-cell start sensitivity and all three NASA
 hover points. Its 1e-6 relative CT threshold checks numerical reproducibility against
 saved computations. The script prints measured CT separately. The simulator

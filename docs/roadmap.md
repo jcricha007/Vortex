@@ -89,6 +89,12 @@ in reduced form. All nine close numerically. The main blades exceed the
 linear motion screen. Keep their original load cases for comparison with
 rotating, geometrically nonlinear solutions.
 
+Version 0.5.15 adds [finite-rotation beam studies](rotating.md) with
+centrifugal loading on the displaced sections, balanced laminate zones,
+KATANA spindle and grip compliance, refinement and measured gauge checks,
+and steady two-way feedback on the disk. All four matched rigid baselines
+replayed. The model still needs measured rotating loads and material data.
+
 ## Next engineering checks
 
 1. Measure the two common outer DF-01 tail sections. Start with the
@@ -112,9 +118,9 @@ rotating, geometrically nonlinear solutions.
 5. Measure the actual KATANA profiles at 47% and 81% span. Investigate
    predicted tip reversal and mesh sensitivity before accepting FPV results.
 6. Measure individual blade mass and center of mass, root restraint and
-   spanwise stiffness. Compare the fixed-load screen with a rotating
-   nonlinear analysis including centrifugal stiffening. Confirm equilibrium
-   and convergence under mesh refinement. Check grip rotation and bending against
+   spanwise stiffness. Repeat the rotating comparison on refined solid
+   meshes with geometric nonlinearity and supported root contact. Check
+   grip rotation and bending against
    measured loads, coupon constants and deflections. Compare the layered
    beam with independent three-dimensional composite analysis.
 7. Compare schedules against measured power, transient torque and actuator

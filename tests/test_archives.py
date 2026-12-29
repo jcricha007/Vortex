@@ -8,11 +8,28 @@ from tools.check_studies import FOLDER,LATEST,PERFORMANCE,check_shaft,recompute,
 from tools.check_refinement import ARCHIVE,check_interaction,check_rotors,check_parity
 from tools.check_envelope import ARCHIVE as ENVELOPE,check_stages,check_transfer,check_flags
 from tools.check_loading import ARCHIVE as LOADING,check_static,check_blade
+from tools.check_rotating import ARCHIVE as ROTATING,check_mesh,check_coupled
 
 
 class ArchiveTests(unittest.TestCase):
     def test_inventory_and_results(self):
         validate()
+
+    def test_rotating_stale_comparison_and_load(self):
+        with zipfile.ZipFile(FOLDER/ROTATING) as z, zipfile.ZipFile(FOLDER/LOADING) as earlier:
+            doc=json.loads(z.read("Straight/comparison.json"))
+            source=json.loads(earlier.read("Straight/rotor.json"))
+        fixed=doc["fixed"]["attached"]
+        fixed["levels"][-1]["change"]["pitch_delta_deg"]=.1
+        with self.assertRaisesRegex(ValueError,"Refinement flag"):
+            check_mesh(fixed)
+        row=doc["coupled"][0]
+        row["structure"]["root_moment_Nm"][2]*=-1
+        with self.assertRaisesRegex(ValueError,"Torque reaction"):
+            check_coupled(row,source)
+        row["checkpoints"][0]["position_residual_R"]=.01
+        with self.assertRaisesRegex(ValueError,"Coupling residual"):
+            check_coupled(row,source)
 
     def test_reject_missing_motion_warning_or_bad_reaction(self):
         with zipfile.ZipFile(FOLDER/LOADING) as z:
