@@ -12,12 +12,12 @@ def in_frame(rows, origin, katana):
     return points, forces
 
 
-def balance(points, forces, nodes, applied):
+def balance(points, forces, nodes, applied, *, expected=None):
     """Check all six resultants about the target frame origin, including near zero."""
     def wrench(x, f):
         return np.r_[f.sum(axis=0), np.cross(x, f).sum(axis=0)]
 
-    source = wrench(points, forces)
+    source = wrench(points, forces) if expected is None else np.asarray(expected)
     target = wrench(nodes, applied)
     error = np.abs(target - source)
     scale = np.linalg.norm(forces, axis=1).sum()

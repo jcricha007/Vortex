@@ -118,13 +118,16 @@ def _model(data, template, support, young_pa, poisson):
 
 
 def export(run, out, *, mesh=None, template=None, katana=None, vortex_frame=False,
-           stage=1, blade=None, region="all", max_distance, support=None, young_pa=None, poisson=None):
+           stage=1, blade=None, region="all", max_distance, support=None, young_pa=None, poisson=None,
+           body_density=None, angular_accel=0., gravity=(0., 0., 0.), acceleration=(0., 0., 0.)):
     """Write only after ANVIL has accepted and independently reloaded the new solid case."""
     if out.exists():
         raise ValueError("Choose an unused output directory")
     if (mesh is None) == (template is None) or bool(katana) == vortex_frame:
         raise ValueError("Select one structural input and one coordinate frame")
     rotor, origin, rows, report = read_run(run, stage, blade)
+    if body_density is None and (angular_accel or any(gravity) or any(acceleration)):
+        raise ValueError("Provide --body-density for gravity or inertial loading")
     try:
         import anvil
         from anvil.solids import SolidCase, SolidForce, applied_forces
@@ -147,6 +150,19 @@ def export(run, out, *, mesh=None, template=None, katana=None, vortex_frame=Fals
     nodes = np.asarray(model.nodes)
     points, forces = in_frame(rows, origin, bool(katana))
     nodal, patches = distribute(points, forces, nodes, eligible, max_distance)
+    aero = balance(points, forces, nodes, nodal)
+    aero_count = int(nodal.any(axis=1).sum())
+    if any(i not in eligible for i in np.flatnonzero(nodal.any(axis=1))):
+        raise ValueError("Aerodynamic force outside the selected free region")
+    inertia = None
+    if body_density is not None:
+        from .inertia import body_loads
+        # The KATANA transform is a reflection. The axial spin pseudovector keeps its sign.
+        body, inertia = body_loads(model, body_density, rotor.rotation*rotor.omega,
+                                    [0., 0., 0.] if katana else origin, angular_accel=angular_accel,
+                                    gravity=gravity, acceleration=acceleration)
+        nodal += body
+        inertia["supported_body_nodes"] = sum(bool(body[i].any()) for i in fixed)
     loaded = np.flatnonzero(nodal.any(axis=1))
     if not len(loaded):
         raise ValueError("The selected strips produce no nodal loading")
@@ -156,9 +172,14 @@ def export(run, out, *, mesh=None, template=None, katana=None, vortex_frame=Fals
     payload = case.model_dump_json().encode("utf-8")
     restored = SolidCase.model_validate_json(payload)
     applied = applied_forces(restored)
-    if any(f.node not in eligible for f in restored.forces) or not np.array_equal(applied, nodal):
+    if not np.array_equal(applied, nodal):
         raise ValueError("ANVIL readback changed the nodal loads")
-    check = balance(points, forces, np.asarray(restored.mesh.nodes), applied)
+    if inertia:
+        expected = sum(np.array(part["source_force_N"] + part["source_moment_Nm"])
+                       for part in (aero, inertia["balance"]))
+        check = balance(nodes, nodal, np.asarray(restored.mesh.nodes), applied, expected=expected)
+    else:
+        check = balance(points, forces, np.asarray(restored.mesh.nodes), applied)
     for row, patch in zip(rows, patches, strict=True):
         patch.update(blade=row["blade"], r_m=row["r_m"])
     audit = dict(schema="vortex.anvil/1", anvil_version=anvil.__version__, stage=stage, blade=blade,
@@ -173,6 +194,11 @@ def export(run, out, *, mesh=None, template=None, katana=None, vortex_frame=Fals
                  load_region=region, loaded_nodes=len(loaded), max_distance_m=max_distance,
                  patches=patches, balance=check, warnings=report["warnings"], omitted=report["omitted"],
                  scope="Steady air loads only. Review load path and restraints before structural analysis.")
+    if inertia:
+        audit.update(schema="vortex.anvil/2", body=inertia, aerodynamic_balance=aero,
+                     aerodynamic_nodes=aero_count, scope="Steady air loads and rigid-body inertial snapshot.",
+                     omitted=[v for v in report["omitted"] if v != "mass and inertia"] +
+                             ["elastic motion", "gyroscopic precession", "stress stiffening"])
     out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=out.parent) as temp:
         folder = Path(temp) / "transfer"
@@ -199,6 +225,10 @@ def main():
     parser.add_argument("--support", help="face group to clamp on a new mesh")
     parser.add_argument("--young-pa", type=float, help="isotropic Young's modulus in Pa")
     parser.add_argument("--poisson", type=float, help="Poisson ratio")
+    parser.add_argument("--body-density", type=float, help="kg/m3 for the entire solid, enables centrifugal loads")
+    parser.add_argument("--angular-accel", type=float, default=0., help="rad/s2, positive for spin-up")
+    parser.add_argument("--gravity", nargs=3, type=float, default=(0.,)*3, help="gravity XYZ in target axes, m/s2")
+    parser.add_argument("--acceleration", nargs=3, type=float, default=(0.,)*3, help="hub acceleration XYZ, m/s2")
     parser.add_argument("--out", type=Path, required=True)
     try:
         audit = export(**vars(parser.parse_args()))

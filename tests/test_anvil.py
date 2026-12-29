@@ -163,6 +163,14 @@ class RunTests(unittest.TestCase):
         template.write_text(case.model_copy(update={"forces": []}).model_dump_json(), encoding="utf-8")
         export(**args, template=template, out=second)
         self.assertEqual(case, SolidCase.model_validate_json((second / "solid-case.json").read_bytes()))
+        third = self.run_dir / "combined"
+        with self.assertRaisesRegex(ValueError, "density"):
+            export(**args, template=template, out=third, gravity=[0, 0, -9.8])
+        combined = export(**args, template=template, out=third, body_density=100.,
+                          acceleration=[1, 0, 0], angular_accel=-2.)
+        self.assertEqual(combined["aerodynamic_balance"], audit["balance"])
+        self.assertEqual(combined["body"]["supported_body_nodes"], 6)
+        self.assertLess(combined["balance"]["max_force_error_N"], 1e-6)
         with self.assertRaisesRegex(ValueError, "unused"):
             export(**args, template=template, out=second)
 
