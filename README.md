@@ -40,7 +40,8 @@ is optional for longer runs.
 
 Open [isolated hover maps](docs/hover-map.md) in Results to compare RPM and
 collective. Check the reason for each withheld point before transferring
-loads to the corresponding ANVIL blade meshes.
+loads to the corresponding ANVIL blade meshes. The [blade root report](docs/anvil.md#add-centrifugal-and-acceleration-loads)
+separates aerodynamic and inertial loads and checks the complete rotor at the shaft.
 
 The [study archive](validation/README.md) contains eleven ZIPs, including measured
 comparisons, numerical studies and their limitations. Run `python -m tools.check_studies --replay`

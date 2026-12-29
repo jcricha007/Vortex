@@ -144,7 +144,7 @@ def quarter_chord(katana,rotor,rows):
 
 def export(run, out, *, mesh=None, template=None, katana=None, vortex_frame=False, posed=False,
            stage=1, blade=None, region="all", max_distance, support=None, young_pa=None, poisson=None,
-           body_density=None, angular_accel=0., gravity=(0., 0., 0.), acceleration=(0., 0., 0.)):
+           body_density=None, blade_mass_kg=None, angular_accel=0., gravity=(0., 0., 0.), acceleration=(0., 0., 0.)):
     """Write only after ANVIL has accepted and independently reloaded the new solid case."""
     if out.exists():
         raise ValueError("Choose an unused output directory")
@@ -154,8 +154,11 @@ def export(run, out, *, mesh=None, template=None, katana=None, vortex_frame=Fals
     if (run.parent/"map.json").is_file() and run.name.startswith("point-"):
         from .map_source import eligible as check_map_source
         check_map_source(run,rotor)
-    if body_density is None and (angular_accel or any(gravity) or any(acceleration)):
-        raise ValueError("Provide --body-density for gravity or inertial loading")
+    inertial = body_density is not None or blade_mass_kg is not None
+    if not inertial and (angular_accel or any(gravity) or any(acceleration)):
+        raise ValueError("Provide --body-density or --blade-mass-kg for gravity or inertial loading")
+    if blade_mass_kg is not None and blade is None and rotor.blade_count>1:
+        raise ValueError("Select one blade mesh when specifying a per-blade mass")
     try:
         import anvil
         from anvil.solids import SolidCase, SolidForce, applied_forces
@@ -195,12 +198,12 @@ def export(run, out, *, mesh=None, template=None, katana=None, vortex_frame=Fals
     if any(i not in eligible for i in np.flatnonzero(nodal.any(axis=1))):
         raise ValueError("Aerodynamic force outside the selected free region")
     inertia = None
-    if body_density is not None:
+    if inertial:
         from .inertia import body_loads
         # The KATANA transform is a reflection. The axial spin pseudovector keeps its sign.
         body, inertia = body_loads(model, body_density, rotor.rotation*rotor.omega,
                                     [0., 0., 0.] if katana else origin, angular_accel=angular_accel,
-                                    gravity=gravity, acceleration=acceleration)
+                                    gravity=gravity, acceleration=acceleration,blade_mass_kg=blade_mass_kg)
         nodal += body
         inertia["supported_body_nodes"] = sum(bool(body[i].any()) for i in fixed)
     loaded = np.flatnonzero(nodal.any(axis=1))
@@ -270,7 +273,9 @@ def main():
     parser.add_argument("--support", help="face group to clamp on a new mesh")
     parser.add_argument("--young-pa", type=float, help="isotropic Young's modulus in Pa")
     parser.add_argument("--poisson", type=float, help="Poisson ratio")
-    parser.add_argument("--body-density", type=float, help="kg/m3 for the entire solid, enables centrifugal loads")
+    mass = parser.add_mutually_exclusive_group()
+    mass.add_argument("--body-density", type=float, help="kg/m3 for the entire solid, enables centrifugal loads")
+    mass.add_argument("--blade-mass-kg", type=float, help="mass of one blade distributed uniformly by volume")
     parser.add_argument("--angular-accel", type=float, default=0., help="rad/s2, positive for spin-up")
     parser.add_argument("--gravity", nargs=3, type=float, default=(0.,)*3, help="gravity XYZ in target axes, m/s2")
     parser.add_argument("--acceleration", nargs=3, type=float, default=(0.,)*3, help="hub acceleration XYZ, m/s2")
