@@ -50,6 +50,21 @@ aside p:empty { display:none }
 #kinematics,#pairInfo,#timing { color:var(--main); font:11px/1.6 var(--mono) }
 #timing.warn { color:var(--warm) }
 #trimRun { width:100%; color:var(--main) }
+#runStudy { color:var(--main); background:var(--active) }
+#comparison { margin-bottom:16px }
+#studyStatus,#studyNotes,#chartReadout { color:var(--dim); font:12px/1.6 var(--mono); overflow-wrap:anywhere }
+#studyStatus,#studyNotes { padding:0 16px 12px }
+#studyNotes { padding-top:9px }
+#operatingMap { height:187px }
+.studyScroll { overflow:auto; max-height:340px }
+#studyTable { border-spacing:0; width:100%; min-width:max-content; margin:0; table-layout:auto; font:12px var(--mono) }
+#studyTable td,#studyTable th { white-space:nowrap; width:auto; text-align:right; padding:7px 11px; border-top:1px solid var(--line) }
+#studyTable th { background:var(--input); position:sticky; top:0 }
+#studyTable tr.winner { background:var(--active); color:var(--main) }
+#studyTable tr.excluded { color:var(--warm) }
+#studyTable td button { font-size:12px; padding:3px 5px; color:var(--main); border:1px solid var(--line) }
+#studyTable tr:hover { outline:1px solid var(--dim); outline-offset:-1px }
+#studyChart .paneltop { padding-top:0 }
 input:disabled { opacity:.6 }
 table { margin:13px -3px 2px; width:calc(100% + 6px); table-layout:fixed; border-spacing:3px }
 th { text-align:left }

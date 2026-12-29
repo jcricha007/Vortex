@@ -1,0 +1,94 @@
+// Whole workbench, real HTTP responses, in-memory DOM and recording canvas.
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {setTimeout as sleep} from "node:timers/promises";
+const origin=new URL(process.argv[2]);
+assert.equal(origin.hostname,"127.0.0.1");
+const request=globalThis.fetch;
+const calls=[];
+globalThis.fetch=async(path,options)=>{
+  const address=new URL(path,origin);
+  assert.equal(address.origin,origin.origin);
+  const response=await request(address,options);
+  assert.equal(response.status,200);
+  calls.push(path);
+  // Exercise the full application flow using the smaller regression grid.
+  if(path==="/hover.json"||path==="/coaxial.json"){
+    const c=await response.json();
+    c.cells_per_radius=8;
+    return Response.json(c);
+  }
+  return response;
+};
+const canvas=new Proxy({}, {get:()=>()=>{}});
+class Element {
+  constructor(tag="",attrs=""){
+    this.tag=tag;this.hidden=attrs.includes("hidden");this.disabled=attrs.includes("disabled");
+    this.checked=attrs.includes("checked");this.children=[];this.textContent="";
+    this.classList={toggle(){}};this.value=attrs.match(/value="([^"]+)"/)?.[1]||"";
+  }
+  get rows(){return this.children;}
+  get valueAsNumber(){return this.value===""?NaN:Number(this.value);}
+  getContext(){return canvas;}
+  getBoundingClientRect(){return {width:810,height:460};}
+  addEventListener(){}
+  setAttribute(){}
+  append(...children){this.children.push(...children);}
+  add(opt){if(!this.children.length)this.value=opt.value;this.append(opt);}
+  replaceChildren(...children){this.children=children;}
+  insertCell(){const child=new Element("td");this.append(child);return child;}
+  querySelectorAll(tag){return this.children.flatMap(el=>el.tag===tag?[el]:el.querySelectorAll(tag));}
+  reportValidity(){return true;}
+}
+const html=readFileSync(new URL("../vortex/ui/index.html",import.meta.url),"utf8");
+const ids={};
+for(const [,tag,attrs,id] of html.matchAll(/<(\w+)\b([^>]*?\bid="([^"]+)"[^>]*)>/g)){
+  assert.equal(ids[id],undefined,"Duplicate "+id);
+  ids[id]=new Element(tag,attrs);
+}
+for(const [,id,value] of html.matchAll(/<select [^>]*id="([^"]+)"[^>]*>\s*<option value="([^"]+)"/g)){
+  ids[id].value=value;
+}
+globalThis.Option=class {constructor(label,value){this.value=value;}};
+globalThis.window={devicePixelRatio:1};
+globalThis.getComputedStyle=()=>({getPropertyValue:()=>"#fff"});
+globalThis.ResizeObserver=class {observe(){}};
+globalThis.document={getElementById:id=>{assert.ok(ids[id],"missing "+id);return ids[id];},
+  createElement:tag=>new Element(tag),querySelector:()=>new Element(),documentElement:new Element()};
+await import("../vortex/ui/app.js");
+async function ready(){
+  const until=Date.now()+90000;
+  while(ids.inputs.disabled && Date.now()<until) await sleep(20);
+  assert.equal(ids.inputs.disabled,false,ids.message.textContent);
+}
+await ready();
+assert.equal(ids.status.textContent,"Converged",ids.message.textContent);
+ids.example.value="coaxial";
+await ids.example.onchange({target:ids.example});
+await ids.inspect.onclick();
+assert.equal(ids.inspection.hidden,false,ids.message.textContent);
+assert.equal(ids.fieldTools.hidden,true);
+ids.wire.checked=true;ids.wire.onchange();
+ids.sideView.onclick();ids.orbit.onclick();
+assert.equal(ids.fieldTools.hidden,false);
+ids.axisA.value="rpm";ids.valuesA.value="0, 1200, 1250";
+ids.minT.value="700";
+await ids.runStudy.onclick();
+assert.equal(ids.studyRows.children.length,3,ids.message.textContent);
+assert.match(ids.studyStatus.textContent,/2 of 3 eligible/);
+assert.equal(ids.exportCSV.disabled,false);
+ids.studyY.value="power_W";ids.studyY.onchange();
+const button=ids.studyRows.children[1].querySelectorAll("button")[0];
+await button.onclick();
+assert.equal(ids.rpm.valueAsNumber,1200);
+assert.equal(ids.status.textContent,"Converged",ids.message.textContent);
+assert.equal(ids.playback.hidden,true);
+ids.trimControl.value="secondary_collective_deg";
+ids.trimMetric.value="torque_Nm";ids.trimMetric.onchange();
+ids.trimLo.value=8;ids.trimHi.value=14;
+ids.trimRun.onclick();
+await ready();
+assert.ok(ids.pitch2.valueAsNumber>8&&ids.pitch2.valueAsNumber<14,ids.message.textContent);
+assert.equal(ids.status.textContent,"Converged",ids.message.textContent);
+assert.ok(ids.passage.children[0].textContent.includes("trim trials"));
+console.log("Workbench integration passed",calls.join(" "));

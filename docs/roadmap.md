@@ -1,12 +1,13 @@
 # Vortex development plan
 
-The first release is a single-rotor screening tool. Its useful output is a
-reproducible set of operating points, annular loads and flow fields to compare
-as the analysis methods improve.
+The workbench supports isolated and coaxial screening. Version 0.5.1 adds
+[surface inspection](geometry.md), [3D probing](viewer.md), [rotor controls and trim](controls.md)
+and [repeatable operating studies](studies.md). These workflows run locally while native
+OpenFOAM qualification proceeds separately.
 
 ## Development and verification
 
-The 0.5 preview implements [section physics](sections.md), [coaxial disks](coaxial.md),
+The 0.5 series implements [section physics](sections.md), [coaxial disks](coaxial.md),
 [OpenFOAM case preparation and execution tooling](mrf.md) and [prescribed wake motion](wake.md).
 Native MRF runs and experimental wake validation remain open. Release labels track available
 code. They do not certify the analysis methods.
