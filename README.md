@@ -1,6 +1,6 @@
 # Vortex
 
-**Rotor CFD for hover and axial flight** · 0.5.11 engineering preview
+**Rotor CFD for hover and axial flight** · 0.5.12 engineering preview
 
 Vortex solves the axisymmetric incompressible flow around one rotor or a coaxial pair.
 Blade elements apply thrust and torque to the grid, and the local flow feeds
@@ -30,7 +30,13 @@ The [engineering plan](docs/roadmap.md) separates numerical checks from measurem
 
 ### Check a prediction
 
-The [study archive](validation/README.md) contains nine ZIPs, including measured
+For a [KATANA handoff ZIP](docs/katana.md#check-an-entire-handoff-zip), verify
+the source and posed sections before running a [Reynolds study](docs/reynolds.md).
+For coaxial rotors, [compare starting conditions](docs/coaxial.md#diagnose-slow-convergence)
+before drawing conclusions about either stage. [Local acceleration](docs/acceleration.md)
+is optional for longer runs.
+
+The [study archive](validation/README.md) contains ten ZIPs, including measured
 comparisons, numerical studies and their limitations. Run `python -m tools.check_studies --replay`
 to verify the archive and repeat the NASA hover, static APC power, blade stiffness
 and coaxial checks.

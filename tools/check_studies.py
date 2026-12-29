@@ -10,6 +10,8 @@ from pathlib import Path, PurePosixPath
 import statistics
 import zipfile
 
+from tools.check_refinement import verify as verify_refinement
+
 FOLDER = Path(__file__).resolve().parents[1]/"validation"
 LATEST = "Vortex-0.5.10-Studies.zip"
 PERFORMANCE = "Vortex-0.5.11-Studies.zip"
@@ -205,6 +207,7 @@ def validate(folder=FOLDER, replay=False):
             names=={p.name for p in folder.glob("*.zip")},"Archive inventory differs")
     for entry in files:
         verify(folder/entry["name"],entry)
+    verify_refinement(folder,replay)
     with zipfile.ZipFile(folder/LATEST) as z:
         def load(name):
             return json.loads(z.read(name))
@@ -236,5 +239,5 @@ def validate(folder=FOLDER, replay=False):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--replay",action="store_true",help="also run three NASA hover comparisons")
+    parser.add_argument("--replay",action="store_true",help="also rerun selected rotor and beam studies")
     validate(replay=parser.parse_args().replay)
