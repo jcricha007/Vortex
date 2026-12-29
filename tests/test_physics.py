@@ -1,6 +1,7 @@
 """Discrete operator checks, blade force identities and integrated regression cases."""
 import math
 import unittest
+from unittest.mock import patch
 from dataclasses import replace
 from pathlib import Path
 
@@ -18,6 +19,24 @@ AXIAL = replace(Case.read(EXAMPLES / "propeller.json"), cells_per_radius=8)
 
 
 class GridTests(unittest.TestCase):
+    def test_large_grid_transform_matches_dense_projection(self):
+        c = replace(AXIAL,cells_per_radius=32)
+        grid = Grid(c)
+        with patch.dict("sys.modules",{"scipy.fft":None}):
+            dense = Grid(c)
+        self.assertIsNone(dense.dct)
+        nr,nz = grid.shape
+        rng = np.random.default_rng(17)
+        u = rng.standard_normal((nr,nz+1))
+        v = rng.standard_normal((nr+1,nz))
+        u[:,0],v[0] = c.axial_m_s,0.
+        a,b = u.copy(),v.copy()
+        pressure = dense.project(a,b,.002)
+        np.testing.assert_allclose(grid.project(u,v,.002),pressure,atol=1e-9,rtol=1e-10)
+        np.testing.assert_allclose(u,a,atol=1e-10)
+        np.testing.assert_allclose(v,b,atol=1e-10)
+        self.assertLess(np.abs(grid.divergence(u,v)).max(),2e-8)
+
     def test_projection_random_field(self):
         grid = Grid(AXIAL)
         nr, nz = grid.shape
