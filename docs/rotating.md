@@ -134,3 +134,40 @@ zero rpm and compares both gauges against blade 67 before fatigue. The
 measurements of 502 and 102 mm respectively. This checks static bending
 transfer between related specimens. It cannot validate the DF-01
 attachment, layup, centrifugal loading or operating conditions.
+
+## Feed deformation back to the flow
+
+```sh
+python -m vortex.coupled straight/point-004 straight-6 examples/rotating-laminate.json --grip examples/rotating-grip.json --katana-root ../Katana --divisions 64 --relaxation .55 --out coupled
+```
+
+Use the original steady, single-rotor solution with the separate wake
+model disabled. The coupled calculation starts a fresh Vortex flow.
+After the first radius of flow travel, each half-radius checkpoint
+maps air reactions to the beam, solves its nonlinear equilibrium and
+relaxes the joint coordinates toward the new shape. The next flow
+samples use the updated quarter-chord velocity and section axes.
+The solver resolves lift and drag into the rotor frame and computes
+signed shaft torque about the displaced pressure points.
+
+Flow annuli and the disk plane stay fixed. The fluid receives axial force
+and shaft torque. Radial reaction is retained by the blade but omitted
+from the axisymmetric flow forcing. The model cannot resolve a moving
+wake, azimuthal dynamics or flutter. Steady numerical convergence does
+not demonstrate dynamic stability.
+
+Inspect `checkpoints.csv`, `stations.csv` and `strips.csv`. The report
+distinguishes baseline rigid thrust and torque, the fixed-load rotating
+response, and the final coupled solution. At three consecutive flow
+checkpoints the relative load change must be below 0.001 and field
+change below 0.003. Both the angular correction and the pressure-point
+motion divided by rotor radius must be no larger than 0.0001° expressed
+in radians. The history column `twist_residual_deg` is the larger of those
+two corrections in degree equivalents. The angular and positional
+corrections are also recorded separately.
+
+Step exhaustion or a grip stop prevents export. Check the review reasons
+for force imbalance, reversed flow, section limits and excessive motion.
+A screen retains the uncertainties of the source polars and support
+properties. A coupled record cannot replace its original operating map or
+be reused as an undeformed ANVIL transfer.
