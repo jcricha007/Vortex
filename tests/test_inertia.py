@@ -41,6 +41,26 @@ class SolidInertiaTests(unittest.TestCase):
         self.assertGreater(curved["mass_kg"], info["mass_kg"])
         self.assertLess(curved["balance"]["max_moment_error_Nm"], 1e-12)
 
+    def test_normalize_curved_volume_to_one_blade_mass(self):
+        self.mesh.nodes[4,1] -= .04
+        motion = dict(angular_accel=3.,gravity=[0,0,-9.8],acceleration=[1,0,0])
+        forces,info = body_loads(self.mesh,None,-4.,np.zeros(3),blade_mass_kg=2.,**motion)
+        self.assertEqual(info["mass_kg"],2.)
+        self.assertGreater(info["volume_m3"],1/6)
+        self.assertAlmostEqual(info["density_kg_m3"]*info["volume_m3"],2.)
+        other,reference = body_loads(self.mesh,2./info["volume_m3"],-4.,[0,0,0],**motion)
+        np.testing.assert_allclose(forces,other,atol=1.e-13)
+        self.assertAlmostEqual(info["polar_inertia_kg_m2"],reference["polar_inertia_kg_m2"])
+
+    def test_conflicting_mass_and_bad_motion(self):
+        for rho,mass in ((6.,2.),(None,0.),(None,float("inf"))):
+            with self.assertRaises(ValueError):
+                body_loads(self.mesh,rho,2.,[0,0,0],blade_mass_kg=mass)
+        with self.assertRaisesRegex(ValueError,"direction"):
+            body_loads(self.mesh,6.,0.,[0,0,0],angular_accel=1.)
+        with self.assertRaisesRegex(ValueError,"origin"):
+            body_loads(self.mesh,6.,1.,[0,0,float("nan")])
+
     def test_invalid_inputs_and_resultant(self):
         for rho in (0., -1., float("nan")):
             with self.assertRaises(ValueError):

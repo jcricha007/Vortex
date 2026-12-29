@@ -9,6 +9,7 @@ import numpy as np
 from .anvil import export,read_run,verify_cad
 from .output import csv_text
 from .map_source import eligible
+from .rotor_loading import reduce_loads,root_table
 
 
 def identify(mesh,rotor):
@@ -45,10 +46,16 @@ def assembly_balance(audits,thrust,torque):
     return dict(resultant=net.tolist(),expected=expected.tolist(),max_error=float(max(abs(net-expected))))
 
 
-def transfer(run,folder,paths,out,*,young_pa,poisson,max_distance):
+def transfer(run,folder,paths,out,*,young_pa,poisson,max_distance,body_density=None,
+             blade_mass_kg=None,angular_accel=0.,gravity=(0.,0.,0.),acceleration=(0.,0.,0.)):
     from anvil.solids import SolidMesh
     if out.exists():
         raise ValueError("Choose a new output directory")
+    inertial = body_density is not None or blade_mass_kg is not None
+    if not inertial and (angular_accel or any(gravity) or any(acceleration)):
+        raise ValueError("Inertial terms require mass or density")
+    if body_density is not None and blade_mass_kg is not None:
+        raise ValueError("Specify only one mass basis")
     rotor,_,_,_ = read_run(run)
     point = eligible(run,rotor)
     if len(paths)!=rotor.blade_count or rotor.blade_count<2:
@@ -78,7 +85,9 @@ def transfer(run,folder,paths,out,*,young_pa,poisson,max_distance):
         audits,details = [],[]
         for blade,(path,root,body,err,size) in sorted(plan.items()):
             audit = export(run,folder_out/f"blade-{blade}",mesh=path,katana=folder,blade=blade,
-                           support=root,young_pa=young_pa,poisson=poisson,max_distance=max_distance,posed=True)
+                           support=root,young_pa=young_pa,poisson=poisson,max_distance=max_distance,posed=True,
+                           body_density=body_density,blade_mass_kg=blade_mass_kg,angular_accel=angular_accel,
+                           gravity=gravity,acceleration=acceleration)
             audits.append(audit)
             details.append(dict(blade=blade,body_index=body,root=root,volume_error_pct=err,mesh_size_m=size,
                                 elements=audit["elements"],nodes=audit["nodes"],loaded=audit["loaded_nodes"],
@@ -87,11 +96,20 @@ def transfer(run,folder,paths,out,*,young_pa,poisson,max_distance):
                                 max_nearest_m=max(p["nearest_m"] for p in audit["patches"]),
                                 balance=audit["balance"],case_sha256=audit["solid_case_sha256"],
                                 mesh_sha256=audit["structural_input_sha256"]))
-        balance = assembly_balance(audits,point["thrust_N"],point["torque_Nm"])
+        aerodynamic = [dict(balance=a["aerodynamic_balance"]) for a in audits] if inertial else audits
+        balance = assembly_balance(aerodynamic,point["thrust_N"],point["torque_Nm"])
         data = dict(schema="vortex.rotor-transfer/1",source=point,blades=details,balance=balance,
                     step_sha256=receipt["step_sha256"],young_pa=young_pa,poisson=poisson,
                     scope="Static aerodynamic reactions only. Posed quarter chord and ideal planar clamp. "
                           "Isotropic demonstration material. No hub, centrifugal loads, stresses or safety margin.")
+        if inertial:
+            total = reduce_loads(rotor,point,audits)
+            data.pop("balance")
+            data.update(schema="vortex.rotor-transfer/2",aerodynamic_balance=balance,loading=total,
+                        blade_mass_kg=blade_mass_kg,body_density_kg_m3=body_density,
+                        scope="Combined aerodynamic and rigid-body snapshot. Uniform mass distribution. "
+                              "Ideal root clamps. No hub, transient response, stress or safety margin.")
+            (folder_out/"root-loads.csv").write_text(csv_text(root_table(total)),encoding="utf8",newline="")
         (folder_out/"rotor.json").write_text(json.dumps(data,indent=2,allow_nan=False),encoding="utf8")
         (folder_out/"blades.csv").write_text(csv_text([{k:v for k,v in d.items() if k!="balance"}
                                                        for d in details]),encoding="utf8",newline="")
@@ -108,10 +126,18 @@ def main():
     p.add_argument("--young-pa",type=float,required=True)
     p.add_argument("--poisson",type=float,required=True)
     p.add_argument("--max-distance",type=float,required=True)
+    basis = p.add_mutually_exclusive_group()
+    basis.add_argument("--body-density",type=float,help="uniform solid density in kg/m3")
+    basis.add_argument("--blade-mass-kg",type=float,help="uniformly distributed mass per blade")
+    p.add_argument("--angular-accel",type=float,default=0.,help="rad/s², positive for spin-up")
+    p.add_argument("--gravity",nargs=3,type=float,default=(0.,)*3,help="KATANA XYZ in m/s²")
+    p.add_argument("--acceleration",nargs=3,type=float,default=(0.,)*3,help="hub acceleration XYZ in m/s²")
     a = p.parse_args()
     try:
-        r = transfer(a.run,a.katana,a.meshes,a.out,young_pa=a.young_pa,poisson=a.poisson,max_distance=a.max_distance)
-        print(len(r["blades"]),"blades checked",r["balance"])
+        r = transfer(a.run,a.katana,a.meshes,a.out,young_pa=a.young_pa,poisson=a.poisson,max_distance=a.max_distance,
+                     body_density=a.body_density,blade_mass_kg=a.blade_mass_kg,angular_accel=a.angular_accel,
+                     gravity=a.gravity,acceleration=a.acceleration)
+        print(len(r["blades"]),"blades checked",r["loading"]["applied"] if "loading" in r else r["balance"])
     except (OSError,KeyError,ValueError,ArithmeticError,ImportError) as exc:
         p.error(str(exc))
 

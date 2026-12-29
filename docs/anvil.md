@@ -96,6 +96,41 @@ static aerodynamic reactions only. They omit centrifugal loading,
 hub compliance, gyroscopic loads, local pitching moments and structural
 feedback. They provide no strength or fatigue assessment.
 
+### Add centrifugal and acceleration loads
+
+Reuse the same aerodynamic point, STEP and blade meshes. Give either a
+uniform density in kg/m³ or an individual blade mass in kg. The latter
+assigns the same mass to each blade, scaled by its own integrated volume.
+Use a separate single-blade export for different measured masses. In both
+cases the distribution is homogeneous, including any unmodelled cavities.
+
+```sh
+python -m vortex.rotor_transfer straight/point-004 straight-6 --meshes PATH-A/mesh.json PATH-B/mesh.json --out combined --young-pa 70e9 --poisson .30 --max-distance .020 --body-density 1600
+```
+
+The example density is a screening assumption. Replace `--body-density 1600`
+with `--blade-mass-kg 0.50` for an illustrative half-kilogram blade.
+The optional `--angular-accel` is positive for spin-up in the specified
+rotation direction. `--gravity` and `--acceleration` are XYZ components
+in KATANA axes in m/s². All three default to zero. Nodal forces already
+include the selected body loads, including those on clamped nodes.
+Do not add them a second time in ANVIL.
+
+The combined export writes `vortex.rotor-transfer/2` in `rotor.json`.
+It preserves the aerodynamic balance and checks the net force from the
+first mass moment and the shaft torque from the polar inertia. Small
+mass differences between independent meshes can leave a net in-plane
+load. Review those before interpreting a nonzero shaft load as imbalance.
+
+In `root-loads.csv` each row represents the load the blade transmits to
+the grip, reduced to the first CAD station on the radial axis. A support
+reaction has the opposite sign. Force axes are radially outward, toward
+increasing azimuth and along +Z. Torsion, flap and edge moments use the
+same axes in that order. Only the combined row is the total. Multiply
+the centrifugal N/kg column by a measured mass to rescale that component
+at fixed speed and unchanged mass distribution. The common density or
+blade mass does not establish actual spanwise mass or bending stiffness.
+
 ## Local check
 
 With KATANA 0.7.0 and ANVIL 0.40.0 the 325 mm sample at 3,000 rpm and 6 degrees collective converged using the generic section model. A 9 mm standard mesh trial failed the native element checks. The 4.5 mm thin-feature recipe passed on the paired STEP. Mesh sizing is specific to this geometry.

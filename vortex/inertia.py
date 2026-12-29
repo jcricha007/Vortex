@@ -23,18 +23,28 @@ def _vector(raw, label):
 
 
 def body_loads(mesh, density, omega, origin, *, angular_accel=0., gravity=(0., 0., 0.),
-               acceleration=(0., 0., 0.), element_density=None):
+               acceleration=(0., 0., 0.), element_density=None, blade_mass_kg=None):
     """Positive angular acceleration is spin-up in the specified rotor direction."""
     from anvil.solids import shape
 
+    if blade_mass_kg is not None:
+        blade_mass_kg = number(blade_mass_kg,"Blade mass")
+        if density is not None or element_density is not None or blade_mass_kg<=0:
+            raise ValueError("Supply a positive mass per blade instead of a density")
+        density = 1.  # Integrate the actual quadratic mesh volume before normalizing.
     density = number(density, "Solid density")
     if density <= 0:
         raise ValueError("Use a positive solid density in kg/m3")
     gravity = _vector(gravity, "gravity")
     acceleration = _vector(acceleration, "hub acceleration")
+    omega = number(float(omega),"Signed angular speed")
+    if omega==0 and angular_accel:
+        raise ValueError("Spin-up requires a defined rotation direction")
     alpha = number(angular_accel, "Angular acceleration") * np.sign(omega)
     xyz = np.asarray(mesh.nodes, float)
-    origin = np.asarray(origin, float)
+    origin = np.asarray(origin,float)
+    if origin.shape!=(3,) or not np.isfinite(origin).all():
+        raise ValueError("Invalid shaft origin")
     tet = np.asarray(mesh.tetrahedra)
     if element_density is not None:
         element_density = np.asarray(element_density,float)
@@ -71,6 +81,15 @@ def body_loads(mesh, density, omega, origin, *, angular_accel=0., gravity=(0., 0
         np.add.at(moments, ids, n.T @ weighted)
     if not np.isfinite(mass) or mass <= 0:
         raise ValueError("Invalid integrated mass")
+    volume = float(mass/density) if element_density is None else None
+    if blade_mass_kg is not None:
+        density = blade_mass_kg/volume
+        moments *= density
+        first *= density
+        polar_inertia *= density
+        total_force *= density
+        total_moment *= density
+        mass = blade_mass_kg
     centrifugal = moments[:, 1:] * [omega**2, omega**2, 0.]
     euler = moments[:, [2, 1, 3]] * [alpha, -alpha, 0.]
     translation = moments[:, :1] * uniform
@@ -81,7 +100,9 @@ def body_loads(mesh, density, omega, origin, *, angular_accel=0., gravity=(0., 0
         components[name] = dict(force_N=forces.sum(axis=0).tolist(),
                                 moment_Nm=np.cross(xyz, forces).sum(axis=0).tolist())
     check = balance(xyz, combined, xyz, combined, expected=np.r_[total_force, total_moment])
-    return combined, dict(density_kg_m3=density if element_density is None else None, mass_kg=float(mass), centroid_m=(origin+first/mass).tolist(),
+    return combined, dict(density_kg_m3=density if element_density is None else None,
+                          specified_blade_mass_kg=blade_mass_kg,volume_m3=volume,
+                          mass_kg=float(mass), centroid_m=(origin+first/mass).tolist(),
                           polar_inertia_kg_m2=float(polar_inertia), shaft_origin_m=origin.tolist(),
                           omega_rad_s=omega, angular_accel_z_rad_s2=float(alpha),
                           gravity_m_s2=gravity.tolist(), hub_acceleration_m_s2=acceleration.tolist(),
