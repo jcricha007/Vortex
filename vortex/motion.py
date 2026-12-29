@@ -9,11 +9,16 @@ from .case import number
 def settings(model=None):
     if model is None:
         model = {}
-    if not isinstance(model,dict) or set(model)-{"inflow","flap_deg","inertia_kg_m2"}:
+    if not isinstance(model,dict) or set(model)-{"inflow","flap_deg","inertia_kg_m2","hinge_m","first_moment_kg_m","gradient_xy"}:
         raise ValueError("Supply inflow, prescribed flap angles or blade inertia")
     inflow = model.get("inflow","uniform")
-    if inflow not in ("uniform","linear"):
-        raise ValueError("Choose uniform or linear inflow")
+    gradients = model.get("gradient_xy")
+    if inflow not in ("uniform","linear","fitted") or (inflow=="fitted")!=(gradients is not None):
+        raise ValueError("Choose uniform, linear or fitted inflow")
+    if gradients is not None:
+        if not isinstance(gradients,list) or len(gradients)!=2:
+            raise ValueError("Supply both fitted gradients")
+        gradients = [number(v,"Gradient") for v in gradients]
     flap = model.get("flap_deg")
     inertia = model.get("inertia_kg_m2")
     if flap is not None:
@@ -24,18 +29,27 @@ def settings(model=None):
             raise ValueError("Peak flapping exceeds the 12 degree small-angle limit")
     if inertia is not None and number(inertia,"Flap inertia")<=0:
         raise ValueError("Enter positive per-blade flap inertia in kg m²")
-    return dict(inflow=inflow,flap_deg=flap,inertia_kg_m2=inertia)
+    hinge = number(model.get("hinge_m",0.),"Hinge radius")
+    moment = model.get("first_moment_kg_m")
+    if hinge<0 or (moment is not None and number(moment,"First moment")<=0):
+        raise ValueError("Use nonnegative hinge radius and positive first moment")
+    if (moment is not None)!=(hinge>0 and inertia is not None):
+        raise ValueError("Supply the blade first moment only for a solved offset hinge")
+    return dict(inflow=inflow,flap_deg=flap,inertia_kg_m2=inertia,hinge_m=hinge,
+                first_moment_kg_m=moment,gradient_xy=gradients)
 
 
 def arguments(parser):
     parser.add_argument("--inflow",choices=["uniform","linear"],default="uniform")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--flap-deg",nargs=3,type=float,metavar=("CONE","COS","SIN"))
-    group.add_argument("--inertia-kg-m2",type=float,help="solve a central hinge with this per-blade flap inertia")
+    group.add_argument("--inertia-kg-m2",type=float,help="per-blade inertia about the flap hinge")
+    parser.add_argument("--hinge-m",type=float,default=0.,help="radial position of flap hinge")
+    parser.add_argument("--first-moment-kg-m",type=float,help="per-blade first mass moment about the flap hinge")
 
 
 def options(args):
-    return settings({k:vars(args)[k] for k in settings()})
+    return settings({k:vars(args)[k] for k in settings() if k in vars(args)})
 
 
 def gradient(speed, normal):
@@ -45,17 +59,18 @@ def gradient(speed, normal):
     return 15*math.pi/32 * speed/(math.hypot(speed,normal)+abs(normal))
 
 
-def peak_tip_speed(case,speed,induced,kx,flap):
+def peak_tip_speed(case,speed,induced,kx,flap,ky=0.,hinge=0.):
     """Peak relative speed over a revolution, including between azimuth samples."""
     tip = case.tip_speed
     mean = case.axial_m_s+induced
-    if not kx and not any(flap):
+    if not kx and not ky and not any(flap):
         return math.hypot(tip+speed,mean)
     cone,b,c = flap
     sign = case.rotation
     # Tip-normal speed = mean + p cos + q sin + u cos² + v cos sin.
-    p = induced*kx+sign*tip*c+speed*cone
-    q = -sign*tip*b
+    flap_speed = sign*case.omega*(case.radius_m-hinge)
+    p = induced*kx+flap_speed*c+speed*cone
+    q = induced*ky-flap_speed*b
     u,v = speed*b,speed*c
     # t = tan(theta/2). Both components have denominator (1+t²)².
     normal = [mean+p+u,2*(q+v),2*(mean-u),2*(q-v),mean-p+u]
@@ -72,16 +87,19 @@ def peak_tip_speed(case,speed,induced,kx,flap):
     return float(np.hypot(tip+sign*speed*y,mean+p*x+q*y+u*x*x+v*x*y).max())
 
 
-def harmonic_balance(evaluate,case,disk,theta,initial_vi,inertia):
-    """Balance disk thrust and the mean/cosine/sine flap moment about a free central hinge."""
-    scale = inertia*case.omega**2
+def harmonic_balance(evaluate,case,disk,theta,initial_vi,model):
+    """Balance thrust and flap moments about an ideal articulated hinge."""
+    scale = model["inertia_kg_m2"]*case.omega**2
+    hinge = model["hinge_m"]
+    restoring = hinge*(model["first_moment_kg_m"] or 0.)*case.omega**2
     basis = np.array([np.ones_like(theta),2*np.cos(theta),2*np.sin(theta)])
     radius = case.radius_m
     def residual(x):
         force, _, _, loads, *_ = evaluate(x[0]*case.tip_speed,x[1:])
-        moments = loads["dT_N"] @ disk.r / case.blade_count
+        moments = loads["dT_N"] @ (disk.r-hinge) / case.blade_count
         harmonics = basis @ moments/len(theta)
-        # At one per revolution centrifugal and inertia harmonics cancel.
+        # At one per revolution only the offset part of centrifugal stiffness remains.
+        harmonics -= restoring*x[1:]
         harmonics[0] -= scale*x[1]
         return np.r_[force*radius/case.blade_count,harmonics]
 

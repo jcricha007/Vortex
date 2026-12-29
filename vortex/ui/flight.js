@@ -4,9 +4,15 @@ const theme=key=>getComputedStyle(document.documentElement).getPropertyValue("--
 
 export function readMotion(){
   const model={inflow:$("flightInflow").value||"uniform"};
+  model.hinge_m=$("hingeRadius").valueAsNumber/1000;
+  if(!(model.hinge_m>=0)) throw new Error("Enter a nonnegative hinge radius.");
   if($("flapMode").value==="hinge"){
     model.inertia_kg_m2=$("flapInertia").valueAsNumber;
     if(!(model.inertia_kg_m2>0)) throw new Error("Enter per-blade flap inertia in kg m².");
+    if(model.hinge_m>0){
+      model.first_moment_kg_m=$("flapFirst").valueAsNumber;
+      if(!(model.first_moment_kg_m>0)) throw new Error("Enter the blade first mass moment about the hinge.");
+    }
   }else if($("flapMode").value==="prescribed"){
     model.flap_deg=["flapCone","flapCos","flapSin"].map(id=>$(id).valueAsNumber);
     if(!model.flap_deg.every(Number.isFinite)) throw new Error("Enter all three flap angles.");
@@ -87,7 +93,7 @@ export function setupFlight(api){
       $("flightCSV").onclick=()=>api.download("azimuth.csv",new Blob([csv],{type:"text/csv"}));
       $("flightJSON").onclick=()=>api.download("flight.json",new Blob([JSON.stringify(report,null,2)+"\n"],{type:"application/json"}));
       probe.max=rows.length-1;probe.value=0;panel.hidden=false;draw();
-      api.message("Uniform inflow comparison ready. The 3D field remains axial.");
+      api.message("Forward flight comparison ready. The 3D field remains axial.");
     }catch(e){api.fail(e);}
     finally{api.busy(false);}
   };
