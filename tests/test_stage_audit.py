@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 
 from vortex.case import Case
-from vortex.interaction import REFERENCE, reference
+from vortex.interaction import REFERENCE, reference, study
 from vortex.solver import Run
 from vortex.stage_audit import matrix, compare, computed_section
 
@@ -66,3 +66,17 @@ class StageAuditTests(unittest.TestCase):
         grid = computed_section(Provider)
         self.assertEqual(len(grid["rows"]),624)
         self.assertTrue(all(r[-1]==.7 for r in grid["rows"]))
+
+    def test_extended_travel_must_pass_both_starts(self):
+        c = replace(self.base,cells_per_radius=9,max_steps=5000)
+        for invalid in (0,9.9,1001,True,float("nan")):
+            with self.assertRaises(ValueError):
+                study(c,min_travel_R=invalid)
+        result = study(c,seed_cells=8,start_tolerance_pct=.3,min_travel_R=40.)
+        for t in result["trials"]:
+            for h in (t["history"],t["start_check"]["uniform_history"]):
+                self.assertGreaterEqual(h[-3]["travel_R"],40.)
+                self.assertLess(h[-1]["field_change"],.003)
+                self.assertLess(h[-1]["load_change"],.001)
+        capped = study(replace(c,max_steps=10),min_travel_R=40.)
+        self.assertIsNone(capped["rows"][0]["thrust_ratio"])

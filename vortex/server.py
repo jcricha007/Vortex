@@ -203,6 +203,7 @@ class Handler(BaseHTTPRequestHandler):
                     from .output import csv_text
                     report = interactions(case,data.get("gaps"),data.get("hands"),self.event,
                                           seed_cells=data.get("seed_cells"),
+                                          min_travel_R=data.get("min_travel_R",10.),
                                           start_tolerance_pct=data.get("start_tolerance_pct"))
                     return self.event(report=report,csv=csv_text(report["rows"]),
                                       profiles=csv_text(report["profiles"]) if report["profiles"] else None)
