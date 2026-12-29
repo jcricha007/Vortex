@@ -1,0 +1,55 @@
+{
+  "elastic": {
+    "axis_xc": 0.35,
+    "reference_chord_m": 0.02,
+    "reference_GJ_Nm2": 0.08,
+    "max_twist_deg": 2.0
+  },
+  "beam": {
+    "young_pa": 70000000000,
+    "density_kg_m3": 1600,
+    "grip_Nm_rad": [
+      500,
+      1000
+    ],
+    "divisions": 32,
+    "max_blade_mass_kg": 0.012,
+    "max_deflection_m": 0.004,
+    "max_normal_pa": 80000000
+  },
+  "variants": [
+    {
+      "blade_count": 2,
+      "root_chord_scale": 1.15,
+      "tip_chord_scale": 1.1,
+      "tip_twist_deg": 1.0
+    },
+    {
+      "blade_count": 4,
+      "root_chord_scale": 0.85,
+      "tip_chord_scale": 0.8,
+      "tip_twist_deg": -0.5
+    },
+    {
+      "airfoil": "MildCamber",
+      "tip_chord_scale": 0.9,
+      "tip_twist_deg": -0.5
+    }
+  ],
+  "max_rotor_mass_kg": 0.019,
+  "airfoils": {
+    "MildCamber": {
+      "source": "Illustrative zero-lift curve, unmeasured",
+      "zero_lift_deg": [
+        [
+          0.18,
+          -1.0
+        ],
+        [
+          1.0,
+          -0.5
+        ]
+      ]
+    }
+  }
+}

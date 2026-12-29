@@ -107,19 +107,42 @@ def assessor(base,native,spec):
     return inspect
 
 
+def section_choices(case,models):
+    if not isinstance(models,dict) or len(models)>12:
+        raise ValueError("Supply up to twelve named section models")
+    options = {"baseline":case}
+    for name,data in models.items():
+        if (not isinstance(name,str) or not name.isidentifier() or len(name)>32 or name=="baseline"
+                or not isinstance(data,dict) or len(data)!=2 or "source" not in data
+                or not isinstance(data["source"],str) or not 1<=len(data["source"].strip())<=250):
+            raise ValueError("Name each airfoil and supply its source and one aerodynamic model")
+        key = next(k for k in data if k!="source")
+        if key not in {"polar","polar_grid","zero_lift_deg"} or not data[key]:
+            raise ValueError("Choose a polar, polar_grid or zero_lift_deg curve for each airfoil")
+        model = dict(polar=None,polar_grid=None,zero_lift_deg=None)
+        model[key] = data[key]
+        options[name] = replace(case,**model,source_notes=[*case.source_notes,
+                               f"Section override {name} | {data['source']}"])
+    return options
+
+
+def rotor_mass(row):
+    return row["blade_mass_kg"]*row.get("blade_count",1)
+
+
 def rank(rows):
     feasible = [r for r in rows if r["status"]=="selected"]
     for r in rows:
         r["pareto"] = r["status"]=="selected" and not any(
-            s["upper_Wh"]<=r["upper_Wh"] and s["blade_mass_kg"]<=r["blade_mass_kg"]
-            and (s["upper_Wh"]<r["upper_Wh"] or s["blade_mass_kg"]<r["blade_mass_kg"])
+            s["upper_Wh"]<=r["upper_Wh"] and rotor_mass(s)<=rotor_mass(r)
+            and (s["upper_Wh"]<r["upper_Wh"] or rotor_mass(s)<rotor_mass(r))
             for s in feasible)
-    return min(feasible,key=lambda r:(r["upper_Wh"],r["blade_mass_kg"],r["design"])) if feasible else None
+    return min(feasible,key=lambda r:(r["upper_Wh"],rotor_mass(r),r["design"])) if feasible else None
 
 
 def study(case,plan,spec,katana=None,emit=None):
     validate(case,plan)
-    if not isinstance(spec,dict) or set(spec)-{"beam","variants","elastic"} or not {"beam","variants"}<=spec.keys():
+    if not isinstance(spec,dict) or set(spec)-{"beam","variants","elastic","airfoils","max_rotor_mass_kg"} or not {"beam","variants"}<=spec.keys():
         raise ValueError("Provide beam settings and geometry variants")
     if "elastic" in spec:
         from .elastic import validate as check
@@ -135,36 +158,53 @@ def study(case,plan,spec,katana=None,emit=None):
     elif any(n.startswith("Initial CAD pose ") for n in case.source_notes):
         raise ValueError("Supply the original KATANA directory for a native blade")
     inspect = assessor(case,native,spec["beam"])
-    designs = [dict(GEOMETRY)]
+    options = section_choices(case,spec.get("airfoils",{}))
+    mass_limit = number(spec.get("max_rotor_mass_kg",1e30),"Blade set mass limit")
+    if mass_limit<=0:
+        raise ValueError("Blade set mass limit must be positive")
+    designs = [dict(GEOMETRY,blade_count=case.blade_count,airfoil="baseline")]
     for values in variants:
-        if not isinstance(values,dict) or set(values)-set(GEOMETRY):
-            raise ValueError("Vary only root and tip chord scales or tip twist")
-        choice = {**GEOMETRY,**values}
-        for k,v in choice.items():
-            if number(v,k)<=0 and k.endswith("_scale"):
+        if not isinstance(values,dict) or set(values)-designs[0].keys():
+            raise ValueError("Choose chord, twist, blade count or a named airfoil")
+        choice = {**designs[0],**values}
+        if type(choice["blade_count"])!=int or not 1<=choice["blade_count"]<=12:
+            raise ValueError("Use one to twelve blades")
+        if not isinstance(choice["airfoil"],str) or choice["airfoil"] not in options:
+            raise ValueError("Unknown airfoil choice")
+        if native is not None and (choice["blade_count"]!=case.blade_count or choice["airfoil"]!="baseline"):
+            raise ValueError("Rebuild changed blade counts or profiles in KATANA first")
+        for k in GEOMETRY:
+            if number(choice[k],k)<=0 and k.endswith("_scale"):
                 raise ValueError("Chord scales must be positive")
         if choice in designs:
             raise ValueError("Duplicate geometry including the baseline")
         designs.append(choice)
     rows,studies = [],[]
     for i,values in enumerate(designs,1):
-        row = dict(design=i,**values,status="failed",reason="",upper_Wh=None,energy_Wh=None,
+        row = dict(design=i,**values,rotor_mass_kg=None,status="failed",reason="",upper_Wh=None,energy_Wh=None,
                    **dict.fromkeys(CAPS.values()))
         def progress(**event):
             if emit:
                 emit(design=i,**event)
         try:
-            design = candidate(case,values)
+            design = replace(candidate(options[values["airfoil"]],values),blade_count=values["blade_count"])
             if i>1 and native is not None:
                 notes = [n for n in case.source_notes if not n.startswith(("Initial CAD pose ","KATANA "))]
                 design = replace(design,source_notes=[*notes,"Screening variant. Regenerate the KATANA geometry before export."])
-            r = schedule(design,plan,progress,inspect,spec.get("elastic"))
+            def check_structure(c,result):
+                data,failures = inspect(c,result)
+                data["rotor_mass_kg"] = data["blade_mass_kg"]*c.blade_count
+                if data["rotor_mass_kg"]>mass_limit:
+                    failures.append("max_rotor_mass_kg")
+                return data,failures
+            r = schedule(design,plan,progress,check_structure,spec.get("elastic"))
             row.update(status=r["status"],reason=r["reason"],upper_Wh=r["upper_Wh"],energy_Wh=r["energy_Wh"])
             if r["selected"]:
                 if r["elastic"]:
                     row["peak_twist_deg"] = max(p["peak_twist_deg"] for p in r["selected"])
                 for field in CAPS.values():
                     row[field] = max(p[field] for p in r["selected"])
+                row["rotor_mass_kg"] = rotor_mass(row)
             studies.append(r)
         except (ValueError,ArithmeticError) as exc:
             row["reason"] = str(exc)
@@ -173,7 +213,7 @@ def study(case,plan,spec,katana=None,emit=None):
     best = rank(rows)
     return dict(schema="vortex.design/1",baseline=case.data(),plan=plan,design_space=spec,
                 geometry_hash=receipt["geometry_hash"] if receipt else None,
-                section_model="Transformed KATANA polygons" if native else "Assumed solid NACA 0012",
+                section_model="Transformed KATANA polygons" if native else "Assumed solid NACA 0012 for structure, including aerodynamic overrides",
                 rows=rows,studies=studies,best=best["design"] if best else None,
                 scope=("Steady torsional feedback. " if spec.get("elastic") else "Steady one-way loads. ")+
                       "Linear bending and centrifugal tension. Rebuild altered CAD and check section data before use.")

@@ -28,10 +28,10 @@ function settings(){
 
 function variants(){
   const variants=$("schVariants").value.trim().split(/\r?\n/).map(line=>{
-    const values=list(line);
-    if(values.length!==3) throw new Error("Enter two chord scales and one twist increment per row.");
-    const [root_chord_scale,tip_chord_scale,tip_twist_deg]=values;
-    return {root_chord_scale,tip_chord_scale,tip_twist_deg};
+    const fields=line.split(",");
+    if(fields.length<3||fields.length>5) throw new Error("Enter chord scales and twist, optionally blade count and airfoil.");
+    const [root_chord_scale,tip_chord_scale,tip_twist_deg,blade_count]=list(fields.slice(0,4).join(","));
+    return {root_chord_scale,tip_chord_scale,tip_twist_deg,blade_count,airfoil:fields[4]?.trim()};
   });
   const beam={young_pa:$("schE").valueAsNumber*1e9,density_kg_m3:$("schRho").valueAsNumber};
   for(const [id,key,scale] of [["schMass","max_blade_mass_kg",.001],["schDefl","max_deflection_m",.001],
@@ -41,11 +41,14 @@ function variants(){
   if($("schFlap").value.trim()||$("schEdge").value.trim()){
     beam.grip_Nm_rad=[$("schFlap").valueAsNumber,$("schEdge").valueAsNumber];
   }
-  if(!$("elasticCheck").checked) return {beam,variants};
+  const design={beam,variants};
+  if($("schAirfoils").value.trim()) design.airfoils=JSON.parse($("schAirfoils").value);
+  if($("schRotorMass").value.trim()) design.max_rotor_mass_kg=$("schRotorMass").valueAsNumber*.001;
+  if(!$("elasticCheck").checked) return design;
   const elastic={axis_xc:$("elasticAxis").valueAsNumber,reference_chord_m:$("elasticChord").valueAsNumber*.001,
     reference_GJ_Nm2:$("elasticRigidity").valueAsNumber,max_twist_deg:$("elasticLimit").valueAsNumber};
   if(!Object.values(elastic).every(Number.isFinite)) throw new Error("Fill all torsion settings.");
-  return {beam,variants,elastic};
+  return {...design,elastic};
 }
 
 export function setupSchedule(api){
@@ -78,9 +81,9 @@ export function setupSchedule(api){
       save("schDesignCSV","designs.csv",design_csv);
       for(const r of report.rows){
         const tr=document.createElement("tr");
-        for(const [v,scale] of [[r.design,1],[r.root_chord_scale,1],[r.tip_chord_scale,1],[r.tip_twist_deg,1],
+        for(const [v,scale] of [[r.design,1],[r.root_chord_scale,1],[r.tip_chord_scale,1],[r.tip_twist_deg,1],[r.blade_count,1],[r.airfoil,1],[r.rotor_mass_kg,1000],
               [r.blade_mass_kg,1000],[r.deflection_m,1000],[r.peak_normal_pa,1e-6],[r.peak_twist_deg,1],[r.upper_Wh,1]]){
-          tr.insertCell().textContent=v==null?"–":fmt(v*scale);
+          tr.insertCell().textContent=v==null?"–":typeof v==="string"?v:fmt(v*scale);
         }
         tr.insertCell().textContent=r.design===report.best?"Selected":r.reason||(r.pareto?"Pareto":"Eligible");
         if(r.design===report.best) tr.className="winner";
