@@ -35,7 +35,10 @@ def diagnostics(case, loads, summary):
     if case.polar is None and case.polar_grid is None:
         notes.append("Generic section model. No measured airfoil polar or Reynolds correction.")
     if case.polar_grid and case.polar_grid["source"].startswith("Thin airfoil |"):
-        notes.append("Thin-airfoil estimate with assumed drag. No stall, thickness, Reynolds or Mach correction.")
+        if "smooth plate Re drag" in case.polar_grid["source"]:
+            notes.append("Screening estimate. Only drag varies with Reynolds number. No stall or Mach correction.")
+        else:
+            notes.append("Thin-airfoil estimate with assumed drag. No stall, thickness, Reynolds or Mach correction.")
     if loads["polar_limited"].any():
         notes.append("Lift capped or tabulated polar bounds reached. Loads are unreliable.")
     confidence = loads["polar_confidence"]

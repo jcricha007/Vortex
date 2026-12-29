@@ -127,7 +127,8 @@
               <input id="gridFile" type="file" accept=".csv,.json" hidden>
               <details id="foilSetup">
                 <summary>Generate screening polar</summary>
-                <p>Thin-airfoil lift with assumed Cd = Cd₀ + k Cl². No Reynolds, Mach or stall model. Applying replaces the current polar.</p>
+                <p>Thin-airfoil lift and assumed drag. Optional Reynolds levels vary drag only, using smooth-plate friction and Cd₀ at Re 100,000. No Mach or stall model.</p>
+                <label class="wide">Reynolds levels<input id="foilRe" type="text" placeholder="50000, 100000, 250000"></label>
                 <label class="wide">NACA code<input id="foilCode" type="text" value="0012" maxlength="4"></label>
                 <div class="pair">
                   <label>Cd₀<input id="foilCd" type="number" step="any" value="0.012"></label>

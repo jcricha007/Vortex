@@ -24,7 +24,9 @@ async function generatePolar(file){
   try{
     if(file?.size>500000) throw new Error("Airfoil file exceeds 500 kB.");
     const spec=file?{text:await file.text()}:{code:$("foilCode").value.trim()};
-    const built=await parse("/airfoil",{...spec,cd0:$("foilCd").valueAsNumber,quadratic:$("foilK").valueAsNumber});
+    const levels=$("foilRe").value.trim();
+    const reynolds=levels ? levels.split(/[,\s]+/).map(Number) : null;
+    const built=await parse("/airfoil",{...spec,reynolds,cd0:$("foilCd").valueAsNumber,quadratic:$("foilK").valueAsNumber});
     useGrid(built.grid);edit();
     message("Estimated zero-lift angle "+number(built.sections[0].alpha0,3)+"°. Run to update results.");
   }catch(e){fail(e);}

@@ -17,6 +17,22 @@ The estimate uses $C_l=2\pi(\alpha-\alpha_0)$ in radians, with $C_d=C_{d0}+k C_l
 
 `polar.json` retains the section metadata. `polar.csv` and its source sidecar serve Vortex. For up to 16 sections, `katana-polar.csv` repeats identical coefficients at the Reynolds and Mach bounds so KATANA's bounded interpolator can query the constant model. Repetition adds no Reynolds or Mach information. Verify radial coverage before transfer.
 
+## Reynolds-dependent generation
+
+Enter two or more Reynolds levels in the workbench or supply `--re` to the airfoil builder. Leave this field blank to keep constant coefficients. Two paths are available.
+
+```sh
+python -m vortex.airfoil --naca 2412 --re 25000 50000 100000 250000 500000 1000000 --out results/re-grid
+python -m vortex.airfoil --katana results/heli/cad --re 10000 50000 100000 250000 --out results/heli-grid
+python -m vortex.airfoil --xfoil low.pol medium.pol high.pol --out results/xfoil-grid
+```
+
+**Analytic estimate.** For NACA, DAT and KATANA profiles the specified Cd0 is the reference drag at Re 100,000. The adjustment is twice the change in mean smooth-plate skin friction from that reference, approximating the two sides of the section. Use 2–32 distinct levels between 10,000 and 10 million. Lift stays fixed. The laminar relation 1.328 / sqrt(Re) joins the turbulent relation 0.074 / Re^0.2 minus a correction proportional to 1/Re at an assumed transition of 500,000. The join is continuous. See [NASA's flat-plate correlations](https://ntrs.nasa.gov/citations/20060053240). This sensitivity estimate omits transition physics on the actual airfoil, separation and stall. Retain a measured drag reference when available.
+
+**External section data.** Supply one fixed-Re, Mach-zero XFOIL text polar per level. Files must share the same airfoil label, Ncrit and angle grid. Verify transition settings, geometry and convergence independently. Vortex reads Cl and Cd directly, retains each input digest and rejects missing or repeated grid points. It does not invoke XFOIL. A singleton Mach axis has constant coefficients.
+
+The generated Vortex grid uses log-Re interpolation and flags out-of-range queries. The KATANA CSV preserves all supplied Reynolds bounds and repeats the Mach-independent values at the Mach endpoints. The builder omits the KATANA CSV when the expanded grid exceeds KATANA's dimensions. With the FPV sample, five stations and five Reynolds levels, the native KATANA interpolator agreed with Vortex at three interior points to within 1e-12. This checks data exchange only.
+
 ## Tabulated data
 
 Use **Fluid & section model → Import polar grid CSV** or add `--polar-grid section.csv` to a run. Vortex accepts KATANA's six-column CSV with optional confidence.
