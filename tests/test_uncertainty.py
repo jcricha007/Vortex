@@ -63,7 +63,7 @@ class UncertaintyTests(unittest.TestCase):
         self.assertIn("limit",csv_text(r["rows"]))
 
     def test_validate(self):
-        for bad in [{},dict(power_pct=True),dict(power_pct=-1),dict(power_W=.1,grids=[41]),
+        for bad in [{},dict(power_pct=True),dict(power_pct=-1),dict(power_W=.1,grids=[61]),
                     dict(power_pct=1,conditions=[dict(rpm=1200)]),dict(power_W=1,conditions=[dict(axial_m_s=0)])]:
             with self.assertRaises(ValueError):
                 setup(self.case,dict(self.plan,uncertainty=bad))

@@ -27,7 +27,7 @@ def reference(case):
     return MEASURED
 
 
-def _trial(c, emit, i, total,seed_cells=None):
+def _trial(c, emit, i, total,seed_cells=None, *, shift_cells=0.):
     initialization = None
     phase = "coarse" if seed_cells else "target"
     def progress(step, _):
@@ -35,7 +35,7 @@ def _trial(c, emit, i, total,seed_cells=None):
             emit(point=i,total=total,step=step,phase=phase)
     progress(0,None)
     try:
-        run = Run(c)
+        run = Run(c,shift_cells=shift_cells)
         if seed_cells:
             coarse = Run(replace(c,cells_per_radius=seed_cells))
             coarse.solve(progress)

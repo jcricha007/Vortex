@@ -62,15 +62,24 @@ def diagnostics(case, loads, summary):
 
 
 class Run:
-    def __init__(self, case):
+    def __init__(self, case, *, shift_cells=0.):
         self.case = case
         self.grid = g = Grid(case)
+        if type(shift_cells) not in (int,float) or not -.5 <= shift_cells <= .5:
+            raise ValueError("Mesh offset must be within half an axial cell")
+        # Move the coordinate origin relative to the mesh. Disk coordinates,
+        # separation and mesh pitch remain fixed in physical units.
+        self.shift_cells = shift_cells
+        if shift_cells:
+            g.plane += shift_cells
+            g.z -= shift_cells*g.h
         self.stages = []
         for rotor, offset in case.stages():
             disk = Disk(rotor)
-            pos = offset * case.cells_per_radius
-            j = g.plane + int(pos)
-            weight = pos - int(pos)
+            pos = offset * case.cells_per_radius + shift_cells
+            face = int(np.floor(pos))
+            j = g.shape[0] + face
+            weight = pos - face
             faces = [(j, 1 - weight)]
             if weight:
                 faces.append((j+1, weight))
@@ -240,6 +249,8 @@ class Run:
         })
         if self.initialization:
             summary["initialization"] = self.initialization
+        if self.shift_cells:
+            summary["axial_grid_shift_cells"] = self.shift_cells
         return {
             "case": c.data(), "summary": summary, "warnings": list(dict.fromkeys(notes)),
             "coverage": assess(c, stages, self.converged),

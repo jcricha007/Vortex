@@ -1,7 +1,7 @@
 """Sensitivity of equal-thrust power differences to grid, conditions and power error."""
 from dataclasses import replace
 
-from .case import Case, number
+from .case import MAX_CELLS, Case, number
 
 
 def scenarios(case, plan):
@@ -18,8 +18,8 @@ def scenarios(case, plan):
         raise ValueError("Power bounds must be nonnegative and percent below 100")
     grid = plan.get("verify_cells_per_radius") or case.cells_per_radius
     levels = spec.get("grids",[])
-    if not isinstance(levels,list) or any(type(n)!=int or not 8<=n<=40 for n in levels):
-        raise ValueError("Choose comparison grids from 8 to 40 cells/R")
+    if not isinstance(levels,list) or any(type(n)!=int or not 8<=n<=MAX_CELLS for n in levels):
+        raise ValueError("Choose comparison grids from 8 to 60 cells/R")
     levels = sorted({case.cells_per_radius, grid, *levels})
     conditions = spec.get("conditions",[])
     if not isinstance(conditions,list) or len(levels)*(len(conditions)+1)>12:

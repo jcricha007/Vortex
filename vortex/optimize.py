@@ -9,7 +9,7 @@ from pathlib import Path
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 from . import __version__
-from .case import Case, number
+from .case import MAX_CELLS, Case, number
 from .output import csv_text, records
 from .solver import Run
 from .study import stats
@@ -28,8 +28,8 @@ def setup(case, plan):
     bounds = plan.get("bounds")
     budget = plan.get("budget", 24)
     grid = plan.get("verify_cells_per_radius")
-    if grid is not None and (type(grid) is not int or not case.cells_per_radius < grid <= 40):
-        raise ValueError("Verification grid must be finer than the search grid and at most 40 cells/R")
+    if grid is not None and (type(grid) is not int or not case.cells_per_radius < grid <= MAX_CELLS):
+        raise ValueError("Verification grid must be finer than the search grid and at most 60 cells/R")
     if not isinstance(bounds, dict) or not bounds or type(budget) is not int or not 3 <= budget <= 256:
         raise ValueError("Use at least one variable and a budget of 3 to 256 evaluations")
     if number(plan.get("min_thrust_N"), "Minimum thrust") <= 0:
