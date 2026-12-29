@@ -101,6 +101,15 @@ function planform(stations,root,R,pitch,sign,z){
   });
 }
 
+// Differences of successive outboard resultants recover the mean line load.
+export function lineLoads(stages){
+  return stages.map(({cuts})=>cuts.slice(0,-1).map((p,i)=>{
+    const q=cuts[i+1],dr=q.r_m-p.r_m;
+    return {r:(p.r_over_R+q.r_over_R)/2,z:(p.axial_N-q.axial_N)/dr,
+      t:(p.tangent_N-q.tangent_N)/dr};
+  }));
+}
+
 export function viewer(){
   const canvas=$("scene"), ctx=canvas.getContext("2d");
   const time=$("frame"), offset=$("offset"), plane=$("plane");
@@ -157,6 +166,9 @@ export function viewer(){
       plate=slice(result,key,axis,location);
     }
     const objects=[];
+    const arrows=[];
+    const loads=$("forces").checked && result.blade_loads?lineLoads(result.blade_loads.stages):[];
+    const peak=Math.max(0,...loads.flat().map(v=>Math.hypot(v.z,v.t)));
     function add(points,paint,fill){
       const projected=points.map(project);
       const depth=projected.reduce((a,p)=>a+p[2],0)/points.length;
@@ -171,6 +183,13 @@ export function viewer(){
       const rows=planform(params.sections,s.root,R,params.collective_deg,s.axis[2],z);
       for(let b=0;b<s.blade_count;b++){
         const a=angle+tau*b/s.blade_count;
+        if(peak){
+          const strips=loads[i],stride=Math.ceil(strips.length/12);
+          for(let k=strips.length-1;k>=0;k-=stride){
+            const v=strips[k],gain=.32/peak;
+            arrows.push([spin([v.r,0,z],a),spin([v.r,gain*v.t,z+gain*v.z],a)]);
+          }
+        }
         let prev;
         for(const row of rows){
           const next=row.map(p=>spin(p,a));
@@ -226,7 +245,24 @@ export function viewer(){
       }
     }
     }
-    layer(true);ctx.restore();
+    layer(true);
+    if(arrows.length){
+      ctx.strokeStyle="#70ffcd";ctx.lineWidth=1.8;
+      for(const [base,tip] of arrows){
+        const [x,y]=project(base),[u,v]=project(tip);
+        const length=Math.hypot(u-x,v-y);
+        if(length<2) continue;
+        const angle=Math.atan2(v-y,u-x),head=Math.min(5,.5*length);
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);
+        for(const da of [-.5,.5]){
+          ctx.moveTo(u,v);ctx.lineTo(u-head*Math.cos(angle+da),v-head*Math.sin(angle+da));
+        }
+        ctx.stroke();
+      }
+      ctx.fillStyle=ctx.strokeStyle;
+      ctx.fillText("MEAN BLADE LOAD   /   peak "+Number(peak.toPrecision(4))+" N/m",14,23+19*(w?.stages.length||0));
+    }
+    ctx.restore();
     ctx.fillStyle="#a1b9d0";
     ctx.fillText(skin?"BLADE GEOMETRY   /   sampled surfaces":
       "MEAN FLOW   /   "+key+"   /   "+"XYZ"[axis]+" = "+location.toFixed(2)+" R",14,H-39);
@@ -269,6 +305,7 @@ export function viewer(){
       $("probe3d").textContent=hint;
       $("fieldTools").hidden=$("sliceControls").hidden=!!data?.preview;
       $("wireOption").hidden=!data?.preview;
+      $("forceOption").hidden=!data?.blade_loads;
       $("saveScene").disabled=!data;
       $("wakeOption").hidden=!data?.wake;
       $("playback").hidden=!data?.wake;
@@ -315,7 +352,7 @@ export function viewer(){
     az+=a;tilt=clamp(tilt+b,-1.55,1.55);zoom=clamp(zoom*k,.25,6);
     e.preventDefault();draw();
   };
-  $("wire").onchange=$("trails").onchange=draw;
+  $("forces").onchange=$("wire").onchange=$("trails").onchange=draw;
   $("home3d").onclick=()=>{pan=[0,0];zoom=1;draw();};
   $("isoView").onclick=()=>{az=-1.1;tilt=.55;$("home3d").onclick();};
   $("topView").onclick=()=>{az=-Math.PI/2;tilt=Math.PI/2;plane.value="2";plane.onchange();$("home3d").onclick();};

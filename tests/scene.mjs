@@ -2,7 +2,7 @@
 // Pipe a Vortex result on stdin to exercise a full solver run.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {locate,sample,viewer} from "../vortex/ui/scene.js";
+import {lineLoads,locate,sample,viewer} from "../vortex/ui/scene.js";
 
 const result=JSON.parse(readFileSync(0,"utf8"));
 const f=result.field;
@@ -48,6 +48,18 @@ for(const key of ["speed_m_s","radial_m_s","axial_m_s","swirl_m_s","pressure_Pa"
   }
 }
 assert.ok(counters.drawImage>50 && counters.fill>40 && counters.stroke>100);
+if(result.blade_loads){
+  assert.equal(ids.forceOption.hidden,false);
+  const loads=lineLoads(result.blade_loads.stages);
+  for(const [i,stage] of result.stages.entries()){
+    for(const [k,v] of loads[i].entries()){
+      const r=stage.rings,scale=r.dr_m[k]*stage.blade_count;
+      assert.ok(Math.abs(v.z*scale+r.dT_N[k])<1e-8);
+      assert.ok(Math.abs(v.t*scale*v.r*result.case.radius_m+r.dQ_Nm[k])<1e-8);
+    }
+  }
+  ids.forces.checked=true;ids.forces.onchange();
+}
 if(result.wake){
   assert.equal(ids.playback.hidden,false);
   ids.frame.value=0;
@@ -72,6 +84,7 @@ scene.render({case:result.case,preview:[[ring(.2),ring(1)]],
               report:{stages:[{stage:1,blade_count:2,phase_deg:0,origin_z_m:0}]}});
 assert.equal(ids.fieldTools.hidden,true);
 assert.equal(ids.wireOption.hidden,false);
+assert.equal(ids.forceOption.hidden,true);
 ids.wire.checked=true;
 ids.wire.onchange();
 scene.render(result);

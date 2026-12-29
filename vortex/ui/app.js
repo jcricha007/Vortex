@@ -67,8 +67,12 @@ $("inspect").onclick=async()=>{
 };
 $("skin").onclick=()=>saveArchive("vortex-geometry.zip",prepared.archive);
 $("copyStations").onclick=()=>{ $("sections2").value=stationsText(readStations()); edit(); };
-function stageRings(){
-  return result?.stages?.[Number($("stage").value)]?.rings || result?.rings;
+function plotBlade(){
+  const index=Number($("stage").value);
+  const cuts=result?.blade_loads?.stages[index]?.cuts;
+  $("cutOptions").disabled=!cuts;
+  if(result && !cuts && !( $("radial").value in result.rings )) $("radial").value="dT_dr_N_m";
+  loading(result?.stages?.[index]?.rings || result?.rings,cuts);
 }
 
 function message(s, bad=false) {
@@ -165,7 +169,7 @@ function plotField(){
 }
 function plots(){
   plotField();
-  loading(stageRings());
+  plotBlade();
   convergence(result?.history||live);
 }
 function invalidate(){
@@ -401,7 +405,8 @@ $("saveScene").onclick=()=>$("scene").toBlob(blob=>{
   if(blob) download("vortex-"+view+".png",blob);
   else message("Unable to capture the scene.",true);
 });
-$("stage").onchange=$("radial").onchange=()=>loading(stageRings());
+$("stage").onchange=()=>{ $("cut").value=0; plotBlade(); };
+$("radial").onchange=$("cut").oninput=plotBlade;
 $("theme").onclick=()=>{ document.documentElement.classList.toggle("light"); plots(); };
 setupStudies({readCase,populate,run,parse,stream,download,message,fail,busy,
   active:()=>!!controller || $("inputs").disabled,

@@ -221,6 +221,8 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(len(result["wake"]["stages"]), 2)
         with zipfile.ZipFile(io.BytesIO(base64.b64decode(done["archive"]))) as z:
             self.assertEqual(json.loads(z.read("wake.json")), result["wake"])
+            self.assertEqual(json.loads(z.read("blade-loads.json")), result["blade_loads"])
+            self.assertIn("blade-cuts.csv", z.namelist())
             self.assertIn("wake.vtk", z.namelist())
         if shutil.which("node"):
             version = subprocess.check_output(["node", "-v"], text=True)

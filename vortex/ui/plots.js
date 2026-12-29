@@ -176,8 +176,25 @@ function axes(id, series, limit, log, label) {
   }
 }
 
-export function loading(rings) {
+export function loading(rings,cuts) {
   const key = $("radial").value;
+  const section=["flap_Nm","edge_Nm","axial_N","tangent_N"].includes(key);
+  $("cutTools").hidden=!section || !cuts;
+  if(section && cuts){
+    const slider=$("cut");
+    slider.max=cuts.length-1;
+    const index=Math.min(slider.valueAsNumber,cuts.length-1);
+    const point=cuts[index];
+    const unit=key.endsWith("_Nm")?"N m":"N";
+    $("cutValue").textContent=(index===0?"Root · ":index===cuts.length-1?"Tip · ":"")+
+      point.r_over_R.toFixed(3)+" R · "+point[key].toFixed(3)+" "+unit;
+    $("cutDetail").textContent="Per blade · "+point.axial_N.toFixed(2)+" N axial · "+
+      point.tangent_N.toFixed(2)+" N tangential · "+point.flap_Nm.toFixed(2)+" N m flap · "+
+      point.edge_Nm.toFixed(2)+" N m edge";
+    return axes("loading",[{color:"main",points:cuts.map(p=>[p.r_over_R,p[key]])},
+      {color:"warm",points:[[point.r_over_R,point[key]]]}],1,false,"Cut radius · r/R");
+  }
+  if(section) return axes("loading",[],1,false,"");
   const lines = rings ? [{color:"main",points:rings.r_over_R.map((x,i)=>[x,rings[key][i]])}] : [];
   axes("loading",lines,1,false,"Radius · r/R");
 }
