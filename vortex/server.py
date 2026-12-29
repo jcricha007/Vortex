@@ -57,6 +57,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed():
             return self.send_error(403)
+        if self.path==getattr(self.server,"case_path",None):
+            payload = self.server.case_payload
+            self.start("application/json",len(payload))
+            self.wfile.write(payload)
+            return
         if self.path not in ASSETS:
             return self.send_error(404)
         kind, path = ASSETS[self.path]
@@ -260,11 +265,22 @@ class Handler(BaseHTTPRequestHandler):
             self.event(error=str(exc))
 
 
-def serve(port=0, launch=True):
+def install_case(server,case):
+    """Use a per-process URL fragment. Never pass a local path to the browser."""
+    import secrets
+    token = secrets.token_urlsafe(24)
+    server.case_payload = json.dumps(Case.parse(case).data(),allow_nan=False).encode()
+    server.case_path = "/startup/"+token
+    return "#case="+token
+
+
+def serve(port=0, launch=True, case=None):
     if not 0 <= port <= 65535:
         raise ValueError("Port must be in 0–65535")
     with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
+        if case is not None:
+            url += install_case(server,case)
         print(f"Vortex at {url}  •  Ctrl+C to stop", flush=True)
         if launch:
             webbrowser.open(url)

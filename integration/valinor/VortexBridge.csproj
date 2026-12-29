@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Valinor.Projects" HintPath="$(ValinorProjects)" Private="true" />
+  </ItemGroup>
+  <Target Name="ProjectLibrary" BeforeTargets="ResolveReferences" Condition="!Exists('$(ValinorProjects)')">
+    <Error Text="Set ValinorProjects to the trusted Valinor.Projects.dll path." />
+  </Target>
+</Project>

@@ -544,4 +544,16 @@ setupOptimization(api);
 setupSchedule(api);
 new ResizeObserver(plots).observe(document.querySelector("main"));
 display();
-example("hover",true);
+async function openProject(){
+  const token=window.location?.hash.match(/^#case=([A-Za-z0-9_-]{32})$/);
+  if(!token) return example("hover",true);
+  busy(true);
+  try{
+    const response=await fetch("/startup/"+token[1]);
+    if(!response.ok) throw Error("Project unavailable. Reopen the saved case.");
+    populate(await response.json());
+    message("Opened a project copy. Save your changes as a new case.");
+  }catch(e){fail(e);}
+  finally{busy(false);}
+}
+openProject();

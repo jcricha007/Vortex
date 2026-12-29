@@ -54,6 +54,12 @@ Version 0.5.9 adds [higher harmonic motion and dynamic inflow](flight.md#higher-
 The [workflow map](workflow.md) separates the workbench, external checks and
 future connections.
 
+Version 0.5.10 adds [tip and pitch diagnostics](discrepancies.md),
+[matched UIUC campaign checks](verification.md#reproduce-all-eight-apc-tables),
+[layered solid comparisons](beam.md#nested-materials-on-a-quadratic-solid),
+[blade count and section choices](optimization.md#compare-blade-counts-and-aerodynamic-profiles),
+[results comparisons](results.md) and [VALINOR exchange](../integration/valinor/README.md).
+
 ## Next engineering checks
 
 1. Compare independent ROBIN motion and inflow records with the new fit.
@@ -62,7 +68,8 @@ future connections.
    The 50.8 mm offset alone leaves the CT/σ bias near +0.0415. Measure blade
    mass moments and check pitch and lift references before revising the model.
 2. Match a particular APC blade revision to its own tunnel measurements.
-   The 2026 PE0 and historical geometries differ in both pitch and section data.
+   The historical UIUC dataset now has a pinned comparison. Review the excluded
+   static and high advance-ratio points and confirm the production revision.
 3. Measure the actual KATANA profiles at 47% and 81% span. Investigate
    predicted tip reversal and mesh sensitivity before accepting FPV results.
 4. Check blade torsional rigidity, grip rotation and bending against
@@ -71,6 +78,8 @@ future connections.
 5. Compare schedules against measured power, transient torque and actuator
    rate limits. [Regenerate candidate poses](katana.md#rebuild-a-scheduled-blade),
    then verify unsampled conditions and refined solids.
+6. Register Vortex in the VALINOR development catalog and test the editor
+   lifecycle with live KATANA and ANVIL document updates.
 
 ## Development and verification
 
