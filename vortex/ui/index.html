@@ -212,6 +212,15 @@
               <label class="wide">Max tip Mach<input id="optMach" type="number" step="any" placeholder="Case limit"></label>
               <label class="wide">Verify winner · cells/R<input id="optVerify" type="number" step="any" placeholder="Optional finer grid"></label>
               <p>Root and tip chord vary independently on rotor 1. Rotor 2 keeps its geometry and pitch. Linked speeds remain linked.</p>
+              <label class="wide"><input type="checkbox" id="optMatch"> Compare at equal thrust</label>
+              <div id="optMatchInputs" hidden>
+                <p>Trim each design to the thrust target at its own speed. Use absolute rotor 1 collective limits. This comparison adds up to 40 steady solves.</p>
+                <div class="pair">
+                  <label>Low · °<input id="optLow" type="number" step="any" value="-0.4"></label>
+                  <label>High · °<input id="optHigh" type="number" step="any" value="0"></label>
+                </div>
+                <label class="wide">Max thrust difference · N<input id="optTolerance" type="number" step="any" value="0.00001"></label>
+              </div>
               <button type="button" id="optRun" class="wide">Search designs</button>
             </details>
             <details id="studySetup">
@@ -306,6 +315,7 @@
           <button id="optClose" class="link">Close</button>
         </div>
         <div class="foot" id="optStatus" role="status"></div>
+        <div class="foot" id="optComparison" hidden></div>
         <div class="studyScroll"><table><thead><tr>
           <th>Trial</th><th>rpm</th><th>Pitch °</th><th>Root ×</th><th>Tip ×</th><th>Twist Δ°</th>
           <th>Thrust N</th><th>Shaft W</th><th>Net N m</th><th>Tip Mach</th><th>Check</th>

@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from vortex.case import Case
-from vortex.optimize import candidate, optimize, setup
+from vortex.optimize import _compare, candidate, optimize, setup
 
 
 class SearchTests(unittest.TestCase):
@@ -43,6 +43,72 @@ class SearchTests(unittest.TestCase):
             result = optimize(self.case, dict(self.plan, max_tip_mach=.3))
         self.assertIsNone(result["best_case"])
         self.assertEqual(result["rows"][0]["reason"], "max_tip_mach")
+
+    def test_equal_thrust_preserves_selection_and_export(self):
+        plan = dict(self.plan, verify_cells_per_radius=10,
+                    match_thrust=dict(bounds_deg=[3.,8.], tolerance_N=.05))
+        with tempfile.TemporaryDirectory() as temp:
+            events = []
+            out = Path(temp)/"search"
+            r = optimize(self.case, plan, emit=lambda **event: events.append(event), out=out)
+            check = r["matched_thrust"]
+            self.assertEqual(check["status"], "matched", check["reason"])
+            self.assertEqual(check["cells_per_radius"], 10)
+            self.assertLessEqual(check["mismatch_N"], .05)
+            self.assertEqual(r["best_case"]["collective_deg"], 8)
+            self.assertEqual(Case.read(out/"selected/case.json").collective_deg, 8)
+            self.assertEqual({e["matching"] for e in events if "matching" in e}, {"baseline","selected"})
+            points = check["points"]
+            for label, rpm in (("baseline",1250), ("selected",1150)):
+                folder = out/"matched"/label
+                case = Case.read(folder/"case.json")
+                self.assertEqual(case.cells_per_radius, 10)
+                self.assertEqual(case.rpm, rpm)
+                self.assertFalse(case.wake_enabled)
+                self.assertEqual(case.collective_deg, points[label]["collective_deg"])
+                self.assertLess(abs(points[label]["thrust_N"]-300), .025)
+                self.assertEqual(json.loads((folder/"trim.json").read_text())["trials"], points[label]["trials"])
+            saved = points["baseline"]["power_W"]-points["selected"]["power_W"]
+            self.assertAlmostEqual(check["saving_W"], saved)
+            self.assertAlmostEqual(check["saving_percent"], 100*saved/points["baseline"]["power_W"])
+
+    def test_match_failure_keeps_winner_and_withholds_saving(self):
+        plan = dict(self.plan, match_thrust=dict(bounds_deg=[7.5,8.], tolerance_N=.05))
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)/"search"
+            r = optimize(self.case, plan, out=out)
+            self.assertEqual(r["best"], 2)
+            self.assertIsNone(r["matched_thrust"]["saving_W"])
+            self.assertIn("outside bracket", r["matched_thrust"]["reason"])
+            self.assertFalse((out/"matched").exists())
+            self.assertTrue((out/"selected/case.json").is_file())
+        r = optimize(replace(self.case, max_steps=1), plan)
+        self.assertEqual(r["matched_thrust"]["status"], "withheld")
+        self.assertIsNone(r["matched_thrust"]["saving_percent"])
+
+    def test_match_rechecks_quality_and_freezes_secondary(self):
+        pair = replace(self.case, secondary=dict(spacing_R=.25))
+        plan = dict(self.plan, match_thrust=dict(bounds_deg=[3.,8.], tolerance_N=.05), max_tip_mach=.5)
+        report = dict(plan=plan, best=1, best_case=pair.data())
+        def point(c, settings, monitor):
+            actual = replace(c, collective_deg=5.)
+            self.assertEqual(actual.secondary_case().collective_deg, 8.)
+            return dict(case=actual.data(), trim=dict(trials=[]))
+        ok = dict(status="eligible", thrust_N=300., power_W=100., torque_Nm=3., tip_mach=.35, reason="")
+        for change in (dict(status="review", reason="polar"), dict(tip_mach=.6), dict(thrust_N=301.)):
+            with patch("vortex.optimize.trim", side_effect=point), \
+                    patch("vortex.optimize.stats", side_effect=[ok.copy(), dict(ok, **change)]):
+                check = _compare(pair, report, None, None)
+            self.assertEqual(check["status"], "withheld")
+            self.assertIn("selected", check["reason"])
+            self.assertIsNone(check["saving_percent"])
+
+    def test_bad_match_plans(self):
+        for invalid in [None, {}, dict(bounds_deg=[0], tolerance_N=.01),
+                        dict(bounds_deg=[3,2], tolerance_N=.01), dict(bounds_deg=[0,2], tolerance_N=0),
+                        dict(bounds_deg=[0,2], tolerance_N=300), dict(bounds_deg=[0,2], tolerance_N=True)]:
+            with self.assertRaises(ValueError):
+                setup(self.case,dict(self.plan,match_thrust=invalid))
 
     def test_failed_verification_withholds_candidate(self):
         ok = dict(status="eligible", thrust_N=350., torque_Nm=1., tip_mach=.4, power_W=200.)

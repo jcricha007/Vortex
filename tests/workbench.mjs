@@ -108,11 +108,17 @@ assert.ok(Math.abs(Number(ids.flightRows.children[2].children[5].textContent))<1
 ids.flightClose.onclick();
 ids.optThrust.value="300";ids.optBudget.value="3";
 ids.optVerify.value="10";
+ids.optMatch.checked=true;ids.optMatch.onchange();
+assert.equal(ids.optMatchInputs.hidden,false);
+ids.optLow.value="3";ids.optHigh.value="8";ids.optTolerance.value="0.05";
 ids.optPitch.value="0";ids.optTwist.value="0";ids.optChord.value="0";
 await ids.optRun.onclick();
 assert.equal(ids.optRows.children.length,3,ids.message.textContent);
 assert.equal(ids.optUse.disabled,false,ids.optStatus.textContent);
 assert.match(ids.optStatus.textContent,/Verification at 10 cells/);
+assert.equal(ids.optComparison.hidden,false);
+assert.match(ids.optComparison.textContent,/Equal thrust at 300 N/);
+assert.match(ids.optComparison.textContent,/Baseline minus selected/);
 assert.equal(ids.optCSV.disabled,false);
 ids.optUse.onclick();
 assert.equal(ids.optimization.hidden,true);

@@ -1,6 +1,6 @@
 # Vortex
 
-**Rotor CFD for hover and axial flight** · 0.5.4 engineering preview
+**Rotor CFD for hover and axial flight** · 0.5.5 engineering preview
 
 Vortex solves the axisymmetric incompressible flow around one rotor or a coaxial pair.
 Blade elements apply thrust and torque to the grid, and the local flow feeds
@@ -20,9 +20,12 @@ also reads **volumetric OpenFOAM and VTK results** directly.
 ### From a blade design to an operating point
 
 Use [Optimize rotor](docs/optimization.md) to search chord, twist, speed and pitch
-at a required thrust. Check the selected design on a finer grid. Use
+at a required thrust. Check the selected design on a finer grid and compare
+[power at equal thrust](docs/optimization.md#equal-thrust-comparison). Use
 [Forward flight & ground effect](docs/flight.md) for a separate single-rotor
 uniform-inflow comparison with advancing and retreating blade loads.
+[Cyclic pitch and hub trim](docs/flight.md#cyclic-pitch-and-hub-trim) balance mean
+hub bending moments at fixed collective.
 
 Open a [KATANA project](docs/katana.md) with its posed blade sections or import a station table.
 The [airfoil polar builder](docs/sections.md#reynolds-dependent-generation) accepts section
@@ -37,6 +40,10 @@ Open a point with **Re-run** for the field view. [Operating studies](docs/studie
 describes the screening rules, limits, exports and repeatable command-line workflow.
 
 Use [Compare measurements](docs/verification.md#comparing-measured-runs) for a test stand CSV or the three NASA hover points.
+Compare [UIUC propeller measurements](docs/verification.md#propeller-measurements)
+at static and wind tunnel conditions. Check [section data coverage](docs/sections.md#section-data-coverage)
+to see how much thrust and torque come from strips at a data limit.
+
 Transfer a converged run to an [ANVIL structural case](docs/anvil.md) with an equilibrium check
 for each blade strip and for the complete set of applied loads.
 Include optional [centrifugal and inertial loads](docs/anvil.md#combined-rotating-loads)
