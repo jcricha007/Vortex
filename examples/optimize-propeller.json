@@ -1,0 +1,14 @@
+{
+  "bounds": {
+    "rpm": [4200, 5200],
+    "collective_deg": [-2, 2],
+    "root_chord_scale": [0.9, 1.1],
+    "tip_chord_scale": [0.85, 1.15],
+    "tip_twist_deg": [-2, 2]
+  },
+  "budget": 24,
+  "verify_cells_per_radius": 24,
+  "min_thrust_N": 3.8,
+  "max_power_W": 55,
+  "max_tip_mach": 0.3
+}

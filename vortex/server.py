@@ -23,6 +23,7 @@ ASSETS = {
     "/study.js": ("text/javascript", ROOT / "ui" / "study.js"),
     "/measure.js": ("text/javascript", ROOT / "ui" / "measure.js"),
     "/flight.js": ("text/javascript", ROOT / "ui" / "flight.js"),
+    "/optimize.js": ("text/javascript", ROOT / "ui" / "optimize.js"),
     "/spectrum.js": ("text/javascript", ROOT / "ui" / "spectrum.js"),
     "/hover.json": ("application/json", ROOT.parent / "examples" / "hover.json"),
     "/coaxial.json": ("application/json", ROOT.parent / "examples" / "coaxial.json"),
@@ -70,7 +71,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         if self.path not in ("/solve", "/wake", "/stations", "/pyhyp", "/validate", "/polar",
                              "/geometry", "/trim", "/study", "/study-point", "/study-plan", "/measure",
-                             "/airfoil", "/katana", "/flight"):
+                             "/airfoil", "/katana", "/flight", "/optimize"):
             return self.send_error(404)
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -121,7 +122,7 @@ class Handler(BaseHTTPRequestHandler):
                                       archive=base64.b64encode(bundle(files)).decode("ascii"))
                 finally:
                     ACTIVE.release()
-            wrapped = self.path in ("/trim","/study","/study-point","/study-plan","/measure","/flight")
+            wrapped = self.path in ("/trim","/study","/study-point","/study-plan","/measure","/flight","/optimize")
             if wrapped and not isinstance(data, dict):
                 raise ValueError("Expected a case and settings")
             case = Case.parse(data.get("case") if wrapped else data)
@@ -141,6 +142,11 @@ class Handler(BaseHTTPRequestHandler):
             if not ACTIVE.acquire(blocking=False):
                 return self.event(error="A solve is in progress. Retry after it finishes.")
             try:
+                if self.path == "/optimize":
+                    from .optimize import optimize
+                    from .output import csv_text
+                    report = optimize(case, data.get("plan"), emit=self.event)
+                    return self.event(report=report, csv=csv_text(report["rows"]))
                 if self.path == "/flight":
                     from .flight import analyze
                     from .output import csv_text
