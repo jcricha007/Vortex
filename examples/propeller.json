@@ -1,0 +1,23 @@
+{
+  "schema": "vortex.case/1",
+  "name": "305 mm propeller · axial",
+  "radius_m": 0.1524,
+  "blade_count": 3,
+  "rpm": 4800,
+  "collective_deg": 0,
+  "axial_m_s": 5,
+  "density_kg_m3": 1.225,
+  "viscosity_m2_s": 0.000015,
+  "speed_of_sound_m_s": 340.8,
+  "sections": [
+    [0.18, 0.019, 29],
+    [0.32, 0.024, 24],
+    [0.55, 0.021, 17],
+    [0.78, 0.016, 12],
+    [1.00, 0.009, 9]
+  ],
+  "cells_per_radius": 16,
+  "root_cutout": 0.18,
+  "eddy_viscosity_ratio": 0.0005,
+  "max_steps": 6500
+}

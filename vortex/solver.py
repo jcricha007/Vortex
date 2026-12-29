@@ -1,0 +1,160 @@
+"""Time-march an isolated rotor toward a steady, axisymmetric wake."""
+from collections import deque
+
+import numpy as np
+
+from .disk import Disk
+from .grid import Grid
+
+
+def totals(case, loads):
+    t = float(loads["dT_N"].sum())
+    q = float(loads["dQ_Nm"].sum())
+    area = np.pi * case.radius_m**2
+    ref = case.density_kg_m3 * area * case.tip_speed**2
+    power = q * case.omega
+    ideal = (np.sqrt(0.25 * case.axial_m_s**2 + t / (2 * case.density_kg_m3 * area))
+             - 0.5 * case.axial_m_s) if t > 0 else None
+    return {
+        "thrust_N": t, "torque_Nm": q, "shaft_power_W": power,
+        "CT": t / ref, "CQ": q / (ref * case.radius_m), "CP": power / (ref * case.tip_speed),
+        "tip_mach": case.tip_mach, "disk_loading_Pa": t / area,
+        "ideal_induced_m_s": ideal,
+        "figure_of_merit": t * ideal / power if t > 0 and power > 0 and not case.axial_m_s else None,
+        "propulsive_efficiency": t * case.axial_m_s / power
+        if t > 0 and power > 0 and case.axial_m_s else None,
+    }
+
+
+def diagnostics(case, loads, summary):
+    notes = list(case.source_notes)
+    if case.root_cutout > case.sections[0][0]:
+        notes.append(f"Stations retained. Aerodynamic loading starts at r/R = {case.root:.4g}.")
+    if case.polar is None:
+        notes.append("Generic section model. No measured airfoil polar or Reynolds correction.")
+    if loads["polar_limited"].any():
+        notes.append("Lift capped or tabulated polar bounds reached. Loads are unreliable.")
+    if max(case.tip_mach, loads["mach"].max()) > 0.3:
+        notes.append("Mach exceeds 0.3. Compressibility is omitted.")
+    if loads["Re"].min() < 100000:
+        notes.append("Section Reynolds number below 100,000. Check low-Re polar data.")
+    if summary["thrust_N"] <= 0 or summary["shaft_power_W"] <= 0 or (loads["axial_m_s"] < 0).any():
+        notes.append("Nonpropulsive loading or reversed disk flow outside the intended regime.")
+    if max(summary["figure_of_merit"] or 0, summary["propulsive_efficiency"] or 0) > 1:
+        notes.append("Efficiency exceeds the ideal bound. Reject this operating point.")
+    if not summary["converged"]:
+        notes.append("Step limit reached. Inspect convergence before using this result.")
+    return notes
+
+
+class Run:
+    def __init__(self, case):
+        self.case = case
+        self.grid = g = Grid(case)
+        self.disk = d = Disk(case)
+        nr, nz = g.shape
+        self.u = np.full((nr, nz + 1), float(case.axial_m_s))
+        self.v = np.zeros((nr + 1, nz))
+        self.angular = np.zeros(g.shape)
+        self.mass = g.volume[d.active] * case.density_kg_m3
+        self.p = np.zeros(g.shape)
+        self.time = self.travel = 0.0
+        self.steps = 0
+        self.history = []
+        self.window = deque(maxlen=3)
+        self.converged = False
+
+    def sample(self):
+        i, j = self.disk.active, self.grid.plane
+        swirl = self.angular[i, j - 1:j + 1].mean(axis=1) / self.grid.r[i, 0]
+        return self.disk.loads(self.u[i, j], swirl)
+
+    def advance(self, loads):
+        g, u, v, angular = self.grid, self.u, self.v, self.angular
+        i, j = self.disk.active, g.plane
+        du, dv, dl = g.transport(u, v, angular)
+        # One axial face per annulus, two half-weighted adjacent angular cells.
+        forcing = loads["dT_N"] / self.mass
+        du[i, j - 1] += forcing
+        dl[i, j - 1:j + 1] += (0.5 * loads["dQ_Nm"] / self.mass)[:, None]
+        torque_accel = np.abs(loads["dQ_Nm"]) / (self.mass * g.r[i, 0])
+        force_scale = max(np.max(np.abs(forcing)), np.max(torque_accel))
+        scale = (np.max(np.abs(u)) + np.max(np.abs(v)) + np.max(np.abs(angular / g.r))
+                 + np.sqrt(force_scale * g.h) + 6 * g.nu / g.h)
+        dt = 0.55 * g.h / max(scale, 0.01 * self.case.tip_speed)
+        u[:, 1:-1] += dt * du
+        v[1:-1] += dt * dv
+        angular += dt * dl
+        # A zero-gradient predictor on incoming characteristics can pump energy
+        # into the domain. Limit reverse outlet flux and apply a kinetic head
+        # correction to entrainment through the cylindrical pressure boundary.
+        u[:, -1] = np.maximum(u[:, -2], 0)
+        v[-1] = v[-2] + (dt / g.h) * np.minimum(v[-2], 0)**2
+        self.p = g.project(u, v, dt) * self.case.density_kg_m3
+        peak = np.max(np.abs(u))
+        if not np.isfinite(peak) or peak > 3 * max(self.case.tip_speed, self.case.axial_m_s):
+            raise ValueError("Unstable velocity field. Check geometry, polar and operating point")
+        self.steps += 1
+        self.time += dt
+        self.travel += max(peak, 0.01 * self.case.tip_speed) * dt / self.case.radius_m
+
+    def checkpoint(self, loads):
+        t, q = float(loads["dT_N"].sum()), float(loads["dQ_Nm"].sum())
+        state = (self.u.copy(), self.v.copy(), self.angular / self.grid.r)
+        error, drift = None, None
+        if self.window:
+            last = self.window[-1][2]
+            error = max(np.max(np.abs(a - b)) for a, b in zip(state, last))
+            error = float(error / max(np.max(np.abs(self.u)), 1e-8))
+            drift = max(abs(t - a) / max(abs(t), 1e-12) for a, _, _ in self.window)
+            drift = max(drift, max(abs(q - b) / max(abs(q), 1e-12) for _, b, _ in self.window))
+        row = {"step": self.steps, "time_s": self.time, "travel_R": self.travel,
+               "thrust_N": t, "torque_Nm": q, "load_change": drift, "field_change": error}
+        self.history.append(row)
+        self.window.append((t, q, state))
+        return row
+
+    def solve(self, progress=None):
+        loads = self.sample()
+        last = self.checkpoint(loads)
+        stable = 0
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
+            while self.steps < self.case.max_steps:
+                self.advance(loads)
+                loads = self.sample()
+                if self.travel - last["travel_R"] >= 0.5:
+                    last = self.checkpoint(loads)
+                    good = (self.travel >= 10 and last["load_change"] < 0.001
+                            and last["field_change"] < 0.003)
+                    stable = stable + 1 if good else 0
+                    if stable >= 3:
+                        self.converged = True
+                        break
+                if progress and self.steps % 25 == 0:
+                    progress(self.steps, last)
+        if self.steps != last["step"]:
+            self.checkpoint(loads)
+        return self.result(loads)
+
+    def result(self, loads):
+        c, g = self.case, self.grid
+        summary = totals(c, loads)
+        div = float(np.max(np.abs(g.divergence(self.u, self.v))))
+        summary.update({
+            "converged": self.converged, "steps": self.steps, "time_s": self.time,
+            "max_divergence_s_inv": div, "grid_cells": int(np.prod(g.shape)),
+            "effective_viscosity_m2_s": g.nu,
+            "active_root_fraction": c.root,
+            "load_change": self.history[-1]["load_change"],
+            "field_change": self.history[-1]["field_change"],
+        })
+        return {
+            "case": c.data(), "summary": summary, "warnings": diagnostics(c, loads, summary),
+            "history": self.history, "rings": {k: v.tolist() for k, v in loads.items()},
+            "field": {
+                "r_m": g.r[:, 0].tolist(), "z_m": g.z.tolist(),
+                "axial_m_s": (0.5 * (self.u[:, :-1] + self.u[:, 1:])).tolist(),
+                "radial_m_s": (0.5 * (self.v[:-1] + self.v[1:])).tolist(),
+                "swirl_m_s": (self.angular / g.r).tolist(), "pressure_Pa": self.p.tolist(),
+            },
+        }
