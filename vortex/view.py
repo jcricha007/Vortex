@@ -365,24 +365,30 @@ class ResponseView(View):
 
     def __init__(self,volume,scale=1.,field=None,offscreen=False):
         self.mesh = mesh = volume.mesh
-        self.field = field or "magnitude_mm"
         data = mesh.GetPointData()
-        displacement = data.GetArray("aero_increment_m")
+        combined = data.HasArray("linear_displacement_m")
+        vector = "linear_displacement_m" if combined else "aero_increment_m"
+        if combined:
+            self.channels = {"linear_magnitude_mm":"Linear displacement",
+                             "force_magnitude_N":"Applied nodal force","reaction_magnitude_N":"Root reaction per node"}
+        self.field = field or next(iter(self.channels))
+        displacement = data.GetArray(vector)
         if (displacement is None or displacement.GetNumberOfComponents()!=3
                 or any(key not in volume.fields for key in self.channels) or self.field not in self.channels):
-            raise ValueError("Use a Vortex solid response with magnitude_mm, axial_mm, tangent_mm or radial_mm")
+            raise ValueError("Use a Vortex solid response with one of " + ", ".join(self.channels))
         if not 0 <= scale <= 100:
             raise ValueError("Choose a deformation display factor in 0-100")
         self.scale = scale
         rpm = []
-        for name in ("aero_rpm","preload_rpm"):
+        names = ("rpm","blade","review_large_motion") if combined else ("aero_rpm","preload_rpm")
+        for name in names:
             values = mesh.GetFieldData().GetArray(name)
             if values is None or values.GetNumberOfTuples()!=1 or not np.isfinite(values.GetTuple1(0)):
-                raise ValueError("Missing solid speed metadata")
+                raise ValueError("Missing solid response metadata")
             rpm.append(values.GetTuple1(0))
         from vtk.util.numpy_support import vtk_to_numpy
         if not all(np.isfinite(vtk_to_numpy(data.GetArray(key))).all()
-                   for key in [*self.channels,"aero_increment_m"]):
+                   for key in [*self.channels,vector]):
             raise ValueError("Nonfinite response field")
         self.ren = vtk.vtkRenderer()
         self.ren.SetBackground(.037,.070,.118)
@@ -392,10 +398,17 @@ class ResponseView(View):
         self.win.SetOffScreenRendering(offscreen)
         self.win.AddRenderer(self.ren)
         self.label(.04,.924,"V O R T E X    /    BLADE RESPONSE",21,(.38,.91,.82),True)
-        self.label(.04,.882,f"Aerodynamic loads   {rpm[0]:g} rpm     /     Centrifugal preload   {rpm[1]:g} rpm",17)
+        if combined:
+            note = "Large motion   /   Nonlinear analysis needed" if rpm[2] else "Linear screening only"
+            self.label(.04,.882,f"Combined loads   {rpm[0]:g} rpm     /     Blade {rpm[1]:g}     /     {note}",
+                       17,(1.,.71,.38) if rpm[2] else (.86,.92,1.))
+            footer = "KATANA axes    /    Fixed root    /    No stress stiffening    /    Illustrative material"
+        else:
+            self.label(.04,.882,f"Aerodynamic loads   {rpm[0]:g} rpm     /     Centrifugal preload   {rpm[1]:g} rpm",17)
+            footer = "KATANA frame    /    +Y radial, -Z axial, -X tangential    /    Static increment from aerodynamic loads"
         self.caption = self.label(.04,.84,"",16,(.66,.78,.9))
         self.label(.04,.064,"1   True scale      2   5x      3   10x      4   20x      /      F   Field      B   Reference      M   Mesh      R   Reset",15)
-        self.label(.04,.03,"KATANA frame    /    +Y radial, -Z axial, -X tangential    /    Static increment from aerodynamic loads",14,(.62,.74,.86))
+        self.label(.04,.03,footer,14,(.62,.74,.86))
         surface_filter = vtk.vtkDataSetSurfaceFilter()
         surface_filter.SetInputData(mesh)
         surface_filter.SetNonlinearSubdivisionLevel(1)
@@ -406,7 +419,7 @@ class ResponseView(View):
         self.reference.GetProperty().SetRepresentationToWireframe()
         self.warp = vtk.vtkWarpVector()
         self.warp.SetInputData(self.skin)
-        self.warp.SetInputArrayToProcess(0,0,0,vtk.vtkDataObject.FIELD_ASSOCIATION_POINTS,"aero_increment_m")
+        self.warp.SetInputArrayToProcess(0,0,0,vtk.vtkDataObject.FIELD_ASSOCIATION_POINTS,vector)
         self.normals = vtk.vtkPolyDataNormals()
         self.normals.SetInputConnection(self.warp.GetOutputPort())
         self.normals.SetFeatureAngle(65)
@@ -451,7 +464,9 @@ class ResponseView(View):
         self.lut = colors(low,high) if high>low else colors(low-1,high+1)
         self.paint(self.response)
         self.bar.SetLookupTable(self.lut)
-        self.caption.SetInput(f"{self.channels[self.field]}   {low:.4g} to {high:.4g} mm     /     Shape scale   {self.scale:g}x     /     Colors at true scale")
+        unit = "N" if self.field.endswith("_N") else "mm"
+        self.bar.SetTitle(unit)
+        self.caption.SetInput(f"{self.channels[self.field]}   {low:.4g} to {high:.4g} {unit}     /     Shape scale   {self.scale:g}x     /     Colors at true scale")
         self.ren.ResetCameraClippingRange()
 
     def key(self,key):
