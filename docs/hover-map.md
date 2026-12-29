@@ -1,0 +1,55 @@
+# Isolated hover maps
+
+Choose **Results → Isolated hover map → Load map.json**. Each column
+is a shaft speed and each row a collective angle. Select thrust, shaft
+power, signed torque, thrust per kW or the lowest or highest local Re.
+Each map scales its own color range. Use the numbers to compare maps.
+Choose a cell to see the point folder, pose identity and any reason for
+withholding the comparison. A review cell remains available for diagnosis.
+
+The [study archive](../validation/README.md) contains numerical maps.
+Complete local study folders also include case.json, blade loads,
+convergence histories, field.vtk and direct profile checks per point.
+Reopen a point's case in Vortex and run the solver to inspect its field.
+The saved section grid is self-contained. The original map retains the
+direct section check, which requires the source geometry and NeuralFoil
+to repeat. Preserve the map status when reviewing an individual run.
+
+## Rebuild a map
+
+Start from the [verified handoff](katana.md#check-an-entire-handoff-zip).
+Generate a separate KATANA CAD export for every pitch. Speeds at a fixed
+pitch reuse the same pose. Use NeuralFoil 0.4.9 for these offline runs.
+
+```sh
+python -m vortex.katana imported/DF-01-Straight/source.katana --katana-root ../Katana --collective 4 --cad --out straight-4
+python -m vortex.katana imported/DF-01-Straight/source.katana --katana-root ../Katana --collective 6 --cad --out straight-6
+python -m vortex.katana imported/DF-01-Straight/source.katana --katana-root ../Katana --collective 8 --cad --out straight-8
+python -m vortex.hover_map straight-4 straight-6 straight-8 --rpm 400 500 600 --re 3000 400000 --jobs 3 --out straight
+```
+
+The map requires matching unposed geometry, projected stations, section
+digests, blade count, rotation and fluid properties. Duplicate speeds,
+reused poses, repeated pitch or nonzero axial flow stop the study before
+the first solve. Vortex numbers folders in ascending pitch order, then
+ascending rpm. The map is written after all solves finish. A failed
+batch can leave diagnostic point folders. Use a fresh output path.
+
+| DF-01 cases | Speeds, rpm | Collective | Computed Re grid |
+| --- | --- | --- | --- |
+| Straight and swept mains | 400, 500, 600 | +4°, +6°, +8° | 3,000–400,000 |
+| Two- and three-blade tails | 2,400, 3,000, 3,600 | +6°, +9°, +12° | 2,500–90,000 |
+
+All four example maps use zero axial speed, +1 rotation, density
+1.225 kg/m³, 24 cells per radius and four subdivisions of the blade
+intervals beyond 90% span. Each solution begins from uniform flow.
+The computed table uses medium checked against small, Ncrit 9 and
+Mach zero. A direct evaluation at every final strip can disqualify
+a point even when the interpolated table passes. See the
+[low-Re comparison](reynolds.md#low-reynolds-model-comparison).
+
+The original screening matrix retained all 18 main points and 14 of
+18 tail points. Both tails at +12° and 2,400 or 3,000 rpm had low
+confidence near the tip. Do not interpolate across withheld points.
+The operating settings are illustrative. Compare power at matched
+thrust and check the actual mechanical limits independently.

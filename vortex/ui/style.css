@@ -149,6 +149,14 @@ h1 { font-size:clamp(21px,2vw,30px); font-weight:540; letter-spacing:-.5px; marg
 #resultsDesk p { font-size:13px; line-height:1.5; color:var(--dim) }
 #resultsDesk .studyScroll { margin:15px 0; overflow:auto }
 #resultsDesk table { width:100% }
+#hoverMapBody button { width:100%; min-width:70px; font-variant-numeric:tabular-nums; color:var(--text);
+  background:color-mix(in srgb,#169b87 var(--tint,8%),var(--base)); border:1px solid transparent }
+#hoverMapBody button:hover,#hoverMapBody button:focus-visible { border-color:currentColor }
+#hoverMapBody .level1 { --tint:17% }
+#hoverMapBody .level2 { --tint:25% }
+#hoverMapBody .level3 { --tint:33% }
+#hoverMapBody .level4 { --tint:42% }
+#hoverMapBody .excluded { color:var(--warm); background:var(--base); border:1px dashed currentColor }
 #reviewRows td:first-child { font-weight:bold; border-left:5px solid #28af9c }
 #reviewRows tr:nth-child(2) td:first-child { border-left-color:#df9848 }
 #reviewRows tr:nth-child(3) td:first-child { border-left-color:#699fec }
