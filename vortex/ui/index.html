@@ -20,6 +20,7 @@
       VORTEX <span>Rotor CFD</span>
     </div>
     <div class="actions">
+      <button id="workflowOpen" aria-haspopup="dialog">Workflow</button>
       <button id="open">Open case</button><input type="file" accept=".json" id="caseFile" hidden>
       <button id="save">Save case</button>
       <button id="studies">Study</button>
@@ -27,6 +28,52 @@
       <button id="theme" title="Switch theme" aria-label="Switch theme">◐</button>
     </div>
   </header>
+  <dialog id="workflow" aria-labelledby="flowTitle">
+    <div class="row"><h2 id="flowTitle">Rotor analysis workflow</h2>
+      <button type="button" id="workflowClose" autofocus>Close</button>
+    </div>
+    <p id="flowCase"></p>
+    <div class="flowSteps">
+      <article>
+        <strong>01 &nbsp; Geometry</strong>
+        <h3>KATANA or stations</h3>
+        <p id="flowGeometry"></p>
+        <button class="link" id="goGeometry">Inspect rotor inputs →</button>
+      </article>
+      <article>
+        <strong>02 &nbsp; Section data</strong>
+        <h3>Lift and drag</h3>
+        <p id="flowPolar"></p>
+        <button class="link" id="goPolar">Section settings →</button>
+      </article>
+      <article>
+        <strong>03 &nbsp; Vortex</strong>
+        <h3>Screen operating points</h3>
+        <p id="flowSolve"></p>
+        <button class="link" id="goSchedule">Controls and designs →</button>
+      </article>
+    </div>
+    <div class="flowSplit"><span>Check the selected geometry and operating point</span></div>
+    <div class="flowBranches">
+      <article>
+        <strong>Structural check · CLI</strong>
+        <h3>ANVIL</h3>
+        <p>Combine a converged Vortex strip-load export with the matching KATANA STEP and a fresh solid mesh. Check force and moment balance, grip loads and deformation.</p>
+        <p>Inspect blade response in the VTK viewer. The solid mesh stays separate from the fluid mesh.</p>
+      </article>
+      <article class="flowExternal">
+        <strong>Blade CFD · experimental</strong>
+        <h3>OpenFOAM</h3>
+        <p id="flowMRF"></p>
+        <p>Use the external steady rotating-frame solver for pressure and shear on the blades. Verify mesh, wall resolution and load convergence before comparison.</p>
+        <p>Native rotor validation pending. No solver starts here.</p>
+      </article>
+    </div>
+    <div class="flowEnd"><h3>Compare results with measurements</h3>
+      <p>The workbench 3D wake displays reconstructed mean flow and modeled tip paths. Blade-resolved fields open separately in the VTK viewer.</p>
+      <button class="link" id="goMeasurements">Measurement settings →</button>
+    </div>
+  </dialog>
   <div class="workspace">
     <aside>
       <form id="form">

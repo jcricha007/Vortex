@@ -32,6 +32,11 @@ class Element {
   getContext(){return canvas;}
   getBoundingClientRect(){return {width:810,height:460};}
   addEventListener(){}
+  showModal(){this.open=true;}
+  close(){this.open=false;}
+  scrollIntoView(){}
+  focus(){this.focused=true;}
+  querySelector(){return null;}
   setAttribute(){}
   append(...children){this.children.push(...children);}
   add(opt){if(!this.children.length)this.value=opt.value;this.append(opt);}
@@ -69,6 +74,13 @@ async function ready(){
 }
 await ready();
 assert.equal(ids.status.textContent,"Converged",ids.message.textContent);
+ids.workflowOpen.onclick();
+assert.equal(ids.workflow.open,true);
+assert.match(ids.flowSolve.textContent,/converged/);
+assert.match(ids.flowMRF.textContent,/independent 3D fluid mesh/);
+ids.goSchedule.onclick();
+assert.equal(ids.workflow.open,false);
+assert.equal(ids.scheduleSetup.focused,true);
 assert.equal(ids.wakeLoads.hidden,false);
 assert.equal(ids.coveragePanel.hidden,false);
 assert.match(ids.coverageNotes.textContent,/Suggested Re levels/);
@@ -205,6 +217,10 @@ assert.equal(ids.zeroLift.disabled,true);
 ids.clearGrid.onclick();
 ids.example.value="coaxial";
 await ids.example.onchange({target:ids.example});
+ids.workflowOpen.onclick();
+assert.match(ids.flowMRF.textContent,/isolated rotor/);
+ids.goSchedule.onclick();
+assert.equal(ids.studySetup.focused,true);
 await ids.inspect.onclick();
 assert.equal(ids.inspection.hidden,false,ids.message.textContent);
 assert.equal(ids.fieldTools.hidden,true);

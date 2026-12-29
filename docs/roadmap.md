@@ -46,19 +46,28 @@ Version 0.5.8 adds [offset hinges and per-point measurements](flight.md#offset-h
 [speed and pitch scheduling](optimization.md#schedule-rpm-and-collective)
 and [structurally constrained design studies](optimization.md#compare-blade-designs).
 
+Version 0.5.9 adds [higher harmonic motion and dynamic inflow](flight.md#higher-harmonics-and-time-response),
+[computed station polars](sections.md#compute-katana-station-polars),
+[layered beams and distributed support](beam.md#composite-section-and-distributed-grip),
+[actuator replay](optimization.md#replay-actuator-response) and
+[static twist feedback](optimization.md#static-aeroelastic-trim).
+The [workflow map](workflow.md) separates the workbench, external checks and
+future connections.
+
 ## Next engineering checks
 
 1. Compare independent ROBIN motion and inflow records with the new fit.
    [Check omitted samples](flight.md#check-the-measured-trace-before-fitting)
-   before extending motion beyond the first harmonic.
+   and compare the higher modes with measured blade motion.
    The 50.8 mm offset alone leaves the CT/σ bias near +0.0415. Measure blade
    mass moments and check pitch and lift references before revising the model.
 2. Match a particular APC blade revision to its own tunnel measurements.
    The 2026 PE0 and historical geometries differ in both pitch and section data.
-3. Obtain low-Reynolds polars on the actual KATANA profiles, starting at 47%
-   and 81% span. Check sensitivity to surface finish and turbulence.
-4. Check predicted grip rotation and blade bending against measured loads,
-   coupon constants and deflections. Test sensitivity to support footprint.
+3. Measure the actual KATANA profiles at 47% and 81% span. Investigate
+   predicted tip reversal and mesh sensitivity before accepting FPV results.
+4. Check blade torsional rigidity, grip rotation and bending against
+   measured loads, coupon constants and deflections. Compare the layered
+   beam with independent three-dimensional composite analysis.
 5. Compare schedules against measured power, transient torque and actuator
    rate limits. [Regenerate candidate poses](katana.md#rebuild-a-scheduled-blade),
    then verify unsampled conditions and refined solids.
@@ -80,7 +89,7 @@ code. They do not certify the analysis methods.
 
 Use the tip-filament model for exploratory phase and vortex studies. Keep the
 forward-flight cyclic model separate from the wake until an isolated rotor has
-independent validation. Coupled aeroelastic response and acoustics remain open.
+independent validation. Dynamic aeroelastic response and acoustics remain open.
 
 ## Open-source projects reviewed
 
