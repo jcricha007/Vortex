@@ -103,3 +103,34 @@ clearance without simulating slip, impacts, bolt preload, local pressure
 or fretting. Pitch reaching the service stop prevents release of a result.
 The grip stiffness inputs describe a sensitivity case. No attachment
 allowables are implied.
+
+## Check structural refinement and measurements
+
+```sh
+python -m vortex.rotating_study straight/point-004 straight-6 examples/rotating-laminate.json --grip examples/rotating-grip.json --katana-root ../Katana --levels 32 64 128 256 --out refinement
+python -m tools.rotating_reference --out ecn.json
+```
+
+Refinement keeps the aerodynamic grid, material breaks and CAD sections
+fixed. Each comparison evaluates the coarse prediction at all fine
+stations. The last two refinements must each change displacement by at
+most 0.5% of the finer peak, radial pull by 0.1%, and both projected
+pitch and support joint angles by 0.01°. These numerical reporting
+thresholds are independent of the 5% linear motion flag.
+
+Use a copy of `template.csv` for actual blade 1 measurements from the
+same pose and operating condition. Add signed readings relative to the
+unloaded state, an absolute nonnegative uncertainty band and a specimen
+or test identifier. Positions are shaft radii in metres. Use mm in
+the axial and tangent channels and degrees of pitch change in the pitch
+channel. Repeat the command with `--readings samples.csv` and a new output
+folder. Without data the result explicitly remains unmeasured.
+
+The separate [ECN check](https://publications.tno.nl/publication/34628012/vs1e80/c00055.pdf#page=70)
+reuses the [two-zone stiffness fit](beam.md#published-checks) on blade 66
+before fatigue. The finite-rotation model uses the same pull forces at
+zero rpm and compares both gauges against blade 67 before fatigue. The
+128-division tip predictions are 503.04 mm flap and 93.99 mm edge for
+measurements of 502 and 102 mm respectively. This checks static bending
+transfer between related specimens. It cannot validate the DF-01
+attachment, layup, centrifugal loading or operating conditions.
