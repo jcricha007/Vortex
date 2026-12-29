@@ -1,0 +1,73 @@
+{
+  "label": "Illustrative balanced skin and lightweight core, screening only",
+  "core": {
+    "E_pa": 120000000,
+    "G_pa": 46000000,
+    "density_kg_m3": 110
+  },
+  "materials": {
+    "UD": {
+      "E1_pa": 135000000000,
+      "E2_pa": 9000000000,
+      "G12_pa": 5000000000,
+      "nu12": 0.3,
+      "density_kg_m3": 1580
+    }
+  },
+  "zones": [
+    {
+      "end": 0.2,
+      "bands": [
+        {
+          "inner_scale": 0.54,
+          "plies": [
+            {"material": "UD", "angle_deg": 0, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": 45, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": -45, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": 90, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": 0, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": 0, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": 90, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": -45, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": 45, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": 0, "thickness_m": 0.000125}
+          ]
+        }
+      ]
+    },
+    {
+      "end": 0.72,
+      "bands": [
+        {
+          "inner_scale": 0.67,
+          "plies": [
+            {"material": "UD", "angle_deg": 0, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": 45, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": -45, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": 0, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": 0, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": -45, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": 45, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": 0, "thickness_m": 0.000125}
+          ]
+        }
+      ]
+    },
+    {
+      "end": 1,
+      "bands": [
+        {
+          "inner_scale": 0.78,
+          "plies": [
+            {"material": "UD", "angle_deg": 45, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": -45, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": 0, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": 0, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": -45, "thickness_m": 0.000125},
+            {"material": "UD", "angle_deg": 45, "thickness_m": 0.000125}
+          ]
+        }
+      ]
+    }
+  ]
+}

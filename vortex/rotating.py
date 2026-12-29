@@ -9,7 +9,7 @@ import numpy as np
 
 from .anvil import read_run, verify_export
 from .beam import properties
-from .case import number
+from .laminate import zones
 from .map_source import eligible
 from .output import csv_text
 from .spin import Blade
@@ -54,14 +54,13 @@ def interpolate(x,y,r):
 def discretize(ref,material,divisions):
     if type(divisions)!=int or not 4<=divisions<=400:
         raise ValueError("Choose 4 to 400 radial divisions")
-    if not isinstance(material,dict) or set(material)!={"E_pa","G_pa","density_kg_m3"}:
-        raise ValueError("Supply E_pa, G_pa and density_kg_m3")
-    E,G,rho = (number(material[k],k) for k in ("E_pa","G_pa","density_kg_m3"))
-    if min(E,G,rho)<=0:
-        raise ValueError("Material properties must be positive")
+    layers = zones(material)
     span = ref["span"]
-    extra = [x for x in np.linspace(span[0],span[-1],divisions+1) if min(abs(span-x))>1.e-8*span[-1]]
-    x = np.sort(np.r_[span,extra])
+    ends = np.array([span[0]+z["end"]*(span[-1]-span[0]) for z in layers])
+    anchors = np.unique(np.r_[span,ends[:-1]])
+    anchors = anchors[np.r_[True,np.diff(anchors)>1.e-11]]
+    extra = [x for x in np.linspace(span[0],span[-1],divisions+1) if min(abs(anchors-x))>1.e-8*span[-1]]
+    x = np.sort(np.r_[anchors,extra])
     rings = interpolate(span,ref["profiles"],x)
     chord = np.column_stack((np.zeros(len(x)),interpolate(span,ref["chord"],x)))
     pressure = np.column_stack((x,interpolate(span,ref["quarter"],x)))
@@ -72,6 +71,8 @@ def discretize(ref,material,divisions):
     # Integration of nodal mass and inverse section rigidity on the same radial intervals.
     u,w = np.polynomial.legendre.leggauss(4)
     for i,h in enumerate(np.diff(x)):
+        layer = layers[np.searchsorted(ends,x[i]+h*.5)]
+        E,G = layer["E_bending_pa"],layer["G_torsion_pa"]
         compliance = np.zeros((3,3))
         for a,weight in zip((1+u)*.5,w*h*.5):
             area,_,I = properties((1-a)*rings[i]+a*rings[i+1])
@@ -81,8 +82,8 @@ def discretize(ref,material,divisions):
             stiffness[1:,1:] = E*np.array([[I[1,1],-I[1,0]],[-I[0,1],I[0,0]]])
             compliance += weight*np.linalg.inv(stiffness)
             for k,t in ((i,1-a),(i+1,a)):
-                mass[k] += t*weight*rho*area
-                second[k] += t*weight*rho*I
+                mass[k] += t*weight*layer["density_kg_m3"]*area
+                second[k] += t*weight*layer["inertia_density_kg_m3"]*I
         joints.append(np.linalg.inv(compliance))
     pivot = (center[1:]+center[:-1])*.5
     return Blade(center,pressure,mass,second,np.array(joints),pivot),chord
@@ -131,7 +132,8 @@ def analyze(ref,material,divisions=48,steps=4):
     blade,chord = discretize(ref,material,divisions)
     loads = project(blade,ref["radii"],ref["forces"])
     data = dict(schema="vortex.rotating/1",inputs_sha256=ref["inputs_sha256"],pose=ref["pose"],
-                label=c.name,material=material,divisions=divisions,rotation=c.rotation,collective_deg=c.collective_deg,
+                label=c.name,material=material,zones=zones(material),divisions=divisions,
+                rotation=c.rotation,collective_deg=c.collective_deg,
                 warnings=ref["warnings"],scope="One representative blade. Finite rotations and fixed strip loads. "
                 "Inextensible radial beam with equivalent elliptical torsion. No stress or strength rating.")
     for name,omega in (("stationary",0.),("rotating",c.omega)):
