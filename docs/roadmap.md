@@ -74,15 +74,26 @@ and [independent coaxial starts](coaxial.md#diagnose-slow-convergence).
 The 40 cells/R pair and its isolates passed both starts. The 10 cells/R
 control exceeded the illustrative 0.3% limit, so its ratios remain withheld.
 
+Version 0.5.13 adds [matched operating maps](hover-map.md), finer tip
+integration, low-Re sensitivity tests and full-rotor ANVIL load checks.
+The [study archive](../validation/README.md) retains 25 of 36 illustrative
+points in the original matrix. A separate extension of the incidence
+table covers the three-blade tail at 2,400 rpm and +6°. All nine blade
+meshes balance static aerodynamic loads. The study assumes ideal root
+clamps and demonstration material properties.
+
 ## Next engineering checks
 
-1. Obtain DF-01 tail section measurements below Re 66,000 and confirm
-   operating controls. Check main tip loading with finer radial sampling
-   and compare shaft torque and thrust against independent stand data.
-2. Separate stage error from convergence on the 80 mm coaxial case.
-   Repeat the aligned 19 and 38 cells/R sequence with a finer aligned grid.
-   Vary disk placement, diffusion and cutout independently. The upper
-   and lower stage errors have opposite signs even with aligned faces.
+1. Measure the two common outer DF-01 tail sections. Start with the
+   [110 conditions](hover-map.md#request-tip-measurements) targeting +12°.
+   Confirm RPM, collective, rotation and axial flow, then measure thrust
+   and shaft torque. Check near-root flow on the mains against the actual
+   hub and cutout before accepting the four withheld +8° points.
+2. Obtain the coaxial test's root geometry, section behavior and stage
+   inflow or wake profiles. The 19, 38 and 57 cells/R nominal cases pass
+   the two-start check at 40 radii. The upper and lower stage errors still
+   have opposite signs. Keep the default model until an independent case
+   can discriminate between section, mixing and root effects.
 3. Compare independent ROBIN motion and inflow records with the new fit.
    [Check omitted samples](flight.md#check-the-measured-trace-before-fitting)
    and compare the higher modes with measured blade motion.

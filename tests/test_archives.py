@@ -6,11 +6,37 @@ import zipfile
 
 from tools.check_studies import FOLDER,LATEST,PERFORMANCE,check_shaft,recompute,validate,verify
 from tools.check_refinement import ARCHIVE,check_interaction,check_rotors,check_parity
+from tools.check_envelope import ARCHIVE as ENVELOPE,check_stages,check_transfer,check_flags
 
 
 class ArchiveTests(unittest.TestCase):
     def test_inventory_and_results(self):
         validate()
+
+    def test_reject_scoring_unmatched_stages(self):
+        with zipfile.ZipFile(FOLDER/ENVELOPE) as z:
+            trials=json.loads(z.read("01-coaxial/trials.json"))
+        next(t["row"] for t in trials if t["row"]["variant"]=="root0.18")["upper_bias_pct"]=0.
+        with self.assertRaisesRegex(ValueError,"withheld"):
+            check_stages(trials)
+
+    def test_reject_changed_assembled_torque(self):
+        with zipfile.ZipFile(FOLDER/ENVELOPE) as z:
+            doc=json.loads(z.read("05-transfer/Swept/rotor.json"))
+            base=json.loads(z.read("04-maps/trials.json"))["Swept"][0]
+            review=json.loads(z.read("04-maps/Swept/map.json"))
+        doc["balance"]["expected"][-1]*=-1
+        with self.assertRaisesRegex(ValueError,"Rotor balance"):
+            check_transfer(doc,base,review)
+
+    def test_reject_missed_tip_query(self):
+        with zipfile.ZipFile(FOLDER/ENVELOPE) as z:
+            frames=json.loads(z.read("04-maps/trials.json"))["Tail-2B"]
+            req=json.loads(z.read("04-maps/Tail-2B/targets.json"))
+            flags=list(csv.DictReader(io.StringIO(z.read("04-maps/Tail-2B/flags.csv").decode())))
+        req["requested_Re"]=[50000]
+        with self.assertRaisesRegex(ValueError,"misses"):
+            check_flags(flags,req,frames)
 
     def test_withhold_start_sensitive_ratios(self):
         with zipfile.ZipFile(FOLDER/ARCHIVE) as z:
