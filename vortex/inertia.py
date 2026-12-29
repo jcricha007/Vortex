@@ -23,7 +23,7 @@ def _vector(raw, label):
 
 
 def body_loads(mesh, density, omega, origin, *, angular_accel=0., gravity=(0., 0., 0.),
-               acceleration=(0., 0., 0.)):
+               acceleration=(0., 0., 0.), element_density=None):
     """Positive angular acceleration is spin-up in the specified rotor direction."""
     from anvil.solids import shape
 
@@ -36,6 +36,11 @@ def body_loads(mesh, density, omega, origin, *, angular_accel=0., gravity=(0., 0
     xyz = np.asarray(mesh.nodes, float)
     origin = np.asarray(origin, float)
     tet = np.asarray(mesh.tetrahedra)
+    if element_density is not None:
+        element_density = np.asarray(element_density,float)
+        if (element_density.shape!=(len(tet),) or not np.isfinite(element_density).all()
+                or np.any(element_density<=0)):
+            raise ValueError("Supply one positive density per tetrahedron")
     n, grad, weight = _rule(shape)
     # Signed consistent weights at quadratic nodes can be negative. Integrate at
     # physical quadrature points first, then project to the element shape functions.
@@ -52,7 +57,8 @@ def body_loads(mesh, density, omega, origin, *, angular_accel=0., gravity=(0., 0
         det = np.linalg.det(jac)
         if not np.all(np.isfinite(det) & (det > 0)):
             raise ValueError("Invalid quadratic element Jacobian during mass integration")
-        dm = density * (det * weight)
+        rho = density if element_density is None else element_density[start:start+len(ids),None]
+        dm = rho * (det * weight)
         r = n @ coords
         mr = dm[:, :, None] * r
         mass += dm.sum()
@@ -75,7 +81,7 @@ def body_loads(mesh, density, omega, origin, *, angular_accel=0., gravity=(0., 0
         components[name] = dict(force_N=forces.sum(axis=0).tolist(),
                                 moment_Nm=np.cross(xyz, forces).sum(axis=0).tolist())
     check = balance(xyz, combined, xyz, combined, expected=np.r_[total_force, total_moment])
-    return combined, dict(density_kg_m3=density, mass_kg=float(mass), centroid_m=(origin+first/mass).tolist(),
+    return combined, dict(density_kg_m3=density if element_density is None else None, mass_kg=float(mass), centroid_m=(origin+first/mass).tolist(),
                           polar_inertia_kg_m2=float(polar_inertia), shaft_origin_m=origin.tolist(),
                           omega_rad_s=omega, angular_accel_z_rad_s2=float(alpha),
                           gravity_m_s2=gravity.tolist(), hub_acceleration_m_s2=acceleration.tolist(),
