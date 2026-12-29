@@ -313,6 +313,20 @@
                   <label>Edge · N m/rad<input id="schEdge" type="number" min="0" step="any"></label>
                 </div>
               </div>
+              <label class="wide"><input id="driveCheck" type="checkbox"> Replay actuator response</label>
+              <div id="driveInputs" hidden>
+                <p>Uniform axial inflow. Initial equilibrium at the first command. Replace the example drive settings.</p>
+                <div class="pair">
+                  <label>Inertia · kg m²<input id="driveI" type="number" value="0.0001" step="any"></label>
+                  <label>Time step · s<input id="driveDt" type="number" value="0.002" step="any"></label>
+                  <label>Drive · N m<input id="driveQ" type="number" value="0.1" step="any"></label>
+                  <label>Brake · N m<input id="driveBrake" type="number" value="0.04" step="any"></label>
+                  <label>RPM rate · rpm/s<input id="driveRPM" type="number" value="2200" step="any"></label>
+                  <label>Pitch rate · °/s<input id="drivePitch" type="number" value="15" step="any"></label>
+                  <label>RPM lag · s<input id="driveLag" type="number" value="0.09" step="any"></label>
+                  <label>Pitch lag · s<input id="drivePitchLag" type="number" value="0.06" step="any"></label>
+                </div>
+              </div>
               <button type="button" class="wide" id="scheduleRun">Find control schedule</button>
             </details>
             <details id="studySetup">
@@ -407,6 +421,8 @@
           <button id="scheduleJSON" disabled>Save report</button><button class="link" id="scheduleClose">Close</button>
         </div>
         <div class="foot" id="scheduleStatus" role="status"></div>
+        <div class="foot" id="driveStatus" hidden></div>
+        <button id="driveCSV" hidden>Response CSV</button>
         <div id="schDesignTable" class="studyScroll" hidden><table><thead><tr>
           <th>Design</th><th>Root ×</th><th>Tip ×</th><th>Twist Δ°</th><th>Blade g</th>
           <th>Max mm</th><th>Max MPa</th><th>Upper Wh</th><th>Selection</th>

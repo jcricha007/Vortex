@@ -99,6 +99,40 @@ trials.csv for each rejection, schedule.json for both passes and controls.csv
 for the accepted settings. In the workbench, **Load** restores a single
 selected condition for a new solve.
 
+## Replay actuator response
+
+Enable **Replay actuator response** in the workbench or give the CLI a
+selected rigid schedule or design and a drive file. The check is separate
+from the steady ranking. An infeasible drive can miss a selected command.
+
+```sh
+python -m vortex.transient results/schedule/schedule.json examples/drive.json --out results/response
+```
+
+The initial state is equilibrium at the first command. Axial speed and
+density change immediately at segment boundaries. Shaft speed, collective
+and [uniform induction](flight.md#higher-harmonics-and-time-response) remain
+continuous. The trace records both sides of each boundary. The commanded RPM
+and pitch follow first-order lags capped by rate limits. Signed drive torque
+is limited by positive drive and brake capacities. If saturated, the actual
+speed follows rotor inertia and aerodynamic torque. The RPM rate setting
+limits the command, so external deceleration may still be faster.
+
+At each step Vortex balances drive work against aerodynamic work plus change
+in rotational kinetic energy. The air loads use midpoint commands and a
+four-stage inflow update. Fully settled holds are integrated directly.
+Positive thrust deficits use linear interpolation between outputs.
+Inspect trace.csv and segments.csv for lag, saturation and missed thrust.
+Reduce the step to check sensitivity. Replay uses uniform inflow, so even
+steady thrust can differ from the axisymmetric calculation. Never add
+these energies together or treat shaft work as battery consumption.
+
+With the example propeller, schedule and illustrative drive, peak demand
+caused about 0.057 s of torque saturation. At 1 ms the minimum thrust was
+3.709 N versus 3.8 N requested. Halving the step left minimum thrust and
+2.085 Wh shaft work unchanged at the reported precision. The short deficit
+integral changed by about 5%. Use finer sampling for that quantity.
+
 ## Compare blade designs
 
 Enable **Compare blade designs** within the schedule panel. Each line

@@ -48,11 +48,24 @@ export function setupSchedule(api){
   const panel=$("schedulePanel"),status=$("scheduleStatus"),rows=$("scheduleRows");
   $("scheduleClose").onclick=$("scheduleSetup").oninput=()=>{panel.hidden=true;};
   $("schDesign").onchange=()=>{$("schDesignInputs").hidden=!$("schDesign").checked;};
+  $("driveCheck").onchange=()=>{$("driveInputs").hidden=!$("driveCheck").checked;};
   function save(id,name,data,type="text/csv"){
     $(id).disabled=!data;
     $(id).onclick=()=>api.download(name,new Blob([data],{type}));
   }
-  function render({report,controls,csv,design_csv}){
+  function render({report,controls,csv,design_csv,transient,drive_csv,transient_error}){
+    if(transient||transient_error){
+      $("driveStatus").hidden=false;
+      $("driveStatus").textContent=transient_error?"Response unavailable · "+transient_error:
+        "Uniform inflow replay · "+fmt(transient.drive_Wh)+" Wh drive · "+fmt(transient.saturated_s)+
+        " s torque limited · "+fmt(transient.deficit_Ns)+" N s thrust deficit · "+
+        fmt(Math.min(...transient.segments.map(s=>s.min_thrust_N)))+" N minimum · "+transient.warnings.join(" ");
+      if(drive_csv){
+        $("driveCSV").hidden=false;
+        save("driveCSV","response.csv",drive_csv);
+        report.transient=transient;
+      }
+    }
     const schedule=design_csv?(report.best?report.studies[report.best-1]:null):report;
     const selected=schedule?.selected||[];
     if(design_csv){
@@ -98,6 +111,7 @@ export function setupSchedule(api){
     if(api.active()) return;
     api.start();
     panel.hidden=false;rows.replaceChildren();
+    $("driveStatus").hidden=$("driveCSV").hidden=true;
     $("schDesignRows").replaceChildren();
     $("schDesignCSV").hidden=$("schDesignTable").hidden=true;
     for(const id of ["scheduleCSV","scheduleTrials","scheduleJSON"]) $(id).disabled=true;
@@ -106,6 +120,10 @@ export function setupSchedule(api){
       const plan=settings();
       status.textContent="Checking control ranges…";
       const request={case:api.readCase(),plan};
+      if($("driveCheck").checked) request.drive={inertia_kg_m2:$("driveI").valueAsNumber,
+        rpm_rate_s:$("driveRPM").valueAsNumber,pitch_rate_deg_s:$("drivePitch").valueAsNumber,
+        rpm_tau_s:$("driveLag").valueAsNumber,pitch_tau_s:$("drivePitchLag").valueAsNumber,
+        drive_Nm:$("driveQ").valueAsNumber,brake_Nm:$("driveBrake").valueAsNumber,step_s:$("driveDt").valueAsNumber};
       if($("schDesign").checked) request.designs=variants();
       await api.stream("/schedule",request,event=>{
         if(event.report){render(event);done=true;return;}
