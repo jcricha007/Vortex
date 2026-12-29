@@ -90,6 +90,10 @@ function setupHoverMap(){
          !["eligible","review","unsettled","failed"].includes(r.status)||
          !Number.isInteger(r.queries)||r.queries<1||!Number.isInteger(r.covered)||r.covered>r.queries||r.covered<0||
          ![r.min_Re,r.max_Re].every(Number.isFinite)||r.min_Re<=0||r.min_Re>r.max_Re||
+         (m.resolutions!==undefined&&(!Array.isArray(m.resolutions)||m.resolutions.length<2||
+           !Array.isArray(r.resolution_status)||r.resolution_status.length!==m.resolutions.length||
+           (r.status==="eligible"&&(!r.resolution_status.every(s=>s==="eligible")||
+             ![r.thrust_spread_pct,r.power_spread_pct].every(v=>Number.isFinite(v)&&v>=0)))))||
          (r.status==="eligible"&&(r.review_strips!==0||r.covered!==r.queries||
            ![r.thrust_N,r.torque_Nm,r.power_W,r.thrust_per_kW].every(Number.isFinite)||
            r.thrust_N<=0||r.power_W<=0)))
@@ -117,8 +121,11 @@ function setupHoverMap(){
         b.textContent=ok?fmt(r[k]):r.status;
         b.className=ok?"level"+(hi>lo?Math.round(4*(r[k]-lo)/(hi-lo)):2):"excluded";
         b.onclick=()=>{
+          const repeats=Array.isArray(map.retries)?map.retries.filter(t=>t?.rpm===rpm&&t.collective_deg===pitch):[];
           detail.textContent=[r.point,rpm+" rpm",fmt(pitch)+"°",r.status,r.reason,
             r.covered+"/"+r.queries+" covered","Re "+fmt(r.min_Re)+"–"+fmt(r.max_Re),
+            ...repeats.map(t=>t.cells+" cells/R repeated from "+t.previous_steps+" to "+t.steps+" steps"),
+            map.resolutions&&ok?"Thrust range "+fmt(r.thrust_spread_pct)+"%, power range "+fmt(r.power_spread_pct)+"%":"",
             "Pose "+r.pose.slice(0,10)].filter(Boolean).join(" · ");
         };
         cell.append(b);
@@ -126,7 +133,8 @@ function setupHoverMap(){
       body.append(tr);
     }
     panel.hidden=false;
-    info.textContent=map.name+" · "+valid.length+"/"+map.rows.length+" eligible · Isolated screening only";
+    info.textContent=map.name+" · "+valid.length+"/"+map.rows.length+" eligible · Isolated screening only · "+
+      (map.resolutions?"Checked "+map.resolutions.join(" / ")+". Values from first grid.":"Single numerical setting");
     detail.textContent="Darker teal indicates a larger value on this map. Review points are excluded.";
   }
   metric.onchange=render;

@@ -19,7 +19,9 @@ def eligible(run,case):
     if data["schema"]!="vortex.hover-map/1" or len(points)!=1 or len(case.stages())!=1:
         raise ValueError("Select an isolated point from a hover map")
     p = points[0]
-    if (p["status"]!="eligible" or p["review_strips"] or p["rpm"]!=case.rpm
+    if (p["status"]!="eligible" or p["review_strips"] or p["rpm"]!=case.rpm or not case.polar_grid
+            or ("resolutions" in data and (len(data["resolutions"])<2 or
+                p.get("resolution_status")!=["eligible"]*len(data["resolutions"])))
             or p["collective_deg"]!=case.collective_deg or p["hash"]!=case.polar_grid["sha256"]
             or p["case_sha256"]!=hashlib.sha256((run/"case.json").read_bytes()).hexdigest()):
         raise ValueError("Map point needs review or has changed")

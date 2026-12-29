@@ -53,3 +53,53 @@ The original screening matrix retained all 18 main points and 14 of
 confidence near the tip. Do not interpolate across withheld points.
 The operating settings are illustrative. Compare power at matched
 thrust and check the actual mechanical limits independently.
+
+## Compare resolutions
+
+Keep the first map complete. Repeat it at the desired resolutions using
+the same exports, fluid, controls and polar grid. For example, repeat
+the straight main command with `--tip-subdivisions 8 --out straight-tip`,
+then with `--cells 38 --tip-subdivisions 8 --out straight-fine`.
+
+```sh
+python -m vortex.map_review straight/map.json straight-tip/map.json straight-fine/map.json --out straight-review
+```
+
+You can split a supplemental resolution by collective. Supply every
+speed in each slice. Each point must occur once per resolution, with the
+same CAD pose and section table across resolutions. Rebuild any older
+map missing the fluid and domain settings before comparing it.
+
+Open the combined map in Results. A point remains on review if any
+run fails a check. Values, point folders and case hashes refer to the
+first map. Select an eligible point to read the range of thrust and
+power across the runs as a percentage of the first value. This checks
+sensitivity. It does not establish grid independence. Adding 24 and
+38 cells/R with eight subdivisions to the DF-01 example placed all
+six +12° tail points on review.
+
+If a supplemental point hits its step limit, rerun exactly that pose
+and speed with the same resolution and `--max-steps 20000`. The
+default limit is 15,000. Pass the original maps to `vortex.map_review`
+and append `--retry longer/map.json` for each repeat. Keep both run
+folders. Only longer repeats of unsettled supplemental points can
+replace the initial run in a comparison. The result retains both case
+hashes and step counts. A repeat cannot override a confidence review.
+
+## Request tip measurements
+
+Supply the matching KATANA export and solved point folders from one
+collective. Include all resolutions that contributed to the decision.
+
+```sh
+python -m vortex.tip_request tail-12 tail/point-006 tail/point-007 tail/point-008 --out tip-test
+```
+
+The request includes the two stations bracketing each flagged radius
+or one station for an exact match. It records unrounded queries in
+`flags.csv`, rounds the Reynolds bounds outward to 5,000 and pads the
+half-degree incidence grid by 0.5° at both ends. Coordinates, blank
+coefficients and a balance template accompany the request. Use the
+[balance reduction procedure](sections.md#low-reynolds-reference-and-balance-data)
+with the completed measurements and their source. A focused request
+alone cannot replace full-span polars or release a withheld point.
