@@ -109,7 +109,7 @@ the CLI with the original unmodified CAD export directory.
 
 ```sh
 python -m vortex.design examples/propeller.json examples/schedule.json examples/designs.json --out results/design
-python -m vortex.design results/heli-run/case.json heli-schedule.json heli-designs.json --katana results/heli --out results/heli-design
+python -m vortex.design results/heli/case.json examples/helicopter-schedule.json examples/helicopter-designs.json --katana results/heli --out results/heli-design
 ```
 
 Each geometry gets its own schedule search. At every aerodynamically
@@ -138,8 +138,8 @@ through the local pitch change. This estimates new shapes before CAD
 regeneration. Blade reference lines remain straight. Flow does not respond
 to elastic displacement. Inspect designs.csv for the trade, points.csv
 for rejected controls, design.json for detailed results and controls.csv
-for the accepted schedule. Regenerate altered shapes and check material,
-polar and solid-mesh assumptions before using a result.
+for the accepted schedule. [Rebuild the selected blade in KATANA](katana.md#rebuild-a-scheduled-blade)
+and check material, polar and solid-mesh assumptions before using a result.
 
 ## Decision rules
 

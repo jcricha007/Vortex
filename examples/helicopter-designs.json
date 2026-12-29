@@ -1,0 +1,16 @@
+{
+  "beam": {
+    "young_pa": 70000000000,
+    "density_kg_m3": 1600,
+    "grip_Nm_rad": [500, 1000],
+    "grip_m": 0.0,
+    "divisions": 32,
+    "max_blade_mass_kg": 0.046,
+    "max_deflection_m": 0.004,
+    "max_normal_pa": 90000000
+  },
+  "variants": [
+    {"tip_chord_scale": 1.25},
+    {"tip_chord_scale": 0.9, "tip_twist_deg": -0.5}
+  ]
+}

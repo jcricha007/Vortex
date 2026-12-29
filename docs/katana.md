@@ -10,6 +10,48 @@ python -m vortex run results/heli/case.json --out results/heli-run
 
 In **Rotor → Import geometry**, choose a `.katana` file. A successful import replaces the case with the project's rotor, RPM, pitch, axial velocity, density and any attached polar. The initial solver configuration is 12 cells/R and up to 6,500 steps. The blade preview uses the sampled KATANA profiles, with station twist and collective applied once. **Check blades** resamples the project after pitch changes. **Detach KATANA preview** keeps the projected case and returns to the assumed section for geometry checks. A saved case or a study replay contains projected stations. Reopen the original project to recover CAD inspection after reopening a case.
 
+## Rebuild a scheduled blade
+
+Use the helicopter CAD export above for a [design comparison](optimization.md#compare-blade-designs).
+The example uses two 2,800–3,000 rpm options, 45 seconds of hover and 75 seconds of
+axial flow. Its illustrative beam has a 70 GPa span modulus, density of 1,600 kg/m³
+and rotational grip stiffnesses of 500 and 1,000 N m/rad.
+
+```sh
+python -m vortex.design results/heli/case.json examples/helicopter-schedule.json examples/helicopter-designs.json --katana results/heli --out results/heli-design
+python -m vortex.rebuild ../Katana/samples/helicopter-blade.katana results/heli-design/design.json --condition 1 --katana-root ../Katana --out results/rebuilt
+```
+
+Repeat with condition 2 and another output folder for the second pose. Use
+the same KATANA release and the source project that generated the initial export.
+The rebuild checks the base case, geometry and pose, selected controls, station
+mapping and centered section contours. It requires directly authored radial
+stations without root offset, precone or attached polars. Re-establish
+profile evidence for changed geometry. The original project stays untouched.
+
+Open the new **blade.katana** for editing. Its operating point holds the
+selected command. The old results stay with the original project. Review
+**check.json** for the input report digest, differences in the new aerodynamic
+and beam solutions and modeling warnings. Mesh **rotor/cad/geometry.step**
+afresh. In the [ANVIL transfer](anvil.md) use **run** for the source solution
+and **rotor** for the matching export. Pass the same grip and density to
+[the solid calculation](beam.md#grip-flexibility-and-directional-stiffness).
+
+With KATANA 0.7.0 the selected example reduced tip chord by 10% and tip
+twist by 0.5°. Both rebuilt poses reproduced the predicted shaft power and
+thrust. At 2,800 rpm, with the same grip and a solid Poisson ratio of 0.30,
+the transverse tip responses were as follows.
+
+| Condition | Pitch | Beam | Solid at 5.25 mm mesh setting |
+| --- | ---: | ---: | ---: |
+| Hover | 7.290° | 3.151 mm | 3.202 mm |
+| Axial 1 m/s | 7.517° | 2.950 mm | 2.998 mm |
+
+Solid values use the mean tip displacement under incremental air loads with
+centrifugal preload. The 6.25 mm hover mesh gave 3.210 mm. These comparisons
+check software consistency. Both models share the load prediction, assumed
+material and grip. The example still uses generic section aerodynamics.
+
 ## Geometry and units
 
 The Vortex frame in metres is (Y, −X, −Z) of the KATANA assembly in mm divided by 1,000. A local +Y span maps to +X at zero clocking. Positive KATANA lift maps upstream in Vortex. The nominal disk radius is the root offset plus span times cosine of precone. The same affine projection places each station and polar radius. The active root starts at the largest of 0.05 R, the hub radius and the first authored station. Inspect the actual grip location before a structural analysis.
