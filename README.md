@@ -1,11 +1,15 @@
 # Vortex
 
-**Rotor CFD for hover and axial flight** · 0.1 engineering preview
+**Rotor CFD for hover and axial flight** · 0.5 engineering preview
 
-Vortex solves the axisymmetric incompressible flow around one powered rotor.
+Vortex solves the axisymmetric incompressible flow around one rotor or a coaxial pair.
 Blade elements apply thrust and torque to the grid, and the local flow feeds
 back into each section's angle of attack. Use it to compare operating points,
 inspect the mean wake, and identify cases worth a blade-resolved run.
+
+Enable **Track tip vortices** to compute a time history of each blade's loads
+and inspect the modeled trajectories. Try **Counter-rotating hover** for
+an interacting pair. See [wake dynamics and refinement results](docs/wake.md).
 
 ![Computed hover wake, radial thrust distribution and NASA comparison](docs/hover.png)
 

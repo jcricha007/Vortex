@@ -78,6 +78,7 @@ h1 { font-size:clamp(21px,2vw,30px); font-weight:540; letter-spacing:-.5px; marg
 .panel { background:var(--base); border:1px solid var(--line); border-radius:9px; min-width:0; overflow:hidden }
 #stageInfo:not(:empty) { display:flex; justify-content:space-between; flex-wrap:wrap; gap:7px; font:13px var(--mono); margin-bottom:16px }
 #stageInfo div+div { color:var(--warm) }
+#passage:not(:empty) { margin-bottom:15px; font:12px/1.7 var(--mono); color:var(--dim) }
 .paneltop { padding:11px 16px; min-height:52px; flex-wrap:wrap }
 .paneltop select { padding:5px 6px; font-size:12px }
 .tools { gap:17px }

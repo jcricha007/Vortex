@@ -1,0 +1,33 @@
+{
+  "schema": "vortex.case/1",
+  "name": "Counter-rotating hover",
+  "radius_m": 1.143,
+  "blade_count": 2,
+  "rpm": 1250,
+  "collective_deg": 8,
+  "axial_m_s": 0,
+  "density_kg_m3": 1.225,
+  "viscosity_m2_s": 1.5e-05,
+  "speed_of_sound_m_s": 340.8,
+  "sections": [
+    [
+      0.16666666666666666,
+      0.1905,
+      0
+    ],
+    [
+      1,
+      0.1905,
+      0
+    ]
+  ],
+  "cells_per_radius": 12,
+  "root_cutout": 0.16666666666666666,
+  "eddy_viscosity_ratio": 0.0005,
+  "max_steps": 6500,
+  "secondary": {
+    "spacing_R": 0.35,
+    "phase_deg": 30,
+    "rotation": -1
+  }
+}

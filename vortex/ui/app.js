@@ -81,6 +81,15 @@ function display() {
   $("metrics").replaceChildren();
   $("warnings").replaceChildren();
   $("stageInfo").replaceChildren();
+  $("passage").replaceChildren();
+  for(const stage of result?.wake?.stages || []){
+    const item=document.createElement("div");
+    const encounter=stage.encounter_Hz.length?" · "+number(stage.encounter_Hz[0],1)+" Hz encounter":"";
+    item.textContent="Rotor "+stage.stage+" · "+number(stage.blade_passage_Hz,1)+" Hz passage"+encounter+
+      " · Last turn "+number(stage.mean_thrust_N)+" N mean, "+number(stage.thrust_range_N)+" N peak to peak"+
+      (stage.truncated?" · Path left domain":"")+(stage.polar_limited?" · Polar limited":"");
+    $("passage").append(item);
+  }
   $("stage").hidden=result?.stages?.length!==2;
   if($("stage").hidden) $("stage").value="0";
   else for(const [i,stage] of result.stages.entries()){
@@ -206,7 +215,7 @@ async function run() {
   $("progress").value=0;
   status("Solving"); message("Building grid…"); busy(true);
   try{
-    const response=await post("/solve",readCase(),controller.signal);
+    const response=await post($("filaments").checked?"/wake":"/solve",readCase(),controller.signal);
     const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer="";
     for(;;){
@@ -218,6 +227,11 @@ async function run() {
         const event=JSON.parse(buffer.slice(0,end));
         buffer=buffer.slice(end+1);
         if(event.error) throw new Error(event.error);
+        if(event.wake_stage){
+          $("progress").max=event.steps;
+          $("progress").value=event.step;
+          message("Rotor "+event.wake_stage+" · tracking tip filaments");
+        }
         if(event.monitor){
           $("progress").value=event.step;
           message("Step "+event.step+" / "+$("progress").max+" · "+number(event.monitor.thrust_N,2)+" N");

@@ -35,6 +35,7 @@
             <label class="wide">Load example
               <select id="example">
                 <option value="hover">Two-blade hover</option>
+                <option value="coaxial">Counter-rotating hover</option>
                 <option value="propeller">Three-blade axial</option>
                 <option value="custom" disabled>Custom case</option>
               </select>
@@ -81,6 +82,8 @@
           </section>
           <section>
             <h2>Flow solver</h2>
+            <label><input type="checkbox" id="filaments" checked> Track tip vortices</label>
+            <p>4 turns at 72 steps per turn. Requires a converged mean flow.</p>
             <div class="pair">
               <label>Cells / R<input id="cells_per_radius" type="number" min="8" max="40" required></label>
               <label>Step limit<input id="max_steps" type="number" min="1" max="10000" required></label>
@@ -122,6 +125,7 @@
       </div>
       <div class="numbers" id="numbers"></div>
       <div id="stageInfo"></div>
+      <div id="passage"></div>
       <section class="panel field">
         <div class="row paneltop">
           <h2>Wake field</h2>
@@ -153,7 +157,7 @@
       </div>
       <div id="metrics"></div>
       <div id="warnings" role="note"></div>
-      <footer>Incompressible actuator disk · Meridional mean flow · No individual blade surfaces or tip vortices</footer>
+      <footer>Incompressible disk mean flow · Optional tip filaments follow the mean velocity</footer>
     </main>
   </div>
 </body>
