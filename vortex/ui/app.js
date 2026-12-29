@@ -168,6 +168,10 @@ function coverage(report){
   $("coverageNotes").textContent=(report.converged?"":"Unsettled solution. ")+report.stages.map(s=>
     "R"+s.stage+" · "+s.flagged+"/"+s.sections+" flagged · "+pct(s.thrust_share)+" of absolute thrust, "+
     pct(s.torque_share)+" of absolute torque · "+s.below_Re_100000+" strips below Re 100,000. "+
+    (s.below_Re ? ["10000","50000","100000"].map(limit=>{
+      const part=s.below_Re[limit];
+      return "Below Re "+number(+limit,0)+" · "+pct(part.thrust_share)+" thrust, "+pct(part.torque_share)+" torque. ";
+    }).join("") : "")+
     (s.constant_axes.length?"Constant axes "+s.constant_axes.join(", ")+". ":"")+
     "Suggested Re levels "+s.requested_grid.reynolds.join(", ")+".").join("  /  ");
   $("coverageRows").replaceChildren(...report.strips.map(row=>{

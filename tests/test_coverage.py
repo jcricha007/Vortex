@@ -25,6 +25,7 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(first["reasons"], dict(r_over_R_low=1, Re_low=1, r_over_R_high=1, mach_high=1, alpha_deg_high=1))
         self.assertAlmostEqual(first["thrust_share"], .2)
         self.assertAlmostEqual(first["torque_share"], .8)
+        self.assertEqual(first["below_Re"]["10000"],dict(strips=1,thrust_share=.1,torque_share=.2))
         self.assertLess(first["requested_grid"]["reynolds"][0], 4500.)
         self.assertGreater(first["requested_grid"]["reynolds"][-1], 200000.)
 

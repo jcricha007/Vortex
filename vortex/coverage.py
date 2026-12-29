@@ -24,6 +24,17 @@ def _share(values, flags):
     return float(absolute[flags].sum())/total if total else None
 
 
+def exposure(ring):
+    """Partition low-Re contributions by absolute load, even on a constant polar."""
+    re = np.asarray(ring["Re"])
+    groups = {}
+    for limit in (10000, 50000, 100000):
+        mask = re < limit
+        groups[str(limit)] = dict(strips=int(mask.sum()), thrust_share=_share(ring["dT_N"],mask),
+                                 torque_share=_share(ring["dQ_Nm"],mask))
+    return groups
+
+
 def assess(case, stages, converged):
     """Report the actual queries. A constant interpolation axis is not evidence of coverage."""
     reports, strips = [], []
@@ -62,7 +73,7 @@ def assess(case, stages, converged):
         reports.append(dict(stage=i, model=model, bounds=bounds, observed=observed,
                             constant_axes=[k for k in AXES if k not in bounds and k != "alpha_deg"],
                             sections=len(flags), flagged=int(flags.sum()), reasons=dict(counts),
-                            below_Re_100000=sum(x < 100000 for x in ring["Re"]),
+                            below_Re_100000=sum(x < 100000 for x in ring["Re"]),below_Re=exposure(ring),
                             thrust_share=_share(ring["dT_N"], flags), torque_share=_share(ring["dQ_Nm"], flags),
                             requested_grid=request))
     return dict(schema="vortex.coverage/1", converged=bool(converged), stages=reports, strips=strips,

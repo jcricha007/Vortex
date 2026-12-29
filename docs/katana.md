@@ -39,6 +39,10 @@ Do not combine main and tail cases as coaxial disks.
 
 ## Handoff for validation
 
+For a computed check before collecting measurements, use the
+[Reynolds refinement study](reynolds.md). It reports interpolation error
+and the share of thrust and torque attributable to low-Re sections.
+
 Start with the original .katana project per blade revision. The commands
 above generate the full CAD and case directory. Preserve the unposed
 profiles, posed assembly, STEP, manifest and KATANA receipt together. Keep
