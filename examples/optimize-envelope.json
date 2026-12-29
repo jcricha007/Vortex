@@ -1,0 +1,21 @@
+{
+  "bounds": {
+    "rpm": [4500, 5200],
+    "collective_deg": [-0.5, 1.5],
+    "root_chord_scale": [0.85, 1.35],
+    "tip_chord_scale": [0.85, 1.35]
+  },
+  "budget": 18,
+  "verify_cells_per_radius": 20,
+  "min_thrust_N": 3.8,
+  "max_power_W": 55,
+  "max_tip_mach": 0.3,
+  "envelope": {
+    "conditions": [
+      {"axial_m_s": 4.5, "density_kg_m3": 1.25},
+      {"axial_m_s": 5.5, "density_kg_m3": 1.19}
+    ],
+    "power_pct": 0.5,
+    "thrust_pct": 1.0
+  }
+}

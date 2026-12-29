@@ -239,6 +239,18 @@
               <label class="wide">Max tip Mach<input id="optMach" type="number" step="any" placeholder="Case limit"></label>
               <label class="wide">Verify winner · cells/R<input id="optVerify" type="number" step="any" placeholder="Optional finer grid"></label>
               <p>Root and tip chord vary independently on rotor 1. Rotor 2 keeps its geometry and pitch. Linked speeds remain linked.</p>
+              <label class="wide"><input type="checkbox" id="optEnvelope"> Minimize worst-case power</label>
+              <div id="optEnvelopeInputs" hidden>
+                <p>The current condition is included. Add one axial speed and density pair per line. Each trial keeps the same rotor controls at all conditions.</p>
+                <label class="wide">Speed (m/s), density (kg/m³)
+                  <textarea id="optConditions" rows="3" placeholder="4.5, 1.25&#10;5.5, 1.19"></textarea>
+                </label>
+                <div class="pair">
+                  <label>Thrust allowance · %<input id="optThrustPct" type="number" min="0" step="any" value="0"></label>
+                  <label>Power allowance · %<input id="optPowerPct" type="number" min="0" step="any" value="0"></label>
+                </div>
+                <p>Every condition must meet the limits after allowances. The upper power bound determines the winner.</p>
+              </div>
               <label class="wide"><input type="checkbox" id="optMatch"> Compare at equal thrust</label>
               <div id="optMatchInputs" hidden>
                 <p>Trim each design to the thrust target at its own speed. Use absolute rotor 1 collective limits. This comparison adds up to 40 steady solves.</p>
@@ -344,14 +356,17 @@
         <div class="paneltop row"><h2>Rotor optimization</h2>
           <button id="optUse" disabled>Load selected case</button>
           <button id="optCSV" disabled>Trials CSV</button><button id="optJSON" disabled>Save report</button>
+          <button id="optOperatingCSV" hidden>Conditions CSV</button>
           <button id="optClose" class="link">Close</button>
         </div>
         <div class="foot" id="optStatus" role="status"></div>
         <div class="foot" id="optComparison" hidden></div>
-          <div class="foot" id="optSensitivity" hidden></div>
+        <div class="foot" id="optSensitivity" hidden></div>
+        <div class="foot" id="optEnvelopeNote" hidden></div>
         <div class="studyScroll"><table><thead><tr>
           <th>Trial</th><th>rpm</th><th>Pitch °</th><th>Root ×</th><th>Tip ×</th><th>Twist Δ°</th>
           <th>Thrust N</th><th>Shaft W</th><th>Net N m</th><th>Tip Mach</th><th>Check</th>
+          <th id="optLowerHead" hidden>Min thrust N</th><th id="optUpperHead" hidden>Max power W</th>
         </tr></thead><tbody id="optRows"></tbody></table></div>
       </section>
       <section class="panel" id="flightPanel" hidden>

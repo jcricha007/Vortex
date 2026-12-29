@@ -158,7 +158,8 @@ class Handler(BaseHTTPRequestHandler):
                     from .optimize import optimize
                     from .output import csv_text
                     report = optimize(case, data.get("plan"), emit=self.event)
-                    return self.event(report=report, csv=csv_text(report["rows"]))
+                    return self.event(report=report, csv=csv_text(report["rows"]),
+                                      conditions_csv=csv_text(report["operating_points"]) if report.get("operating_points") else None)
                 if self.path == "/flight":
                     from .flight import analyze
                     from .output import csv_text

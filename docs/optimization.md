@@ -22,9 +22,50 @@ The CLI updates `trials.csv` and `optimization.json` after each trial. Check `co
 
 Supply lower and upper bounds spanning the starting value for each variable in the plan. Omitted variables stay fixed. The lower blade stations and pitch retain their starting values unless the lower pitch is explicitly varied. The required limit is `min_thrust_N`. Optional limits are `max_power_W`, `max_abs_torque_Nm` and `max_tip_mach`. The search accepts 3–256 trials. The optional `verify_cells_per_radius` must exceed the search grid and be at most 40.
 
+## Operating envelope
+
+Enable **Minimize worst-case power** to change which trial wins. Enter one
+additional axial speed (m/s) and density (kg/m³) per line, separated by a
+comma. Condition 1 always uses the current case. To try a three-condition
+search with independent root and tip chord ranges run
+
+```sh
+python -m vortex.optimize examples/propeller.json examples/optimize-envelope.json --out results/envelope
+```
+
+Each trial holds geometry, pitch and speed commands fixed across the specified
+conditions. The solver subtracts the thrust allowance from predicted thrust
+and adds the power allowance to predicted power. The CLI accepts absolute
+`thrust_N` and `power_W` allowances in addition to `thrust_pct` and
+`power_pct`. Absolute and percentage contributions add. Torque and Mach
+limits use each condition's prediction. A missing, unconverged, limited or
+otherwise ineligible condition disqualifies the design.
+
+The lowest maximum power bound wins among feasible trials. Verification repeats
+every condition on the finer grid and withholds the result if any check fails.
+The exported case and flow solution remain at the original condition.
+Use **Conditions CSV** or operating-points.csv to identify the minimum thrust
+and maximum power conditions. They can be different points. The budget counts
+designs, so three conditions cost three steady solves per design, plus three
+more for verification.
+
+Choosing **Compare at equal thrust** also repeats the post-search pitch trims
+at those conditions. That comparison inherits the envelope's power allowances
+unless separate reading errors are supplied. Its trim tolerance is independent
+of the fixed-control thrust allowance. Only the listed conditions are tested.
+The allowances describe the selected scenario and do not bound model error.
+
+In the example, three of 18 trials met all three conditions on the 16 cells/R
+grid. Trial 9 kept 4800 rpm and zero collective, with chord scaling linearly
+from 1 at the root to 1.25 at the tip. At 20 cells/R, the lowest thrust
+after the 1% allowance was 3.840 N at 5.5 m/s and 1.19 kg/m³. The highest
+power after the 0.5% allowance was 45.72 W at 4.5 m/s and 1.25 kg/m³.
+Only 0.040 N separates the prediction from the thrust requirement. The
+generic section model and assumed allowances need independent checks.
+
 ## Decision rules
 
-The optimizer minimizes total shaft power subject to the limits. Starting with the original case, it tests positive and negative coordinate moves at half of each allowed span. It adopts the best improving move, or halves the step if none improves. The search stops when it reaches the budget or the next step drops below 1/128 of the span. It skips duplicates and records invalid inputs. While searching for a feasible point it minimizes summed relative limit violations. It applies the [operating study](studies.md) checks, including convergence, powered operation, reversed disk flow, polar bounds and confidence.
+The optimizer minimizes total shaft power subject to the limits, using the worst upper bound for an envelope. Starting with the original case, it tests positive and negative coordinate moves at half of each allowed span. It adopts the best improving move, or halves the step if none improves. The search stops when it reaches the budget or the next step drops below 1/128 of the span. It skips duplicates and records invalid inputs. While searching for a feasible point it minimizes summed relative limit violations at the worst condition. It applies the [operating study](studies.md) checks, including convergence, powered operation, reversed disk flow, polar bounds and confidence.
 
 A failed verification removes the recommendation and keeps the diagnostic report. This is a bounded local search. A chosen design can spend less power simply because it produces less thrust. Check the actual thrust margin and perform a matched-thrust trim before drawing efficiency conclusions. The optimizer uses the axial steady model. It does not assess strength, mass, noise, forward flight or fatigue. Edited stations or pose require regenerated CAD before ANVIL transfer. The source KATANA project remains unchanged.
 

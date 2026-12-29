@@ -1,6 +1,6 @@
 # Vortex
 
-**Rotor CFD for hover and axial flight** · 0.5.6 engineering preview
+**Rotor CFD for hover and axial flight** · 0.5.7 engineering preview
 
 Vortex solves the axisymmetric incompressible flow around one rotor or a coaxial pair.
 Blade elements apply thrust and torque to the grid, and the local flow feeds
@@ -19,6 +19,13 @@ also reads **volumetric OpenFOAM and VTK results** directly.
 
 ### Check a prediction
 
+Use the [APC pitch audit](docs/verification.md#apc-station-and-pitch-audit)
+to compare manufacturer geometry with measured blade stations. Generate
+[KATANA section requests](docs/sections.md#katana-station-measurements) at the
+Reynolds numbers observed in your own runs. Check the sensitivity of
+[forward-flight thrust to flapping](docs/flight.md#nonuniform-inflow-and-flapping)
+or [tip deflection to mesh refinement](docs/beam.md#mesh-refinement-and-solver-check).
+
 Compare [propeller thrust and power](docs/verification.md#isolating-the-zero-lift-assumption)
 with and without section camber, import [measured low-Reynolds polars](docs/sections.md#measured-low-reynolds-polars)
 or [check prescribed cyclic controls](docs/flight.md#compare-measured-controls) against rotor data.
@@ -30,10 +37,11 @@ equal-thrust improvement survives changes in grid resolution and measurement err
 ### From a blade design to an operating point
 
 Use [Optimize rotor](docs/optimization.md) to search chord, twist, speed and pitch
-at a required thrust. Check the selected design on a finer grid and compare
+at a required thrust. [Minimize worst-case power](docs/optimization.md#operating-envelope)
+at several airspeeds and densities. Check the selected design on a finer grid and compare
 [power at equal thrust](docs/optimization.md#equal-thrust-comparison). Use
 [Forward flight & ground effect](docs/flight.md) for a separate single-rotor
-uniform-inflow comparison with advancing and retreating blade loads.
+comparison with advancing and retreating blade loads.
 [Cyclic pitch and hub trim](docs/flight.md#cyclic-pitch-and-hub-trim) balance mean
 hub bending moments at fixed collective.
 

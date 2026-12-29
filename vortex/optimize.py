@@ -14,13 +14,15 @@ from .output import csv_text, records
 from .solver import Run
 from .study import stats
 from .trim import trim
+from . import envelope
 
 GEOMETRY = {"root_chord_scale": 1., "tip_chord_scale": 1., "tip_twist_deg": 0.}
 LIMITS = ("min_thrust_N", "max_power_W", "max_abs_torque_Nm", "max_tip_mach")
 
 
 def setup(case, plan):
-    fields = {"bounds", "budget", "verify_cells_per_radius", "match_thrust", "uncertainty", *LIMITS}
+    fields = {"bounds", "budget", "verify_cells_per_radius", "match_thrust", "uncertainty", "envelope", *LIMITS}
+    plan = envelope.prepare(case,plan)
     if not isinstance(plan, dict) or set(plan) - fields:
         raise ValueError("Expected bounds, budget and rotor limits")
     bounds = plan.get("bounds")
@@ -164,24 +166,40 @@ def _compare(case, report, emit, out):
 
 
 def optimize(case, plan, *, emit=None, out=None):
+    plan = envelope.prepare(case,plan)
     start, budget = setup(case, plan)
     bounds = plan["bounds"]
     history, seen = [], {}
     report = dict(schema="vortex.optimization/1", version=__version__, baseline=case.data(),
                   objective="Minimum total steady shaft power in W", plan=plan, rows=history,
                   best=None, best_case=None, complete=False, stop=None)
+    robust = "envelope" in plan
+    objective = "power_upper_W" if robust else "power_W"
+    if robust:
+        report.update(objective="Minimum worst-case upper power in W at fixed controls",
+                      operating_points=[])
     if out:
         out.mkdir(parents=True, exist_ok=False)
 
     def checkpoint():
         if out:
-            for name, body in (("optimization.json", json.dumps(report, indent=2, allow_nan=False)+"\n"),
-                               ("trials.csv", csv_text(history))):
+            files = [("optimization.json", json.dumps(report, indent=2, allow_nan=False)+"\n"),
+                     ("trials.csv", csv_text(history))]
+            if report.get("operating_points"):
+                files.append(("operating-points.csv",csv_text(report["operating_points"])))
+            for name, body in files:
                 tmp = out / (name+".tmp")
                 tmp.write_text(body, encoding="utf-8", newline="\n")
                 tmp.replace(out/name)
 
     best_result = None
+
+    def score_design(design,measures,row,verification=False):
+        if not robust:
+            return _score(row,plan)
+        def solve(state,progress):
+            return stats(Run(state).solve(progress),state,plan)
+        return envelope.evaluate(design,measures,plan,row,report,solve,_score,emit,verification)
 
     def evaluate(values):
         nonlocal best_result
@@ -191,6 +209,8 @@ def optimize(case, plan, *, emit=None, out=None):
         trial = len(history)+1
         row = dict(trial=trial, **values, status="failed", reason="", warnings="", violation=None,
                    thrust_N=None, power_W=None, torque_Nm=None, tip_mach=None, steps=None)
+        if robust:
+            row.update(power_upper_W=None,thrust_lower_N=None,power_condition=None,thrust_condition=None)
 
         def progress(step, _):
             if emit:
@@ -203,12 +223,13 @@ def optimize(case, plan, *, emit=None, out=None):
             measures = stats(result, design, plan)
             for k in row.keys() & measures.keys():
                 row[k] = measures[k]
+            score = score_design(design,measures,row)
         except (ValueError, ArithmeticError) as exc:
-            row["reason"] = str(exc)
-        score = _score(row, plan)
+            row.update(status="failed",reason=str(exc))
+            score = (2,math.inf,math.inf)
         history.append(row)
         seen[key] = score
-        if score[0] == 0 and (best_result is None or row["power_W"] < history[report["best"]-1]["power_W"]):
+        if score[0] == 0 and (best_result is None or row[objective] < history[report["best"]-1][objective]):
             report["best"], report["best_case"], best_result = trial, design.data(), result
         if emit:
             emit(row=row, best=report["best"], budget=budget)
@@ -246,8 +267,9 @@ def optimize(case, plan, *, emit=None, out=None):
         try:
             fine = replace(Case.parse(report["best_case"]), cells_per_radius=grid)
             solved = Run(fine).solve(monitor)
-            check.update(stats(solved, fine, plan))
-            _score(check, plan)
+            measures = stats(solved,fine,plan)
+            check.update(measures)
+            score_design(fine,measures,check,True)
         except (ValueError, ArithmeticError) as exc:
             check.update(status="failed", reason=str(exc))
         report["verification"] = check
@@ -283,6 +305,9 @@ def main():
         report = optimize(Case.read(args.case), plan, out=args.out)
         print(len(report["rows"]), "search trials.", "Selected trial "+str(report["best"])
               if report["best"] else "No design selected. Inspect optimization.json.")
+        if report.get("operating_points") and report["best"]:
+            best = report.get("verification") or report["rows"][report["best"]-1]
+            print(f"Lower thrust {best['thrust_lower_N']:.6g} N, upper power {best['power_upper_W']:.6g} W.")
         if "matched_thrust" in report:
             match = report["matched_thrust"]
             if match["status"] == "matched":
