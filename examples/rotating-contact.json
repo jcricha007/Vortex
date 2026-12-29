@@ -1,0 +1,7 @@
+{
+  "retained_preload_N": 1000,
+  "friction": 0.24,
+  "face_pa_m": 2000000000000,
+  "tangential_pa_m": 700000000000,
+  "bearing_pa_m": 12000000000000
+}
