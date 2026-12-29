@@ -23,19 +23,27 @@ from .surface import symmetric_section
 OBSERVATIONS = Path(__file__).resolve().parents[1]/"examples"/"naca0012-low-re.csv"
 
 
-def envelope(folder,limits):
+def incidence(bounds,station_count):
+    lo,hi = bounds
+    if not (type(lo) is type(hi) is int and -90<=lo<=-6 and 16<=hi<=90):
+        raise ValueError("Use whole-degree bounds extending the -6 to 16 degree envelope within +/-90")
+    count = 2*(hi-lo)+1
+    if station_count*31*count>32768:
+        raise ValueError("Too many polar rows for this station count and angle range")
+    return np.linspace(lo,hi,count).tolist()
+
+
+def envelope(folder,limits,alpha=(-6,16)):
     base = Case.read(folder/"case.json")
     receipt = verify_export(folder,base)
     lo,hi = (number(x,"Reynolds limit") for x in limits)
     if not 1<=lo<hi<=1e9 or len(base.stages())!=1:
         raise ValueError("Use increasing positive Reynolds bounds and one isolated rotor")
     sections = stations(folder,base,receipt)
-    if len(sections)*31*45>32768:
-        raise ValueError("This 31 by 45 grid supports up to 23 stations")
     request = dict(schema="vortex.section-study/1",geometry_hash=receipt["geometry_hash"],
                    pose_hash=receipt["cad_pose_hash"],sections=sections,
                    requested_Re=np.geomspace(lo,hi,31).tolist(),
-                   requested_alpha_deg=np.linspace(-6.,16.,45).tolist(),
+                   requested_alpha_deg=incidence(alpha,len(sections)),
                    scope="Illustrative Reynolds and incidence envelope. No measured data.")
     return base,request
 

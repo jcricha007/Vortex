@@ -28,6 +28,7 @@ def index(m):
             raise ValueError("Inconsistent pose at the same collective")
         if r["status"]=="eligible":
             if (not r["queries"] or r["queries"]!=r["covered"] or r["review_strips"] or
+                    r.get("reversed_strips",0) or r.get("limited_strips",0) or r.get("min_axial_m_s",0)<0 or
                     any(not isfinite(r[k]) or r[k]<=0 for k in ("thrust_N","power_W")) or
                     not isclose(r["thrust_per_kW"],r["thrust_N"]*1000/r["power_W"],rel_tol=1e-10)):
                 raise ValueError("Inconsistent point eligibility")
@@ -44,7 +45,8 @@ def reconcile(maps,retries=()):
     groups = defaultdict(dict)
     limits = {}
     for m in maps:
-        if not m.get("flow_inputs") or any(m[k]!=base[k] for k in IDENTITY):
+        if (not m.get("flow_inputs") or any(m[k]!=base[k] for k in IDENTITY)
+                or m.get("alpha_limits",[-6,16])!=base.get("alpha_limits",[-6,16])):
             raise ValueError("Require matched geometry, speeds, polar model, fluid and hand")
         level = m["cells_per_radius"],m["tip_subdivisions"]
         if groups and level==next(iter(groups)):
@@ -65,8 +67,9 @@ def reconcile(maps,retries=()):
     seen = set()
     for retry in retries:
         level = retry["cells_per_radius"],retry["tip_subdivisions"]
-        if level not in groups or groups[level] is primary or any(
-                retry[k]!=base[k] for k in IDENTITY if k!="speeds"):
+        if (retry.get("alpha_limits",[-6,16])!=base.get("alpha_limits",[-6,16]) or
+                level not in groups or groups[level] is primary or
+                any(retry[k]!=base[k] for k in IDENTITY if k!="speeds")):
             raise ValueError("Repeat a matched supplemental grid")
         for key,new in index(retry).items():
             old = groups[level].get(key)
@@ -92,6 +95,11 @@ def reconcile(maps,retries=()):
                   for level,s in zip(levels,cases,strict=True) if s["status"]!="eligible"]
         row = dict(r,base_status=r["status"],resolution_status=[s["status"] for s in cases])
         if failed:
+            for level,s in zip(levels,cases,strict=True):
+                if s.get("reversed_strips"):
+                    failed.append(f'{level} minimum axial speed {s["min_axial_m_s"]:.4g} m/s at {s["min_axial_r_R"]:.4f} R')
+                if s.get("limited_strips"):
+                    failed.append(f'{level} incidence {s["min_alpha_deg"]:.3f} to {s["max_alpha_deg"]:.3f} deg')
             row.update(status="review",reason=" | ".join(failed),thrust_per_kW=None)
         for k,name in (("thrust_N","thrust_spread_pct"),("power_W","power_spread_pct")):
             raw = [s[k] for s in cases]

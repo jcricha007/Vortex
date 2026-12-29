@@ -86,6 +86,34 @@ folders. Only longer repeats of unsettled supplemental points can
 replace the initial run in a comparison. The result retains both case
 hashes and step counts. A repeat cannot override a confidence review.
 
+## Check the cause of a hold
+
+Review the local axial minimum, its radius, the counts of reversed
+and clipped strips, and the incidence limits in the numerical map.
+Small affected thrust does not override the reverse-flow check.
+For both DF-01 mains at +8° and 400 or 500 rpm, the first active strip
+on the 38 cells/R grid had negative axial velocity at 0.0513 R.
+Repeat those controls at 40 and 48 cells/R. The 5% active cutout lands
+on a cell face at 40 cells/R and cuts through a cell at 48 cells/R.
+
+If the lookup misses a final angle, regenerate the complete table at
+each resolution for the affected point. The `--alpha` option extends
+the default −6° to +16° bounds in whole degrees and preserves the
+half-degree spacing. It requests each added value from the model.
+For example, repeat the three-blade tail case at 2,400 rpm and +6°.
+
+```sh
+python -m vortex.hover_map tail3-6 --rpm 2400 --re 2500 90000 --alpha -8 16 --max-steps 20000 --out wide-base
+python -m vortex.hover_map tail3-6 --rpm 2400 --re 2500 90000 --alpha -8 16 --max-steps 20000 --tip-subdivisions 8 --out wide-tip
+python -m vortex.hover_map tail3-6 --rpm 2400 --re 2500 90000 --alpha -8 16 --max-steps 20000 --tip-subdivisions 8 --cells 38 --out wide-fine
+python -m vortex.map_review wide-base/map.json wide-tip/map.json wide-fine/map.json --out wide-review
+```
+
+Keep this as a separate study. The original 38 cells/R solution settled
+after 16,829 steps with an incidence near −6.54° at 0.1013 R. The
+original table clipped that strip. A different table changes the polar
+hash and cannot be passed as a longer solve of the same case.
+
 ## Request tip measurements
 
 Supply the matching KATANA export and solved point folders from one
