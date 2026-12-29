@@ -89,13 +89,18 @@ def equilibrium(case, region, expected):
                 moment_error_Nm=float(max(abs(mismatch[3:])))),u,fixed,support
 
 
-def read_blade(folder,rotor,b):
+def read_blade(folder,rotor,b,*,aero_only=False):
     from anvil.solids import SolidCase
     i = b["blade"]
     path = folder/f"blade-{i}"
     audit = json.loads((path/"transfer.json").read_bytes())
     data = (path/"solid-case.json").read_bytes()
-    if (audit["schema"]!="vortex.anvil/2" or audit["blade"]!=i or audit["support_region"]!=b["root"]
+    if aero_only and (rotor["schema"]!="vortex.rotor-transfer/1"
+                      or audit["katana"]["cad_pose_hash"]!=rotor["source"]["pose"]
+                      or audit["rpm"]!=rotor["source"]["rpm"]):
+        raise ValueError("Expected the posed aerodynamic transfer without inertia")
+    if (audit["schema"]!=("vortex.anvil/1" if aero_only else "vortex.anvil/2")
+            or audit["blade"]!=i or audit["support_region"]!=b["root"]
             or audit["solid_case_sha256"]!=b["case_sha256"] or hashlib.sha256(data).hexdigest()!=b["case_sha256"]
             or audit["structural_input_sha256"]!=b["mesh_sha256"] or audit["balance"]!=b["balance"]
             or audit["inputs_sha256"]["case.json"]!=rotor["source"]["case_sha256"]
