@@ -1,0 +1,39 @@
+{
+  "schema": "vortex.case/1",
+  "name": "Nagashima hover | 80 mm gap",
+  "radius_m": 0.38,
+  "blade_count": 2,
+  "rpm": 3100,
+  "collective_deg": 9,
+  "axial_m_s": 0,
+  "density_kg_m3": 1.225,
+  "viscosity_m2_s": 0.000015,
+  "speed_of_sound_m_s": 340,
+  "sections": [
+    [
+      0.21,
+      0.06,
+      0
+    ],
+    [
+      1,
+      0.06,
+      0
+    ]
+  ],
+  "cells_per_radius": 12,
+  "root_cutout": 0.21,
+  "max_steps": 9500,
+  "rotation": 1,
+  "secondary": {
+    "spacing_R": 0.21052631578947367,
+    "rotation": -1,
+    "collective_deg": 10,
+    "rpm": 3100
+  },
+  "wake_enabled": false,
+  "source_notes": [
+    "Nagashima as summarized in NASA TP 3675 Fig. 27 and Trans. JSASS 52 (2009) Fig. 7. Rectangular untwisted NACA 0012 represented by generic sections.",
+    "Assumed air properties and 0.21 R cutout. Prescribed collectives. Correlation only."
+  ]
+}

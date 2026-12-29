@@ -254,6 +254,7 @@ function plots(){
   convergence(result?.history||live);
 }
 function invalidate(){
+  $("interactionPanel").hidden=true;
   $("schedulePanel").hidden=true;
   $("optimization").hidden=true;
   $("flightPanel").hidden=true;
@@ -306,6 +307,7 @@ function populate(data,kind="custom") {
   $("example").value=kind;
   $("caseTitle").textContent=data.name;
   for(const k of keys) $(k).value=data[k];
+  $("eddy_viscosity_ratio").value=data.eddy_viscosity_ratio??.0005;
   $("domain_scale").value=data.domain_scale??1;
   useGrid(data.polar_grid);
   $("radius").value=Number((data.radius_m*1000).toPrecision(14));
@@ -427,7 +429,7 @@ async function example(kind, solve=false){
   finally{busy(false);}
 }
 $("inputs").oninput=e=>{
-  if(e.target.closest("#studySetup, #measurementSetup, #foilSetup, #flightSetup, #optSetup")) return;
+  if(e.target.closest("#studySetup, #interactionSetup, #measurementSetup, #foilSetup, #flightSetup, #optSetup")) return;
   if(!["example","csvFile","gridFile","importPitch"].includes(e.target.id) && !e.target.id.startsWith("trim")) edit();
 };
 $("trimRun").onclick=()=>{if(!controller && $("form").reportValidity()) run(true);};

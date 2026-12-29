@@ -28,6 +28,7 @@ ASSETS = {
     "/schedule.js": ("text/javascript", ROOT / "ui" / "schedule.js"),
     "/spectrum.js": ("text/javascript", ROOT / "ui" / "spectrum.js"),
     "/hover.json": ("application/json", ROOT.parent / "examples" / "hover.json"),
+    "/nagashima.json": ("application/json", ROOT.parent / "examples" / "nagashima.json"),
     "/coaxial.json": ("application/json", ROOT.parent / "examples" / "coaxial.json"),
     "/propeller.json": ("application/json", ROOT.parent / "examples" / "propeller.json"),
 }
@@ -77,7 +78,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.send_error(403)
         if self.path not in ("/solve", "/wake", "/stations", "/pyhyp", "/validate", "/polar",
-                             "/geometry", "/trim", "/study", "/study-point", "/study-plan", "/measure",
+                             "/geometry", "/trim", "/study", "/study-point", "/study-plan", "/measure", "/interaction",
                              "/airfoil", "/katana", "/flight", "/optimize", "/prop-geometry", "/schedule"):
             return self.send_error(404)
         try:
@@ -142,7 +143,7 @@ class Handler(BaseHTTPRequestHandler):
                                       archive=base64.b64encode(bundle(files)).decode("ascii"))
                 finally:
                     ACTIVE.release()
-            wrapped = self.path in ("/trim","/study","/study-point","/study-plan","/measure","/flight","/optimize","/schedule")
+            wrapped = self.path in ("/trim","/study","/study-point","/study-plan","/measure","/flight","/optimize","/schedule","/interaction")
             if wrapped and not isinstance(data, dict):
                 raise ValueError("Expected a case and settings")
             case = Case.parse(data.get("case") if wrapped else data)
@@ -197,6 +198,12 @@ class Handler(BaseHTTPRequestHandler):
                                      cos_deg=data.get("cos_deg", 0.), sin_deg=data.get("sin_deg", 0.),
                                      trim=data.get("trim", False),model=data.get("motion"))
                     return self.event(report=report, csv=csv_text(report["azimuth"]))
+                if self.path == "/interaction":
+                    from .interaction import study as interactions
+                    from .output import csv_text
+                    report = interactions(case,data.get("gaps"),data.get("hands"),self.event)
+                    return self.event(report=report,csv=csv_text(report["rows"]),
+                                      profiles=csv_text(report["profiles"]) if report["profiles"] else None)
                 if self.path == "/measure":
                     from .measure import HOVER, compare
                     from .output import csv_text

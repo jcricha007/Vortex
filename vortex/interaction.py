@@ -1,0 +1,184 @@
+"""Compare co- and counter-rotating stages with their matched isolated rotors."""
+import argparse
+from dataclasses import replace
+import json
+from pathlib import Path
+
+from .case import Case, number
+from .output import csv_text
+from .solver import Run
+from .study import stats
+
+REFERENCE = Path(__file__).resolve().parents[1]/"examples"/"nagashima.json"
+MEASURED = (.0059,.0038)
+FIELDS = ("axial_m_s","swirl_m_s","alpha_deg","dT_N","dQ_Nm")
+
+
+def reference(case):
+    """Match only the published condition, never nearby gaps or altered controls."""
+    nominal = Case.read(REFERENCE)
+    def key(c):
+        return (c.radius_m,c.blade_count,c.root,c.rotation,c.rpm,c.collective_deg,
+                c.axial_m_s,c.sections,c.density_kg_m3,c.speed_of_sound_m_s,c.viscosity_m2_s)
+    if (len(case.stages())!=2 or
+            abs(case.secondary["spacing_R"]-nominal.secondary["spacing_R"])>1.e-10 or
+            any(key(a)!=key(b) for (a,_),(b,_) in zip(case.stages(),nominal.stages()))):
+        return None
+    return MEASURED
+
+
+def _trial(c, emit, i, total):
+    def progress(step, _):
+        if emit:
+            emit(point=i,total=total,step=step)
+    progress(0,None)
+    try:
+        result = Run(c).solve(progress)
+        check = stats(result,c,{})
+    except (ArithmeticError,ValueError) as exc:
+        return dict(status="failed",reason=str(exc),stages=[],warnings="")
+    return dict(status=check["status"],reason=check["reason"],stages=result["stages"],
+                warnings=check["warnings"],steps=check["steps"])
+
+
+def _compare(case, pair, alone):
+    hand = case.rotation*case.secondary_case().rotation
+    gap = case.secondary["spacing_R"]
+    ref = reference(case)
+    trials = [pair,*alone]
+    reason = " | ".join(f"{name} {r['reason']}" for name,r in
+                        zip(("Pair","Isolated R1","Isolated R2"),trials) if r["reason"])
+    warnings = list(dict.fromkeys(s for r in trials for s in r["warnings"].split(" | ") if s))
+    state = next((s for s in ("failed","unsettled","review") if any(r["status"]==s for r in trials)),
+                 "eligible")
+    ok = state=="eligible"
+    record = dict(spacing_R=gap, relative_rotation=hand, status=state, reason=reason,
+                  pair_status=pair["status"], upper_status=alone[0]["status"],lower_status=alone[1]["status"],
+                  thrust_N=None, isolated_thrust_N=None, thrust_ratio=None,
+                  power_W=None, isolated_power_W=None, power_ratio=None, net_torque_Nm=None,
+                  upper_share=None, upper_CT=None, lower_CT=None, upper_measured_CT=None,
+                  lower_measured_CT=None, upper_error_pct=None,lower_error_pct=None,
+                  warnings=" | ".join(warnings))
+    stages, profiles = [], []
+    if state in ("failed","unsettled"):
+        return record, stages, profiles
+    t,p,q,t0,p0 = 0.,0.,0.,0.,0.
+    for j,(side,(c,_)) in enumerate(zip(("upper","lower"),case.stages(),strict=True)):
+        a,b = pair["stages"][j],alone[j]["stages"][0]
+        u,v = a["summary"],b["summary"]
+        t += u["thrust_N"]
+        p += u["shaft_power_W"]
+        q += u["torque_Nm"]
+        t0 += v["thrust_N"]
+        p0 += v["shaft_power_W"]
+        obs = ref[j] if ref else None
+        record[side+"_CT"] = u["CT"]
+        record[side+"_measured_CT"] = obs
+        record[side+"_error_pct"] = 100*(u["CT"]/obs-1) if obs and ok else None
+        identity = dict(spacing_R=gap, relative_rotation=hand,stage=j+1,status=state)
+        row = dict(**identity,rpm=c.rpm,rotation=c.rotation,collective_deg=c.collective_deg,
+                   pair_steps=pair["steps"],isolated_steps=alone[j]["steps"])
+        for k in ("thrust_N","torque_Nm","shaft_power_W","CT","CQ","CP"):
+            row[k] = u[k]
+            row["isolated_"+k] = v[k]
+            row["delta_"+k] = u[k]-v[k] if ok else None
+        stages.append(row)
+        for i,(r,s) in enumerate(zip(a["rings"]["r_over_R"],b["rings"]["r_over_R"],strict=True)):
+            if r!=s:
+                raise ValueError("Pair and isolated annuli differ")
+            strip = dict(**identity,r_R=float(r))
+            for k in FIELDS:
+                x,y = float(a["rings"][k][i]),float(b["rings"][k][i])
+                strip[k],strip["isolated_"+k] = x,y
+                strip["delta_"+k] = x-y if ok else None
+            profiles.append(strip)
+    record.update(thrust_N=t, isolated_thrust_N=t0, power_W=p, isolated_power_W=p0, net_torque_Nm=q)
+    if ok:
+        record.update(thrust_ratio=t/t0,power_ratio=p/p0,upper_share=stages[0]["thrust_N"]/t)
+    return record, stages, profiles
+
+
+def isolated_lower(pair):
+    # Grid.nu uses primary tip speed. Hold absolute diffusion fixed even
+    # when the lower shaft runs at a different speed from the upper one.
+    lower = pair.secondary_case()
+    if lower.rpm == pair.rpm:
+        return lower
+    ratio = pair.eddy_viscosity_ratio*pair.tip_speed/lower.tip_speed
+    if ratio > .01:
+        raise ValueError("Matching isolated diffusion would exceed the eddy viscosity ratio limit")
+    return replace(lower,eddy_viscosity_ratio=ratio)
+
+
+def study(case, gaps=None, hands=None, emit=None):
+    if len(case.stages())!=2:
+        raise ValueError("Enable both rotors before comparing their interaction")
+    if gaps is None:
+        gaps = [case.secondary["spacing_R"]]
+    if hands is None:
+        hands = [case.secondary_case().rotation*case.rotation]
+    if (not isinstance(gaps,(tuple,list)) or not 1<=len(gaps)<=12
+            or not isinstance(hands,(tuple,list)) or not 1<=len(hands)<=2
+            or any(type(h) is not int or h not in (-1,1) for h in hands)):
+        raise ValueError("Use 1–12 spacings and relative rotation −1 or +1")
+    gaps = [number(g,"spacing") for g in gaps]
+    if len(set(gaps))!=len(gaps) or len(set(hands))!=len(hands):
+        raise ValueError("Use distinct gaps and relative rotations")
+    # Validate the entire matrix before starting. Each lower variant keeps its
+    # resolved pitch, speed, profile, cutout and geometry when isolated.
+    base = replace(case,wake_enabled=False)
+    pairs = [replace(base,secondary=dict(base.secondary,rotation=h*case.rotation,spacing_R=g))
+             for h in hands for g in gaps]
+    variants = {h*base.rotation:isolated_lower(pairs[i*len(gaps)]) for i,h in enumerate(hands)}
+    total = 1 + len(hands) + len(pairs)
+    upper = _trial(replace(base,secondary=None),emit,1,total)
+    lowers = {}
+    rows, stages, profiles = [],[],[]
+    for i,c in enumerate(pairs):
+        lower = variants[c.secondary["rotation"]]
+        if lower.rotation not in lowers:
+            lowers[lower.rotation] = _trial(lower,emit,2+len(lowers)+i,total)
+        pair = _trial(c,emit,2+len(lowers)+i,total)
+        row,details,rings = _compare(c,pair,[upper,lowers[lower.rotation]])
+        rows.append(row)
+        stages.extend(details)
+        profiles.extend(rings)
+    return dict(schema="vortex.interaction/1", case=base.data(), solves=total,
+                rows=rows,stages=stages,profiles=profiles,
+                effective_viscosity_m2_s=base.viscosity_m2_s+base.eddy_viscosity_ratio*base.tip_speed*base.radius_m,
+                source="Nagashima via NASA TP 3675 Fig. 27 and Lee et al. (2009) Fig. 7"
+                       if any(reference(c) for c in pairs) else None,
+                scope="Steady mean interaction at fixed controls. Both isolates use the common disk origin. "
+                      "Ratios use summed isolated loads. Swirl and torque are signed about +Z. "
+                      "No phase resolution or equal-thrust adjustment.")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("case",type=Path)
+    p.add_argument("--spacing",nargs="+",type=float)
+    p.add_argument("--hands",nargs="+",type=int)
+    p.add_argument("--cells",type=int)
+    p.add_argument("--out",type=Path,required=True)
+    args = p.parse_args()
+    try:
+        if args.out.exists():
+            raise ValueError("Choose a new folder")
+        case = Case.read(args.case)
+        if args.cells is not None:
+            case = replace(case,cells_per_radius=args.cells)
+        report = study(case,args.spacing,args.hands)
+        args.out.mkdir(parents=True)
+        for key in ("rows","stages","profiles"):
+            if report[key]:
+                (args.out/(key+".csv")).write_text(csv_text(report[key]),encoding="utf8",newline="")
+        (args.out/"interaction.json").write_text(json.dumps(report,indent=2,allow_nan=False),encoding="utf8")
+        print(report["solves"],"solves,",sum(r["status"]=="eligible" for r in report["rows"]),
+              "of",len(report["rows"]),"pair settings eligible")
+        return 2 if any(r["status"] in ("failed","unsettled") for r in report["rows"]) else 0
+    except (ValueError,OSError,ArithmeticError) as exc:
+        p.error(str(exc))
+
+
+if __name__=="__main__":
+    raise SystemExit(main())
