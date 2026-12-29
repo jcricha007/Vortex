@@ -105,8 +105,14 @@ def compare(case, text, source, emit=None):
                            bias_pct=100*delta/abs(actual) if actual else None,
                            within_band=None if band is None else abs(delta)<=band)
         rows.append(row)
+    return dict(schema="vortex.measurements/1", version=__version__, case=case.data(), source=source,
+                sha256=hashlib.sha256(text.encode()).hexdigest(), solves=len(cache),
+                statistics=statistics_for(rows, QUANTITIES), rows=rows)
+
+
+def statistics_for(rows, quantities):
     statistics = {}
-    for name in QUANTITIES:
+    for name in quantities:
         valid = [r for r in rows if r["quantity"]==name and r["status"]=="compared"]
         n = len(valid)
         if n:
@@ -116,9 +122,7 @@ def compare(case, text, source, emit=None):
                                     rmse=math.sqrt(math.fsum(d*d for d in errors)/n),
                                     with_band=sum(r["within_band"] is not None for r in valid),
                                     in_band=sum(r["within_band"] is True for r in valid))
-    return dict(schema="vortex.measurements/1", version=__version__, case=case.data(), source=source,
-                sha256=hashlib.sha256(text.encode()).hexdigest(), solves=len(cache),
-                statistics=statistics, rows=rows)
+    return statistics
 
 
 def main():
