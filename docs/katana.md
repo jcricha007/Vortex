@@ -10,6 +10,33 @@ python -m vortex run results/heli/case.json --out results/heli-run
 
 In **Rotor → Import geometry**, choose a `.katana` file. A successful import replaces the case with the project's rotor, RPM, pitch, axial velocity, density and any attached polar. The initial solver configuration is 12 cells/R and up to 6,500 steps. The blade preview uses the sampled KATANA profiles, with station twist and collective applied once. **Check blades** resamples the project after pitch changes. **Detach KATANA preview** keeps the projected case and returns to the assumed section for geometry checks. A saved case or a study replay contains projected stations. Reopen the original project to recover CAD inspection after reopening a case.
 
+## Check an entire handoff ZIP
+
+For a prepared multi-rotor package, run the following from Vortex.
+
+```sh
+python -m vortex.handoff DF-01-KATANA-Vortex.zip --katana-root ../Katana --out results/import
+python -m vortex.katana results/import/DF-01-Straight/source.katana --katana-root ../Katana --collective 6 --cad --out results/main-screen
+```
+
+The first command checks every SHA256SUMS member, then verifies the STEP,
+assembly, station projections and normalized sections against their receipts
+and original millimetre profiles. A trusted checkout also rebuilds the case
+and posed rings from each source project. Use `--native` for an installed
+KATANA. Without either option, the check uses only prepared data and does
+not verify source projects. The checks guard against mismatched files.
+They do not authenticate the publisher.
+
+Each folder contains the isolated case, source project and checked geometry
+inputs. Open its case.json for a projected model or source.katana for editing.
+Archive utilities and converters stay in the ZIP. If a project rejects
+tubular grips, use the KATANA revision recorded by the exporter.
+
+Keep the supplied import settings separate from aerodynamic studies.
+The second command creates a separate illustrative 6° main pose. A new
+collective requires a new pose receipt even when the unposed profiles match.
+Do not combine main and tail cases as coaxial disks.
+
 ## Handoff for validation
 
 Start with the original .katana project per blade revision. The commands
