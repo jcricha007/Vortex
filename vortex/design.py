@@ -26,7 +26,7 @@ CAPS = {"max_blade_mass_kg":"blade_mass_kg","max_deflection_m":"deflection_m",
 
 def _settings(spec):
     if (not isinstance(spec,dict) or set(spec)-{"young_pa","density_kg_m3","grip_Nm_rad",
-            "divisions","grip_m",*CAPS} or not set(spec)&CAPS.keys()):
+            "divisions","grip_m","shells","contact",*CAPS} or not set(spec)&CAPS.keys()):
         raise ValueError("Supply a beam material and at least one structural limit")
     for key in ("young_pa","density_kg_m3",*(k for k in CAPS if k in spec)):
         if number(spec.get(key),key)<=0:
@@ -70,6 +70,11 @@ def assessor(base,native,spec):
     first = base.root*base.radius_m if native is None else native[0][0]
     if not max(0.,first-1e-10)<=support<=base.root*base.radius_m+1e-10:
         raise ValueError("Support must lie between the first section and the active root")
+    from . import layup
+    layup.section(spec["young_pa"],spec["density_kg_m3"],spec.get("shells"))
+    bed = layup.support(spec.get("contact"),base.radius_m-support)
+    if bed and (spec.get("grip_Nm_rad") is not None or support+bed[0]>base.root*base.radius_m+1e-10):
+        raise ValueError("Keep distributed grip within the inactive root and remove point springs")
 
     def inspect(design,result):
         span,rings = _posed(base,design,native)
@@ -78,7 +83,8 @@ def assessor(base,native,spec):
                  for r in strips if r["blade"]==1]
         try:
             response = solve(span,rings,support,loads,spec["young_pa"],spec["density_kg_m3"],
-                             design.omega,spec.get("divisions",32),grip_stiffness=spec.get("grip_Nm_rad"))
+                             design.omega,spec.get("divisions",32),grip_stiffness=spec.get("grip_Nm_rad"),
+                             shells=spec.get("shells"),contact=spec.get("contact"))
         except np.linalg.LinAlgError as exc:
             raise ValueError("Beam stiffness solve failed") from exc
         stations = response["stations"]

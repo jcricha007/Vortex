@@ -141,6 +141,43 @@ angle and directional coupon properties before comparing a real assembly.
 Mesh comparisons require identical settings. The separate band solver
 currently supports the fixed isotropic configuration only.
 
+## Composite section and distributed grip
+
+For the [rebuilt KATANA example](katana.md#rebuild-a-scheduled-blade), try
+an illustrative low-density core, two reinforcement bands and a 15 mm grip.
+
+```sh
+python -m vortex.beam results/rebuilt/run --katana results/rebuilt/rotor --grip-m 0 --young-pa 3e9 --density 550 --layup examples/blade-layup.json --divisions 64 --out results/layered
+```
+
+In a design study, place `shells` and `contact` inside the beam object.
+Supply a grip origin before the active root. The contact extends outward
+from that origin and must fit inside the inactive span. Remove point
+rotational springs when using distributed contact.
+
+Each band is a scaled copy of the outer contour about its centroid.
+Provide inner scales in decreasing order, starting from an outer scale
+of one. The last inside contour bounds the core. Use convex sections or
+check nesting independently. The specified fiber angle is relative to
+the blade span. Uniaxial off-axis compliance follows the [plane stress
+transformation](https://ocw.mit.edu/courses/3-11-mechanics-of-materials-fall-1999/f193c908ec10d95c0bc67c904b65397a_MIT3_11F99_laminates.pdf).
+Area, mass and axial stiffness use differences of squared scales. Bending
+stiffness uses fourth powers. Axial strain is shared across the bonded
+section and each band contributes its own extreme longitudinal stress.
+
+The root rests on transverse line springs in N/m², integrated over the
+contact length with cubic element shape functions. Root translation and
+slope are both free. Reactions include all nodal forces and couples about
+the inner edge of the contact. Axial retention remains implicit.
+
+For the selected 2,800 rpm hover blade, this example gave 26.75 g modeled
+mass, 55.42 GPa effective axial modulus and 74.11 GPa effective bending
+modulus. The predicted axial tip displacement changed from −3.408 to
+−3.410 mm over 16 to 128 nominal beam divisions. This is a sensitivity
+study. It omits ply-level failure, shear transfer, anisotropic coupling,
+friction and contact lift-off. The solid model requires separate material
+and support inputs.
+
 ## Mesh refinement and solver check
 
 Repeat the same mesh, transfer and solid workflow with different target
