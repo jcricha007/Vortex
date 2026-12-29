@@ -137,7 +137,7 @@ def solve(span, profiles, grip, loads, young, density, omega, divisions=32):
 
 
 def analyze(run, *, katana=None, rectangle=None, stage=1, blade=1, grip_m=None,
-            young_pa, density, divisions=32):
+            young_pa, density, divisions=32, preload_rpm=None):
     rotor, _, strips, meta = read_run(run, stage, blade)
     grip = rotor.root*rotor.radius_m if grip_m is None else number(grip_m, "clamp radius")
     if grip > rotor.root*rotor.radius_m+1e-10:
@@ -170,7 +170,13 @@ def analyze(run, *, katana=None, rectangle=None, stage=1, blade=1, grip_m=None,
         span[-1] = rotor.radius_m
     loads = [(row["r_m"], row["tangent_N_m"]*row["dr_m"], row["axial_N_m"]*row["dr_m"])
              for row in strips]
-    report = solve(span, profiles, grip, loads, young_pa, density, rotor.omega, divisions)
+    rpm = rotor.rpm if preload_rpm is None else number(preload_rpm, "preload rpm")
+    if not 0 <= rpm <= 100000:
+        raise ValueError("Invalid centrifugal preload speed")
+    report = solve(span, profiles, grip, loads, young_pa, density, rpm*math.pi/30, divisions)
+    report.update(aero_rpm=rotor.rpm, preload_rpm=rpm)
+    if rpm != rotor.rpm:
+        report["warnings"].append("Aerodynamic strip loads held fixed as centrifugal preload changes.")
     report.update(stage=stage, blade=blade, section_model=source, katana=receipt,
                   inputs_sha256=meta["inputs_sha256"], rotor=rotor.name,
                   scope="Linear straight solid beam, fixed clamp, steady aerodynamic loads, centrifugal tension.")

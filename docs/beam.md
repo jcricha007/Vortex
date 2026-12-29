@@ -55,5 +55,46 @@ and 70 GPa modulus. The 20 × 40 mm section gives −4.46429 mm displacement and
 and displacements, clamp force and energy with ANVIL's analytical reference.
 The rotating tests check the exact tension profile of a uniform blade, reversal
 of rotation, bending about rotated axes and mesh sensitivity. These checks cover
-the equations and data transfer. A comparison against a rotating solid solve or
-measured deflections remains outstanding.
+the equations and data transfer.
+
+## Full solid comparison
+
+Use the [ANVIL aerodynamic transfer](anvil.md) of a single blade at zero phase,
+in KATANA coordinates with a full ymin clamp at the origin and ymax tip.
+Supply the **aerodynamic-only** transfer so the comparison can apply the
+centrifugal field exactly once. Install SciPy in an environment with ANVIL.
+
+```sh
+python -m vortex.solid results/heli-run results/heli results/heli-transfer --density 1600 --speeds 0 1500 3000 --out results/response
+```
+
+The command checks the transfer and CAD fingerprints, six aerodynamic resultants,
+clamp and tip. It reads ANVIL's SolidCase, loads, material matrix, C3D10 shape
+functions, Gauss rule and face quadrature. Vortex assembles the full 3D stiffness
+and SciPy solves the sparse systems. No external CalculiX process is involved.
+The first solve finds the displacement from centrifugal loading. Initial stresses
+at the integration points provide geometric stiffness proportional to RPM squared.
+The second solve at each speed applies the **same** aerodynamic forces to the
+prestressed solid. The outputs are incremental displacements averaged over tip
+face area. The beam comparison uses the same clamp, density and elastic modulus.
+The command writes comparison.json and tips.csv. A full mesh needs several GB
+of memory. For the optional integration test set VORTEX_SOLID_TRANSFER to the
+original transfer alongside the run and export paths.
+
+For the KATANA helicopter example the source loads came from 3,000 rpm at
+6° collective. The mesh had 47,493 quadratic tetrahedra, 86,342 nodes and
+258,726 free translations. Material assumptions were E = 70 GPa, Poisson
+ratio 0.30 and density 1,600 kg/m³. The largest relative free-DOF residual
+under the aerodynamic loads was 3.44e−7.
+
+| Preload rpm | Solid axial tip (mm) | Beam axial tip (mm) | Absolute difference relative to solid |
+| ---: | ---: | ---: | ---: |
+| 0 | −6.40554 | −6.21030 | 3.05% |
+| 1,500 | −4.61078 | −4.50049 | 2.39% |
+| 3,000 | −2.51018 | −2.46826 | 1.67% |
+
+This is a numerical comparison for one discretization and an ideal homogeneous
+blade. The preload sweep isolates stiffness. It does not predict flight loads at
+the lower speeds. Spin softening, large-deformation equilibrium, laminate behavior,
+grip compliance and aerodynamic feedback are omitted. Check solid mesh convergence
+and measured deflections before drawing conclusions about hardware.
