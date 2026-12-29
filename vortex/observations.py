@@ -22,7 +22,7 @@ def _fit(samples, name):
                 rms=float(np.sqrt(np.mean((matrix@coeff-values)**2))))
 
 
-def fit(text,groups,model):
+def samples(text,groups=None):
     columns = ["point","azimuth_deg","r_over_R","flap_deg","induced_m_s"]
     if not isinstance(text,str) or len(text)>500000:
         raise ValueError("Choose an observation CSV under 500 kB")
@@ -32,16 +32,16 @@ def fit(text,groups,model):
         raise ValueError("Invalid motion CSV") from exc
     if not rows or rows[0]!=columns or not 2<=len(rows)<=8193:
         raise ValueError("Expected 1–8192 rows of "+",".join(columns))
-    data = {point:({}, {}) for point in groups}
+    data = {point:({}, {}) for point in groups} if groups is not None else {}
     for line,row in enumerate(rows[1:],2):
         if len(row)!=5:
             raise ValueError(f"Check observation line {line}")
         label,deg,radius,flap,induced = map(str.strip,row)
         angle = number(float(deg),"Azimuth")
-        if label not in data or not 0<=angle<=360 or not (flap or induced):
+        if not label or (groups is not None and label not in data) or not 0<=angle<=360 or not (flap or induced):
             raise ValueError(f"Check flight point, azimuth and measurements on line {line}")
         theta = math.radians(angle%360)
-        blade,disc = data[label]
+        blade,disc = data.setdefault(label,({}, {}))
         if flap:
             if (theta,1.) in blade:
                 raise ValueError("Repeated flap sample at the same azimuth")
@@ -52,6 +52,11 @@ def fit(text,groups,model):
             if not 0<=r<=1 or key in disc:
                 raise ValueError("Use unique inflow locations within the disk")
             disc[key] = number(float(induced),"Induced velocity")
+    return data
+
+
+def fit(text,groups,model):
+    data = samples(text,groups)
     results = {}
     for label,(blade,disc) in data.items():
         channels = {row["quantity"] for row in groups[label]}
