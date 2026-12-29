@@ -1,57 +1,58 @@
-from copy import deepcopy
 from dataclasses import replace
-import json
-from pathlib import Path
+import importlib.util
 import unittest
 
-from vortex.case import Case
-from vortex.transient import _deficit,inputs,replay,simulate
+import numpy as np
+
+from test_coupled import trial
+from vortex.transient import Reduced,schedule,step
+
+
+def command(t,r):
+    return dict(time_rev=t,speed_fraction=r,collective_delta_deg=0,cos_deg=0,
+                sin_deg=0,inflow_delta_m_s=0,hub_axial_m_s2=0)
 
 
 class TransientTests(unittest.TestCase):
-    def setUp(self):
-        self.case = Case.read("examples/propeller.json")
-        self.drive = json.loads(Path("examples/drive.json").read_text())
-        self.schedule = json.loads(Path("examples/schedule.json").read_text())
-        self.commands = []
-        for i,(point,speed,pitch) in enumerate(zip(self.schedule["conditions"],[4550,4800,4550],[.4,.9,.5]),1):
-            point["duration_s"] = .045
-            self.commands.append(dict(trial=i,condition=i,status="eligible",rpm=speed,collective_deg=pitch,
-                                      axial_m_s=point["axial_m_s"],density_kg_m3=point["density_kg_m3"],
-                                      required_N=point["thrust_N"],duration_s=.045,cells_per_radius=20,upper_Wh=.02))
-        self.report = dict(schema="vortex.schedule/1",case=self.case.data(),plan=self.schedule,
-                           search_trials=[1,2,3],verification=deepcopy(self.commands),
-                           selected=self.commands,status="selected")
-
-    def test_work_and_rate_limits(self):
-        r = replay(self.report,self.drive)
-        self.assertAlmostEqual(r["duration_s"],.135)
-        self.assertAlmostEqual(r["balance_error_J"],0,places=7)
-        self.assertGreater(r["saturated_s"],0)
-        self.assertTrue(r["segments"][0]["achieved"])
-        self.assertFalse(r["segments"][1]["achieved"])
-        for a,b in zip(r["trace"],r["trace"][1:]):
-            dt = b["interval_s"]
-            self.assertLessEqual(abs(a["collective_deg"]-b["collective_deg"]),15*dt+1e-9)
-            self.assertLessEqual(abs(a["rpm"]-b["rpm"]),2200*dt+1e-9)
-            if dt:
-                self.assertTrue(-.04<=b["drive_Nm"]<=.1)
-        self.assertAlmostEqual(_deficit(1.,-1.,2.),.5)
-
-    def test_reverse_rotation_and_time_refinement(self):
-        a = simulate(self.case,self.commands,self.drive)
-        b = simulate(replace(self.case,rotation=-1),self.commands,self.drive)
-        self.assertAlmostEqual(a["drive_Wh"],b["drive_Wh"])
-        fine = simulate(self.case,self.commands,dict(self.drive,step_s=.0005))
-        self.assertAlmostEqual(fine["drive_Wh"],a["drive_Wh"],places=6)
-
-    def test_reject_stale_and_malformed(self):
-        for edit in (dict(step_s=0),dict(brake_Nm=-1),dict(step_s=.2),dict(extra=3)):
-            with self.assertRaises(ValueError):
-                replay(self.report,{**self.drive,**edit})
-        for edit in (dict(status="withheld"),dict(elastic=True),dict(selected=[])):
-            with self.assertRaises(ValueError):
-                inputs({**self.report,**edit})
-        self.report["selected"][1]["rpm"] = 5050
+    def test_exact_rotation_command(self):
+        ref,_ = trial()
+        c = replace(ref["case"],rotation=-1,phase_deg=30)
+        t,u,alpha,psi = schedule([command(0,0),command(2,1),command(3,1),command(5,0)],c,64)
+        self.assertAlmostEqual(t[-1],5*60/c.rpm)
+        self.assertAlmostEqual(psi[-1]-psi[0],-6*np.pi)
+        self.assertLess(alpha[64],0.)
+        self.assertGreater(alpha[-65],0.)
+        self.assertEqual(u[-1,0],0.)
         with self.assertRaises(ValueError):
-            inputs(self.report)
+            schedule([command(0,1),command(1,0)],c,64)
+
+    def test_free_vibration_energy_and_order(self):
+        errors = []
+        for n in (16,32):
+            q,v,a = np.array([[1.],[0.],[-4.]])
+            for _ in range(n):
+                q,v,a,_,_,_ = step(q,v,a,1/n,np.array([[4.]]),np.zeros((1,1)),
+                                   np.zeros(1),lambda q,v:(np.zeros(1),))
+            self.assertAlmostEqual(float(v@v+4*q@q),4.,places=10)
+            errors.append(abs(q[0]-np.cos(2.)))
+        self.assertGreater(errors[0]/errors[1],3.9)
+
+    @unittest.skipUnless(importlib.util.find_spec("scipy"),"optional SciPy")
+    def test_air_and_inertial_loads(self):
+        ref,mat = trial()
+        for sign in (-1,1):
+            c = replace(ref["case"],rotation=sign)
+            model = Reduced({**ref,"case":c},mat,None,12,3,.02)
+            d = model.disk
+            z = np.zeros(3)
+            wake = np.column_stack([d.r*2,d.r*.5*sign])
+            forces = model.air(z,z,1.,0,0,wake)[1]
+            rigid = d.loads(wake[:,0],sign*wake[:,1])
+            np.testing.assert_allclose(forces[:,2],-rigid["dT_N"]/c.blade_count)
+            np.testing.assert_allclose(forces[:,1],-sign*rigid["dQ_Nm"]/c.blade_count/d.r)
+            still = model.air(z,z,0.,0,0,wake)[1]
+            np.testing.assert_array_equal(still,0.)
+            f,_ = model.reaction(z,z,z,0.,0.,3.,still)
+            np.testing.assert_allclose(f,[0,0,-3*model.m.sum()])
+            f,_ = model.reaction(z,z,z,0.,2.,0.,still)
+            self.assertAlmostEqual(f[1],-2*(model.m@model.x[:,0]))
