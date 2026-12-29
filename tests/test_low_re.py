@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 
 from vortex.case import Case
-from vortex.low_re import direct,grids,sparse_reference
+from vortex.low_re import direct,grids,incidence,sparse_reference
 from vortex.reynolds import metrics
 
 
@@ -22,6 +22,13 @@ class Provider:
 
 
 class LowReTests(unittest.TestCase):
+    def test_incidence_extension_preserves_reference_nodes(self):
+        self.assertEqual(incidence((-8,16),6)[4:],incidence((-6,16),6))
+        self.assertEqual(incidence((-8,16),6)[::2],list(range(-8,17)))
+        for bounds,n in [((-5,16),6),((-8.5,16),6),((-8,15),6),((-90,90),18)]:
+            with self.assertRaises(ValueError):
+                incidence(bounds,n)
+
     def test_reference_stays_separate(self):
         rows = sparse_reference(Provider,Case.read("examples/hover.json"),9.)
         self.assertEqual(len(rows),14)

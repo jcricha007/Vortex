@@ -17,7 +17,17 @@ def flow_inputs(c):
                                       "eddy_viscosity_ratio","viscosity_m2_s","speed_of_sound_m_s")}
 
 
-def plan(folders,rpms,limits,cells,tip,max_steps=15000):
+def disk_limits(rings):
+    """Locate the most negative axial velocity and any incidence clipping."""
+    axial = rings["axial_m_s"]
+    i = min(range(len(axial)),key=axial.__getitem__)
+    return dict(min_axial_m_s=float(axial[i]),min_axial_r_R=float(rings["r_over_R"][i]),
+                reversed_strips=sum(v<0 for v in map(float,axial)),
+                limited_strips=sum(map(bool,rings["polar_limited"])),
+                min_alpha_deg=float(min(rings["alpha_deg"])),max_alpha_deg=float(max(rings["alpha_deg"])))
+
+
+def plan(folders,rpms,limits,cells,tip,max_steps=15000,alpha=(-6,16)):
     if not 1<=len(folders)<=12 or not 1<=len(rpms)<=16 or len(folders)*len(rpms)>100:
         raise ValueError("Use 1–12 poses, 1–16 speeds and at most 100 operating points")
     speeds = sorted(number(x,"RPM") for x in rpms)
@@ -26,7 +36,7 @@ def plan(folders,rpms,limits,cells,tip,max_steps=15000):
     entries = []
     pitches,poses = set(),set()
     for folder in folders:
-        c,req = envelope(folder,limits)
+        c,req = envelope(folder,limits,alpha)
         if c.axial_m_s!=0:
             raise ValueError("Hover maps require zero axial speed")
         key = (req["geometry_hash"],c.sections,flow_inputs(c),c.rotation,c.blade_count,c.density_kg_m3,
@@ -54,7 +64,7 @@ def run_pose(job):
     for j,speed in enumerate(speeds):
         target = out/f"point-{index*len(speeds)+j:03d}"
         case,result,row,queries = calculate(neuralfoil,folder,replace(c,rpm=speed),model)
-        row.update(point=target.name,pose=req["pose_hash"],rotation=c.rotation,
+        row.update(point=target.name,pose=req["pose_hash"],rotation=c.rotation,**disk_limits(result["rings"]),
                    min_Re=min(q["Re"] for q in queries),max_Re=max(q["Re"] for q in queries),
                    torque_Nm=result["summary"]["torque_Nm"],tip_mach=case.tip_mach,
                    thrust_per_kW=row["thrust_N"]*1000/row["power_W"] if row["status"]=="eligible" else None)
@@ -69,8 +79,8 @@ def run_pose(job):
     return batch
 
 
-def study(folders,rpms,out,limits,cells=24,tip=4,jobs=1,max_steps=15000):
-    entries = plan(folders,rpms,limits,cells,tip,max_steps)
+def study(folders,rpms,out,limits,cells=24,tip=4,jobs=1,max_steps=15000,alpha=(-6,16)):
+    entries = plan(folders,rpms,limits,cells,tip,max_steps,alpha)
     if type(jobs) is not int or not 1<=jobs<=8:
         raise ValueError("Choose from one to eight workers")
     out.mkdir(parents=True)
@@ -86,7 +96,7 @@ def study(folders,rpms,out,limits,cells=24,tip=4,jobs=1,max_steps=15000):
                   speeds=speeds,collectives=[e[1].collective_deg for e in entries],rows=rows,
                   cells_per_radius=cells,tip_subdivisions=tip,limits=limits,blade_count=base.blade_count,
                   density_kg_m3=base.density_kg_m3,rotation=base.rotation,flow_inputs=flow_inputs(base),
-                  max_steps=base.max_steps,
+                  max_steps=base.max_steps,alpha_limits=list(alpha),
                   section_model=f"NeuralFoil {neuralfoil.__version__} medium checked with small, Ncrit 9, Mach 0",
                   scope="Illustrative isolated hover. Only eligible results may be compared. "
                         "Unconfirmed controls and direction. No measured performance or structural limits.")
@@ -104,10 +114,12 @@ def main():
     p.add_argument("--tip-subdivisions",type=int,default=4)
     p.add_argument("--jobs",type=int,default=1)
     p.add_argument("--max-steps",type=int,default=15000)
+    p.add_argument("--alpha",type=int,nargs=2,default=(-6,16),metavar=("MIN","MAX"),
+                   help="extend the section grid in whole degrees while keeping half-degree spacing")
     p.add_argument("--out",type=Path,required=True)
     args = p.parse_args()
     try:
-        study(args.poses,args.rpm,args.out,args.re,args.cells,args.tip_subdivisions,args.jobs,args.max_steps)
+        study(args.poses,args.rpm,args.out,args.re,args.cells,args.tip_subdivisions,args.jobs,args.max_steps,args.alpha)
     except (ValueError,OSError,ArithmeticError,KeyError,ImportError) as exc:
         p.error(str(exc))
 

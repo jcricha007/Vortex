@@ -3,7 +3,7 @@ from dataclasses import replace
 from unittest.mock import patch
 
 from vortex.case import Case
-from vortex.hover_map import plan
+from vortex.hover_map import disk_limits,plan
 from vortex.map_review import reconcile
 from vortex.tip_request import targets
 
@@ -24,6 +24,12 @@ class MapTests(unittest.TestCase):
         self.assertEqual(rows[1][1].tip_subdivisions,4)
         self.assertFalse(rows[1][1].wake_enabled)
         self.assertIn("Illustrative",rows[0][1].source_notes[-1])
+
+    def test_reverse_flow_location_and_incidence(self):
+        limits=disk_limits(dict(axial_m_s=[.03,-.01,3.5],r_over_R=[.05,.06,.11],
+                                polar_limited=[True,False,False],alpha_deg=[-6.54,7.,8.]))
+        self.assertEqual(limits,dict(min_axial_m_s=-.01,min_axial_r_R=.06,reversed_strips=1,
+                                    limited_strips=1,min_alpha_deg=-6.54,max_alpha_deg=8.))
 
     def test_reject_changed_source_airfoil_and_stale_pose(self):
         c=replace(self.case,collective_deg=8)
@@ -62,6 +68,12 @@ class MapTests(unittest.TestCase):
                         limits=[2500,90000],blade_count=2,density_kg_m3=1.225,flow_inputs={"axial_m_s":0},
                         rotation=1,section_model="test",cells_per_radius=cells,tip_subdivisions=4,scope="test")
         a,b,c = frame(24,[6,9]),frame(38,[6]),frame(38,[9])
+        with self.assertRaises(ValueError):
+            reconcile([a,dict(b,alpha_limits=[-8,16]),c])
+        b["rows"][0]["reversed_strips"]=1
+        with self.assertRaisesRegex(ValueError,"eligibility"):
+            reconcile([a,b,c])
+        b["rows"][0]["reversed_strips"]=0
         c["rows"][0].update(status="review",reason="low confidence")
         r,s = reconcile([a,b,c])["rows"]
         self.assertAlmostEqual(r["thrust_spread_pct"],1.)
