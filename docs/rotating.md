@@ -74,3 +74,32 @@ The calculation omits local ply bending, stacking-order effects, warping,
 delamination and failure. Inspect those separately before using a layup
 as a manufacturing specification. No DF-01 material measurements were
 provided with the geometry.
+
+## Spindle, grip and root attachment
+
+```sh
+python -m vortex.rotating straight/point-004 straight-6 examples/rotating-laminate.json --grip examples/rotating-grip.json --katana-root ../Katana --divisions 64 --out attached
+```
+
+Choose a trusted KATANA checkout or omit `--katana-root` with the package
+installed. The importer verifies the CAD project file, geometry and pose.
+It reads the service spindle dimensions from KATANA and requests the
+turned profile for a tubular grip. The support includes journal bending,
+grip bending and a seated pin with independently specified pitch, flap
+and edge stiffnesses. The [example](../examples/rotating-grip.json) has
+illustrative stiffnesses and elastic constants. Replace them with fixture data.
+
+Journal and grip bending are condensed at the midpoints of their radial
+intervals. The barrel integration includes its bore, rounded slot back,
+flats and the pin hole up to the pin center. It omits side recesses and the
+pitch horn. The tail uses two rectangular plates with a reduced width near
+the pin. The captured length through the jaw end moves rigidly. Aerodynamic
+loads and blade mass inside it are retained. Hardware mass is excluded.
+
+The pin report resolves force transverse to the current pin axis and
+moment about its displaced center. Double shear and projected bearing
+are nominal averages. The model assumes seated contact. It records
+clearance without simulating slip, impacts, bolt preload, local pressure
+or fretting. Pitch reaching the service stop prevents release of a result.
+The grip stiffness inputs describe a sensitivity case. No attachment
+allowables are implied.

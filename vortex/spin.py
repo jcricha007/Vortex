@@ -64,6 +64,8 @@ class Blade:
         self.offset[:,:4,1:] = np.concatenate((pair,-pair),axis=1)
         self.offset[:,4] = self.pressure-self.center
         self.weights = np.outer(self.mass,[.25,.25,.25,.25,0.])
+        self.first = 0
+        self.free = np.ones_like(self.pivot,dtype=bool)
 
     def state(self,q,loads,omega2,tangent=True):
         """Potential, exact generalized residual and consistent tangent at fixed speed."""
@@ -87,7 +89,7 @@ class Blade:
         wrench = cumulative(np.column_stack((f,moment)))
         S = np.concatenate((skew(joints)@axis,axis),axis=1)
         residual = restoring-mv(S.transpose(0,2,1),wrench[1:])
-        out = dict(center=center,frames=frame,points=x[:,4],loads=f,wrench=wrench,
+        out = dict(center=center,frames=frame,joints=joints,points=x[:,4],loads=f,wrench=wrench,
                    energy=elastic,potential=potential,residual=residual)
         if not tangent:
             return out
@@ -118,13 +120,16 @@ class Blade:
         if q.shape!=self.pivot.shape or not np.isfinite(q).all() or np.max(abs(q))>.5:
             raise ValueError("Invalid starting rotations")
         history = []
+        free = self.free.ravel()
+        if not free.any() or np.any(q[~self.free]):
+            raise ValueError("Invalid restrained joint coordinates")
         for fraction in np.linspace(1/steps,1.,steps):
             f,w = loads*fraction,omega**2*fraction
             for it in range(max_iterations+1):
                 state = self.state(q,f,w)
-                g = state["residual"].ravel()
+                g = state["residual"].ravel()[free]
                 error = float(max(abs(g)))
-                K = state["tangent"]
+                K = state["tangent"][np.ix_(free,free)]
                 if not np.isfinite(K).all() or not np.isfinite(error):
                     raise ValueError("Nonfinite rotating equilibrium")
                 try:
@@ -136,14 +141,15 @@ class Blade:
                     break
                 if it==max_iterations:
                     raise ValueError("Rotating equilibrium did not converge")
-                dq = np.linalg.solve(K,-g).reshape(q.shape)
+                dq = np.zeros_like(q)
+                dq[self.free] = np.linalg.solve(K,-g)
                 for scale in .5**np.arange(16):
                     trial = q+scale*dq
                     if np.max(abs(trial))>.5:
                         continue
                     candidate = self.state(trial,f,w,False)
-                    if (candidate["potential"]<=state["potential"]+.0001*scale*(g@dq.ravel())
-                            or np.linalg.norm(candidate["residual"])<.5*np.linalg.norm(g)):
+                    if (candidate["potential"]<=state["potential"]+.0001*scale*(g@dq[self.free])
+                            or np.linalg.norm(candidate["residual"][self.free])<.5*np.linalg.norm(g)):
                         q = trial
                         break
                 else:

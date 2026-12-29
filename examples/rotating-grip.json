@@ -1,0 +1,7 @@
+{
+  "spindle_E_pa": 200000000000,
+  "grip_E_pa": 70000000000,
+  "pitch_Nm_rad": 80,
+  "flap_Nm_rad": 2500,
+  "edge_Nm_rad": 1200
+}

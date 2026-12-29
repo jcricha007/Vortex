@@ -10,6 +10,7 @@ import numpy as np
 from .anvil import read_run, verify_export
 from .beam import properties
 from .laminate import zones
+from . import grip as support
 from .map_source import eligible
 from .output import csv_text
 from .spin import Blade
@@ -51,13 +52,18 @@ def interpolate(x,y,r):
     return y[j-1]+t*(y[j]-y[j-1])
 
 
-def discretize(ref,material,divisions):
+def discretize(ref,material,divisions,grip=None):
     if type(divisions)!=int or not 4<=divisions<=400:
         raise ValueError("Choose 4 to 400 radial divisions")
     layers = zones(material)
     span = ref["span"]
     ends = np.array([span[0]+z["end"]*(span[-1]-span[0]) for z in layers])
     anchors = np.unique(np.r_[span,ends[:-1]])
+    if grip:
+        end = support.capture(grip[0])
+        if not span[0]<end<span[-1]:
+            raise ValueError("Grip must end inside the blade span")
+        anchors = np.unique(np.r_[anchors,end])
     anchors = anchors[np.r_[True,np.diff(anchors)>1.e-11]]
     extra = [x for x in np.linspace(span[0],span[-1],divisions+1) if min(abs(anchors-x))>1.e-8*span[-1]]
     x = np.sort(np.r_[anchors,extra])
@@ -86,18 +92,20 @@ def discretize(ref,material,divisions):
                 second[k] += t*weight*layer["inertia_density_kg_m3"]*I
         joints.append(np.linalg.inv(compliance))
     pivot = (center[1:]+center[:-1])*.5
-    return Blade(center,pressure,mass,second,np.array(joints),pivot),chord
+    blade = Blade(center,pressure,mass,second,np.array(joints),pivot)
+    return (support.attach(blade,grip) if grip else blade),chord
 
 
 def project(blade,radii,forces):
     """Linear nodal distribution preserves force and moment on each straight pressure segment."""
-    x = blade.pressure[:,0]
-    points = interpolate(x,blade.pressure,radii)
+    pressure = blade.pressure[blade.first:]
+    x = pressure[:,0]
+    points = interpolate(x,pressure,radii)
     i = np.searchsorted(x,radii).clip(1,len(x)-1)
     t = (radii-x[i-1])/(x[i]-x[i-1])
     loads = np.zeros_like(blade.pressure)
-    np.add.at(loads,i-1,(1-t[:,None])*forces)
-    np.add.at(loads,i,t[:,None]*forces)
+    np.add.at(loads,blade.first+i-1,(1-t[:,None])*forces)
+    np.add.at(loads,blade.first+i,t[:,None]*forces)
     if not np.allclose(np.cross(points,forces).sum(axis=0),np.cross(blade.pressure,loads).sum(axis=0),
                        rtol=1.e-10,atol=1.e-10):
         raise ValueError("Lost aerodynamic moment in projection")
@@ -112,14 +120,14 @@ def pitch_change(frames,chord,rotation):
 
 
 def summary(blade,chord,state,rotation):
-    change = np.degrees(pitch_change(state["frames"],chord,rotation))
-    delta = state["center"]-blade.center
+    change = np.degrees(pitch_change(state["frames"][blade.first:],chord,rotation))
+    delta = (state["center"]-blade.center)[blade.first:]
     n = np.linalg.norm(delta,axis=1)
-    x = blade.center[:,0]
+    x = blade.center[blade.first:,0]
     wrench = state["wrench"][0]
     stations = [dict(radius_m=float(r),radial_m=float(dx),tangent_m=float(dy),axial_m=float(dz),
                      pitch_change_deg=float(p),radial_pull_N=float(f))
-                for r,(dx,dy,dz),p,f in zip(x,delta,change,state["wrench"][:,0])]
+                for r,(dx,dy,dz),p,f in zip(x,delta,change,state["wrench"][blade.first:,0],strict=True)]
     return dict(rpm=float(state["omega_rad_s"]*30/math.pi),elements=len(x)-1,
                 mass_kg=float(blade.mass.sum()),peak_over_span=float(n.max()/(x[-1]-x[0])),
                 max_pitch_change_deg=float(max(abs(change))),root_force_N=wrench[:3].tolist(),
@@ -127,9 +135,9 @@ def summary(blade,chord,state,rotation):
                 strain_energy_J=float(state["energy"]),history=state["history"],stations=stations)
 
 
-def analyze(ref,material,divisions=48,steps=4):
+def analyze(ref,material,divisions=48,steps=4,grip=None):
     c = ref["case"]
-    blade,chord = discretize(ref,material,divisions)
+    blade,chord = discretize(ref,material,divisions,grip)
     loads = project(blade,ref["radii"],ref["forces"])
     data = dict(schema="vortex.rotating/1",inputs_sha256=ref["inputs_sha256"],pose=ref["pose"],
                 label=c.name,material=material,zones=zones(material),divisions=divisions,
@@ -139,6 +147,11 @@ def analyze(ref,material,divisions=48,steps=4):
     for name,omega in (("stationary",0.),("rotating",c.omega)):
         state = blade.solve(loads,omega,steps=steps)
         data[name] = summary(blade,chord,state,c.rotation)
+        if grip:
+            data["hardware"],data["support"] = grip[:2]
+            data[name]["grip"] = support.response(blade,state,grip)
+            if data[name]["grip"]["stop_margin_deg"]<=0:
+                raise ValueError("Pitch reaches the grip stop. Review contact before proceeding")
     return data
 
 
@@ -155,20 +168,36 @@ def save(out,data,tables):
         folder.rename(out)
 
 
+def read_grip(katana,ref,spec,checkout=None):
+    if spec is None:
+        if checkout:
+            raise ValueError("Use --katana-root with --grip")
+        return None
+    if checkout:
+        from .katana import use_checkout
+        use_checkout(checkout)
+    h,barrel = support.hardware(katana,ref["pose"])
+    return h,json.loads(spec.read_bytes()),barrel
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("run","katana","material"):
         parser.add_argument(name,type=Path)
     parser.add_argument("--divisions",type=int,default=48)
     parser.add_argument("--steps",type=int,default=4)
+    parser.add_argument("--grip",type=Path)
+    parser.add_argument("--katana-root",type=Path)
     parser.add_argument("--out",type=Path,required=True)
     a = parser.parse_args()
     try:
-        data = analyze(reference(a.run,a.katana),json.loads(a.material.read_bytes()),a.divisions,a.steps)
+        ref = reference(a.run,a.katana)
+        data = analyze(ref,json.loads(a.material.read_bytes()),a.divisions,a.steps,
+                       read_grip(a.katana,ref,a.grip,a.katana_root))
         save(a.out,data,{k:data[k]["stations"] for k in ("stationary","rotating")})
         print("Peak/span at fixed aerodynamic load",data["stationary"]["peak_over_span"],
               data["rotating"]["peak_over_span"])
-    except (OSError,KeyError,TypeError,ValueError,ArithmeticError,np.linalg.LinAlgError) as exc:
+    except (OSError,KeyError,TypeError,ValueError,ArithmeticError,ImportError,np.linalg.LinAlgError) as exc:
         parser.error(str(exc))
 
 
