@@ -70,6 +70,7 @@ def run_pose(job):
                    thrust_per_kW=row["thrust_N"]*1000/row["power_W"] if row["status"]=="eligible" else None)
         files = records(result)
         files["queries.csv"] = csv_text(queries)
+        row["queries_sha256"] = hashlib.sha256(files["queries.csv"].encode()).hexdigest()
         row["case_sha256"] = hashlib.sha256(files["case.json"].encode()).hexdigest()
         target.mkdir()
         for name,content in files.items():

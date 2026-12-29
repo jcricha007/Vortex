@@ -4,6 +4,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .grid import MAX_SHAPE
+
 
 class Transport:
     def __init__(self, path):
@@ -20,7 +22,8 @@ class Transport:
 
     def __call__(self,grid,u,v,angular):
         nr,nz = grid.shape
-        if (not 2<=nr<=240 or not 2<=nz<=720 or grid.r.shape!=(nr,1) or grid.rf.shape!=(nr+1,1)
+        if (not 2<=nr<=MAX_SHAPE[0] or not 2<=nz<=MAX_SHAPE[1]
+                or grid.r.shape!=(nr,1) or grid.rf.shape!=(nr+1,1)
                 or u.shape!=(nr,nz+1) or v.shape!=(nr+1,nz) or angular.shape!=(nr,nz)):
             raise ValueError("Inconsistent staggered grid dimensions")
         du = np.empty((nr,nz-1))

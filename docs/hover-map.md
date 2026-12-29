@@ -15,6 +15,15 @@ The saved section grid is self-contained. The original map retains the
 direct section check, which requires the source geometry and NeuralFoil
 to repeat. Preserve the map status when reviewing an individual run.
 
+Keep point folders under their original map when preparing ANVIL loads.
+The single-blade and whole-rotor paths both check the enclosing map
+when present. They compare direction, pose, geometry controls, solved
+loads and step count before mapping. New point records contain the
+SHA-256 digest of queries.csv. For earlier maps Vortex still compares
+the strip locations, loads, lift, drag and interpolated confidence to
+the saved rings. It cannot independently recover a missing digest.
+Use the original archive manifest when transporting those files.
+
 ## Rebuild a map
 
 Start from the [verified handoff](katana.md#check-an-entire-handoff-zip).

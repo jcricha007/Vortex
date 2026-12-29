@@ -3,13 +3,22 @@ import os
 
 import numpy as np
 
+from .case import MAX_CELLS, MAX_DOMAIN_SCALE
+
+
+def dimensions(n,scale):
+    nr = round(3*n*scale)
+    return nr,3*nr
+
+
+MAX_SHAPE = dimensions(MAX_CELLS,MAX_DOMAIN_SCALE)
+
 
 class Grid:
     # u is axial on z faces, v radial on r faces, angular momentum and p cell-centered.
     def __init__(self, case):
         n = case.cells_per_radius
-        nr = round(3 * n * case.domain_scale)
-        nz = 3 * nr
+        nr, nz = dimensions(n,case.domain_scale)
         self.shape = nr, nz
         self.plane = nr
         self.h = case.radius_m / n

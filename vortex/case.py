@@ -8,6 +8,7 @@ from pathlib import Path
 
 
 MAX_CELLS = 60
+MAX_DOMAIN_SCALE = 2
 
 
 def number(x, label):
@@ -84,7 +85,7 @@ class Case:
             ("viscosity_m2_s", 1e-7, 0.01), ("speed_of_sound_m_s", 180, 500),
             ("eddy_viscosity_ratio", 0, 0.01),
             ("root_cutout", 0.05, 0.70),
-            ("domain_scale", 1, 2),
+            ("domain_scale", 1, MAX_DOMAIN_SCALE),
             ("phase_deg", -360, 360),
             ("wake_steps_per_rev", 24, 720), ("wake_revolutions", 2, 30),
             ("wake_core_R", .005, .2),

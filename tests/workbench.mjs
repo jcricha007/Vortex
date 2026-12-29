@@ -90,9 +90,9 @@ await ids.reviewFile.onchange({target:{files:[{text:async()=>JSON.stringify({sch
 assert.match(ids.reviewNote.textContent,/converged/);
 assert.equal(ids.reviewRows.children.length,1);
   const hover={schema:"vortex.hover-map/1",name:"Hover fixture",speeds:[2400,3000],collectives:[9],
-    rows:[2400,3000].map((rpm,i)=>({rpm,collective_deg:9,pose:"a".repeat(64),queries:8,covered:8,
+    rotation:1,rows:[2400,3000].map((rpm,i)=>({rpm,rotation:1,collective_deg:9,pose:"a".repeat(64),queries:8,covered:8,
       status:i?"review":"eligible",review_strips:i,reason:i?"Direct section confidence":"",
-      thrust_N:2,power_W:10,torque_Nm:.03,thrust_per_kW:i?null:200,min_Re:4500,max_Re:65000}))};
+      thrust_N:2,power_W:10,torque_Nm:300/(rpm*Math.PI),thrust_per_kW:i?null:200,min_Re:4500,max_Re:65000}))};
   const viewMap=()=>ids.hoverMapFile.onchange({target:{files:[{text:async()=>JSON.stringify(hover)}]}});
   await viewMap();
   assert.equal(ids.hoverMapPanel.hidden,false,ids.hoverMapInfo.textContent);
@@ -112,6 +112,9 @@ assert.equal(ids.reviewRows.children.length,1);
   hover.rows[0].resolution_status[1]="review";
   await viewMap();assert.equal(ids.hoverMapPanel.hidden,true);
   hover.rows[0].resolution_status[1]="eligible";
+  hover.rows[0].torque_Nm*=-1;
+  await viewMap();assert.equal(ids.hoverMapPanel.hidden,true);
+  hover.rows[0].torque_Nm*=-1;
   hover.rows[1].rpm=2400;await viewMap();assert.equal(ids.hoverMapPanel.hidden,true);
 ids.reviewClose.onclick();
 assert.equal(ids.wakeLoads.hidden,false);
