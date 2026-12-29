@@ -101,6 +101,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.event(grid=PolarGrid(data["grid"]).data)
                 if not isinstance(data, dict) or not isinstance(data.get("text"), str):
                     raise ValueError("Expected polar CSV text and source")
+                if data["text"].lstrip("\ufeff \r\n\t").lower().startswith(("airfoil:","reynolds,")):
+                    from .experimental import measured
+                    result = measured(data["text"], data.get("source"))
+                    return self.event(grid=result["grid"], holdouts=result["holdouts"],
+                                      common_alpha_deg=result["common_alpha_deg"])
                 return self.event(grid=read_grid(data["text"], data.get("source")))
             if self.path in ("/stations", "/pyhyp"):
                 if not isinstance(data, str):

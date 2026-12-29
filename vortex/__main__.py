@@ -75,7 +75,7 @@ def cases(args):
         path = args.polar_grid
         sidecar = path.with_suffix(".source.txt")
         source = sidecar.read_text(encoding="utf-8").strip() if sidecar.is_file() else path.name
-        base.update(polar=None, polar_grid=read_grid(path.read_text(encoding="utf-8-sig"), source))
+        base.update(polar=None, zero_lift_deg=None, polar_grid=read_grid(path.read_text(encoding="utf-8-sig"), source))
     points = itertools.product(args.rpm or [case.rpm], args.collective or [base["collective_deg"]],
                                args.cells or [case.cells_per_radius], args.domain or [case.domain_scale],
                                args.spacing or [None])

@@ -33,6 +33,35 @@ python -m vortex.airfoil --xfoil low.pol medium.pol high.pol --out results/xfoil
 
 The generated Vortex grid uses log-Re interpolation and flags out-of-range queries. The KATANA CSV preserves all supplied Reynolds bounds and repeats the Mach-independent values at the Mach endpoints. The builder omits the KATANA CSV when the expanded grid exceeds KATANA's dimensions. With the FPV sample, five stations and five Reynolds levels, the native KATANA interpolator agreed with Vortex at three interior points to within 1e-12. This checks data exchange only.
 
+## Measured low-Reynolds polars
+
+Import a UIUC LSAT drag file (.DRG or .txt) or a single-profile CSV with header
+`reynolds,alpha_deg,cl,cd` through the polar import button. Keep each surface
+condition and airfoil separate. The importer uses the mean drag column alongside
+the lift and incidence from the same run. A lift-only file contains moment
+instead of drag and is rejected. For a local check use the UIUC
+[MH32](https://m-selig.ae.illinois.edu/pd/pub/lsat/vol2/MH32.DRG),
+[S5010](https://m-selig.ae.illinois.edu/pd/pub/lsat/vol2/S5010.DRG) or
+[clean E387](https://m-selig.ae.illinois.edu/pd/pub/lsat/vol4/e387_c_drg.txt) data.
+
+```sh
+python -m vortex.airfoil --measured MH32.DRG --out results/mh32
+```
+
+The command keeps every breakpoint within the common angle range. It linearly
+interpolates the other curves onto these angles. Queries use log Reynolds number.
+The resulting grid holds span and Mach constant. Check the recorded gaps between
+measurements in polar.json. Interior Reynolds levels are withheld one at a time,
+then predicted from adjacent sweeps at their original measurement angles. With
+only two levels no such check is possible.
+
+The MH32 example spans Re 59,500 to 298,800 and −3.77° to 11.55°. Holding out
+Re 99,400 gave mean absolute errors of 0.0170 in Cl and 0.00171 in Cd over ten
+angles. These quantify interpolation for that profile only. The FPV sample needs
+matching sections down to about Re 1,524. The importer accepts measurements
+there when supplied. Using an unrelated airfoil or extending the endpoints
+would conceal the missing data.
+
 ## Section data coverage
 
 After a steady solve open **Section data coverage** for the actual Reynolds number, Mach, span and angle at each strip. The same data appear in `polar-strips.csv` and `polar-coverage.json`. The latter records which axes were held constant, observed and table ranges, and a suggested grid per rotor. Constant axes accept all queries by construction. A numerical lookup inside the bounds does not establish physical accuracy.
