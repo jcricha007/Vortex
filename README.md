@@ -1,6 +1,6 @@
 # Vortex
 
-**Rotor CFD for hover and axial flight** · 0.5.7 engineering preview
+**Rotor CFD for hover and axial flight** · 0.5.8 engineering preview
 
 Vortex solves the axisymmetric incompressible flow around one rotor or a coaxial pair.
 Blade elements apply thrust and torque to the grid, and the local flow feeds
@@ -19,6 +19,11 @@ also reads **volumetric OpenFOAM and VTK results** directly.
 
 ### Check a prediction
 
+Replay [blade motion and disk measurements](docs/flight.md#offset-hinge-and-independent-measurements)
+or [reduce wind-tunnel forces](docs/sections.md#low-reynolds-reference-and-balance-data).
+Explore [grip stiffness and directional materials](docs/beam.md#grip-flexibility-and-directional-stiffness)
+on an ANVIL solid and inspect the incremental displacement in 3D.
+
 Use the [APC pitch audit](docs/verification.md#apc-station-and-pitch-audit)
 to compare manufacturer geometry with measured blade stations. Generate
 [KATANA section requests](docs/sections.md#katana-station-measurements) at the
@@ -35,6 +40,10 @@ Use [power uncertainty](docs/optimization.md#power-uncertainty) to see whether a
 equal-thrust improvement survives changes in grid resolution and measurement error.
 
 ### From a blade design to an operating point
+
+[Schedule RPM and collective](docs/optimization.md#schedule-rpm-and-collective)
+over an ordered set of thrust requirements. [Compare blade designs](docs/optimization.md#compare-blade-designs)
+by shaft energy and mass, subject to loading, stress and deflection constraints.
 
 Use [Optimize rotor](docs/optimization.md) to search chord, twist, speed and pitch
 at a required thrust. [Minimize worst-case power](docs/optimization.md#operating-envelope)

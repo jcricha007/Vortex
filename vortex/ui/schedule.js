@@ -26,22 +26,56 @@ function settings(){
   return plan;
 }
 
+function variants(){
+  const variants=$("schVariants").value.trim().split(/\r?\n/).map(line=>{
+    const values=list(line);
+    if(values.length!==3) throw new Error("Enter two chord scales and one twist increment per row.");
+    const [root_chord_scale,tip_chord_scale,tip_twist_deg]=values;
+    return {root_chord_scale,tip_chord_scale,tip_twist_deg};
+  });
+  const beam={young_pa:$("schE").valueAsNumber*1e9,density_kg_m3:$("schRho").valueAsNumber};
+  for(const [id,key,scale] of [["schMass","max_blade_mass_kg",.001],["schDefl","max_deflection_m",.001],
+      ["schStress","max_normal_pa",1e6],["schMoment","max_grip_moment_nm",1]]){
+    if($(id).value.trim()) beam[key]=$(id).valueAsNumber*scale;
+  }
+  if($("schFlap").value.trim()||$("schEdge").value.trim()){
+    beam.grip_Nm_rad=[$("schFlap").valueAsNumber,$("schEdge").valueAsNumber];
+  }
+  return {beam,variants};
+}
+
 export function setupSchedule(api){
   const panel=$("schedulePanel"),status=$("scheduleStatus"),rows=$("scheduleRows");
   $("scheduleClose").onclick=$("scheduleSetup").oninput=()=>{panel.hidden=true;};
+  $("schDesign").onchange=()=>{$("schDesignInputs").hidden=!$("schDesign").checked;};
   function save(id,name,data,type="text/csv"){
     $(id).disabled=!data;
     $(id).onclick=()=>api.download(name,new Blob([data],{type}));
   }
-  function render({report,controls,csv}){
-    const selected=report.selected;
+  function render({report,controls,csv,design_csv}){
+    const schedule=design_csv?(report.best?report.studies[report.best-1]:null):report;
+    const selected=schedule?.selected||[];
+    if(design_csv){
+      $("schDesignTable").hidden=$("schDesignCSV").hidden=false;
+      save("schDesignCSV","designs.csv",design_csv);
+      for(const r of report.rows){
+        const tr=document.createElement("tr");
+        for(const [v,scale] of [[r.design,1],[r.root_chord_scale,1],[r.tip_chord_scale,1],[r.tip_twist_deg,1],
+              [r.blade_mass_kg,1000],[r.deflection_m,1000],[r.peak_normal_pa,1e-6],[r.upper_Wh,1]]){
+          tr.insertCell().textContent=v==null?"–":fmt(v*scale);
+        }
+        tr.insertCell().textContent=r.design===report.best?"Selected":r.reason||(r.pareto?"Pareto":"Eligible");
+        if(r.design===report.best) tr.className="winner";
+        $("schDesignRows").append(tr);
+      }
+    }
     if(!selected.length){
-      const bad=report.verification.concat(report.rows).find(r=>r.status!=="eligible");
-      status.textContent=report.reason+(bad?" · "+(bad.reason||bad.status):"")+" · See Trials CSV.";
+      const bad=schedule?.verification.concat(schedule.rows).find(r=>r.status!=="eligible");
+      status.textContent=(schedule?.reason||"No feasible design")+(bad?" · "+(bad.reason||bad.status):"")+" · See report.";
     }else{
       const warnings=[...new Set(selected.map(r=>r.warnings).filter(Boolean))];
-      status.textContent=fmt(report.energy_Wh)+" Wh shaft · "+fmt(report.upper_Wh)+" Wh upper · "+
-        selected[0].cells_per_radius+" cells/R · "+(report.verification.length?"Pitch re-trimmed on finer grid. ":"Search grid only. ")+warnings.join(" ");
+      status.textContent=fmt(schedule.energy_Wh)+" Wh shaft · "+fmt(schedule.upper_Wh)+" Wh upper · "+
+        selected[0].cells_per_radius+" cells/R · "+(schedule.verification.length?"Pitch re-trimmed on finer grid. ":"Search grid only. ")+warnings.join(" ");
     }
     for(const r of selected){
       const tr=document.createElement("tr");
@@ -52,26 +86,31 @@ export function setupSchedule(api){
       use.onclick=()=>{
         if(api.active()) return;
         const {rpm,collective_deg,axial_m_s,density_kg_m3,cells_per_radius}=r;
-        api.populate({...report.case,rpm,collective_deg,axial_m_s,density_kg_m3,cells_per_radius,wake_enabled:false});
+        api.populate({...schedule.case,rpm,collective_deg,axial_m_s,density_kg_m3,cells_per_radius,wake_enabled:false});
       };
       tr.insertCell().append(use);rows.append(tr);
     }
     save("scheduleCSV","controls.csv",controls);
     save("scheduleTrials","trials.csv",csv);
-    save("scheduleJSON","schedule.json",JSON.stringify(report,null,2)+"\n","application/json");
+    save("scheduleJSON",design_csv?"design.json":"schedule.json",JSON.stringify(report,null,2)+"\n","application/json");
   }
   $("scheduleRun").onclick=async()=>{
     if(api.active()) return;
     api.start();
     panel.hidden=false;rows.replaceChildren();
+    $("schDesignRows").replaceChildren();
+    $("schDesignCSV").hidden=$("schDesignTable").hidden=true;
     for(const id of ["scheduleCSV","scheduleTrials","scheduleJSON"]) $(id).disabled=true;
     let done=false;
     try{
       const plan=settings();
       status.textContent="Checking control ranges…";
-      await api.stream("/schedule",{case:api.readCase(),plan},event=>{
+      const request={case:api.readCase(),plan};
+      if($("schDesign").checked) request.designs=variants();
+      await api.stream("/schedule",request,event=>{
         if(event.report){render(event);done=true;return;}
-        status.textContent=(event.verification?"Verifying ":"Trimming ")+event.condition+"/"+plan.conditions.length+
+        status.textContent=(event.design?"Design "+event.design+" · ":"")+
+          (event.verification?"Verifying ":"Trimming ")+event.condition+"/"+plan.conditions.length+
           " · "+event.rpm+" rpm · Iteration "+event.iteration+" · Step "+event.step;
       });
       if(!done) throw new Error("Incomplete control schedule.");

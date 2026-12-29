@@ -40,19 +40,25 @@ Version 0.5.7 adds [linear inflow and blade flapping](flight.md#nonuniform-inflo
 [structural mesh and solver comparisons](beam.md#mesh-refinement-and-solver-check)
 and [multi-condition optimization](optimization.md#operating-envelope).
 
+Version 0.5.8 adds [offset hinges and per-point measurements](flight.md#offset-hinge-and-independent-measurements),
+[balance reduction](sections.md#low-reynolds-reference-and-balance-data),
+[directional blade stiffness and flexible grips](beam.md#grip-flexibility-and-directional-stiffness),
+[speed and pitch scheduling](optimization.md#schedule-rpm-and-collective)
+and [structurally constrained design studies](optimization.md#compare-blade-designs).
+
 ## Next engineering checks
 
-1. Reproduce ROBIN blade motion at the measured hinge offset, with independent
-   inflow and section lift data. The gradient and central hinge left the mean
-   CT/σ error near +0.0415. Keep moment predictions separate from measured thrust.
+1. Compare independent ROBIN motion and inflow records with the new fit.
+   The 50.8 mm offset alone leaves the CT/σ bias near +0.0415. Measure blade
+   mass moments and check pitch and lift references before revising the model.
 2. Match a particular APC blade revision to its own tunnel measurements.
    The 2026 PE0 and historical geometries differ in both pitch and section data.
 3. Obtain low-Reynolds polars on the actual KATANA profiles, starting at 47%
    and 81% span. Check sensitivity to surface finish and turbulence.
-4. Test grip compliance and directional stiffness against physical measurements.
-   The two numerical assemblies share the load transfer and material assumptions.
-5. Compare design rankings with independently measured power and thrust errors
-   and unsampled operating conditions. Recheck altered geometry in CAD.
+4. Check predicted grip rotation and blade bending against measured loads,
+   coupon constants and deflections. Test sensitivity to support footprint.
+5. Compare schedules against measured power, transient torque and actuator
+   rate limits. Verify candidates on unsampled conditions and refined solids.
 
 ## Development and verification
 
