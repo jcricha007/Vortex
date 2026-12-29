@@ -4,6 +4,7 @@ from collections import deque
 import numpy as np
 
 from .disk import Disk
+from .coverage import assess
 from .grid import Grid
 from .reference import bemt
 
@@ -201,6 +202,7 @@ class Run:
         })
         return {
             "case": c.data(), "summary": summary, "warnings": list(dict.fromkeys(notes)),
+            "coverage": assess(c, stages, self.converged),
             "stages": stages,
             "reference": bemt(c),
             "history": self.history, "rings": stages[0]["rings"],

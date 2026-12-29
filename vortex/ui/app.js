@@ -144,7 +144,28 @@ function fail(e) {
 function number(value, digits=2) {
   return value == null ? "—" : value.toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits});
 }
+function coverage(report){
+  $("coveragePanel").hidden=!report;
+  if(!report) return;
+  const pct=x=>x==null?"undefined":number(100*x,1)+"%";
+  $("coverageNotes").textContent=(report.converged?"":"Unsettled solution. ")+report.stages.map(s=>
+    "R"+s.stage+" · "+s.flagged+"/"+s.sections+" flagged · "+pct(s.thrust_share)+" of absolute thrust, "+
+    pct(s.torque_share)+" of absolute torque · "+s.below_Re_100000+" strips below Re 100,000. "+
+    (s.constant_axes.length?"Constant axes "+s.constant_axes.join(", ")+". ":"")+
+    "Suggested Re levels "+s.requested_grid.reynolds.join(", ")+".").join("  /  ");
+  $("coverageRows").replaceChildren(...report.strips.map(row=>{
+    const tr=document.createElement("tr");
+    tr.className=row.review?"excluded":"";
+    for(const v of [row.stage,row.r_over_R,row.Re,row.mach,row.alpha_deg,row.dT_N,row.dQ_Nm])
+      tr.insertCell().textContent=Number(v.toPrecision(5)).toString();
+    tr.insertCell().textContent=row.issues||"No limit hit";
+    return tr;
+  }));
+  $("coverageSave").onclick=()=>download("polar-coverage.json",
+    new Blob([JSON.stringify(report,null,2)+"\n"],{type:"application/json"}));
+}
 function display() {
+  coverage(result?.coverage);
   const s = result?.summary;
   const power = s?.shaft_power_W, kilo = Math.abs(power)>=1000;
   const params=[

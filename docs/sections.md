@@ -33,6 +33,14 @@ python -m vortex.airfoil --xfoil low.pol medium.pol high.pol --out results/xfoil
 
 The generated Vortex grid uses log-Re interpolation and flags out-of-range queries. The KATANA CSV preserves all supplied Reynolds bounds and repeats the Mach-independent values at the Mach endpoints. The builder omits the KATANA CSV when the expanded grid exceeds KATANA's dimensions. With the FPV sample, five stations and five Reynolds levels, the native KATANA interpolator agreed with Vortex at three interior points to within 1e-12. This checks data exchange only.
 
+## Section data coverage
+
+After a steady solve open **Section data coverage** for the actual Reynolds number, Mach, span and angle at each strip. The same data appear in `polar-strips.csv` and `polar-coverage.json`. The latter records which axes were held constant, observed and table ranges, and a suggested grid per rotor. Constant axes accept all queries by construction. A numerical lookup inside the bounds does not establish physical accuracy.
+
+A strip is flagged once if the lookup clips, the generic lift cap is reached, or supplied confidence is below 0.8. Reasons can overlap. The flagged load fraction is the sum of absolute flagged strip contributions divided by the total of their absolute values. The metric stays undefined for a zero denominator. It estimates exposure to missing section data, not the size of the resulting error. Review unsettled runs separately. The suggested levels extend Re by about 10% on either side and angle by 1° on either side. They describe data to acquire. Do not extend an existing table by copying edge values to these bounds.
+
+With KATANA's FPV tri-blade and a five-level table starting at Re 10,000, nine of eleven strips fell below the first Reynolds level. They accounted for 67.25% of absolute thrust and 62.52% of absolute torque in that run. The smallest requested Re was 1,524, below the built-in plate model's permitted range. Use independent section data there.
+
 ## Tabulated data
 
 Use **Fluid & section model → Import polar grid CSV** or add `--polar-grid section.csv` to a run. Vortex accepts KATANA's six-column CSV with optional confidence.

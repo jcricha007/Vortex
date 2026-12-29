@@ -81,7 +81,7 @@ def compare(case, text, source, rpm=None, emit=None):
         notify(0, None)
         key = (speed, advance)
         if ct <= 0 or cp <= 0:
-            status, predicted, warning = "excluded", {}, "Measured point outside positive powered operation."
+            status, predicted, warning, coverage = "excluded", {}, "Measured point outside positive powered operation.", {}
         else:
             if key not in cache:
                 operating = replace(case, rpm=speed, axial_m_s=axial, wake_enabled=False)
@@ -92,17 +92,21 @@ def compare(case, text, source, rpm=None, emit=None):
                     warning = " | ".join(s for s in (check["reason"], check["warnings"]) if s)
                     predicted = (coefficients(result["summary"], speed, diameter, case.density_kg_m3, advance)
                                  if result["summary"]["converged"] else {})
-                    cache[key] = status, predicted, warning
+                    coverage = result["coverage"]["stages"][0]
+                    cache[key] = status, predicted, warning, coverage
                 except (ValueError, ArithmeticError) as exc:
-                    cache[key] = "failed", {}, str(exc)
-            status, predicted, warning = cache[key]
+                    cache[key] = "failed", {}, str(exc), {}
+            status, predicted, warning, coverage = cache[key]
         for quantity, measured in zip(("prop_CT", "prop_CP", "eta"), [ct, cp, *eff]):
             value = predicted.get(quantity)
             delta = value - measured if value is not None else None
             rows.append(dict(sample=i, rpm=speed, collective_deg=case.collective_deg, J=advance,
                              axial_m_s=axial, quantity=quantity, measured=measured, predicted=value,
                              error=delta, bias_pct=100*delta/abs(measured) if measured and delta is not None else None,
-                             uncertainty=None, within_band=None, status=status, warnings=warning))
+                             uncertainty=None, within_band=None, status=status, warnings=warning,
+                             flagged_sections=coverage.get("flagged"), flagged_thrust_share=coverage.get("thrust_share"),
+                             flagged_torque_share=coverage.get("torque_share"),
+                             section_limits=" | ".join(coverage.get("reasons", {}))))
     return dict(schema="vortex.propbench/1", version=__version__, case=case.data(), source=source,
                 sha256=hashlib.sha256(text.encode()).hexdigest(), solves=len(cache), rows=rows,
                 convention="n in rev/s, D in m. CT=T/(rho n^2 D^4), CP=P/(rho n^3 D^5), J=V/(nD)",
