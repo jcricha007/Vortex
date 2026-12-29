@@ -81,6 +81,25 @@ For the revolved field the velocity is (radial cos θ − swirl sin θ, radial s
 
 Native rendering was exercised with VTK 9.7.2 on Windows. Tests cover rotating vector components, a nonsymmetric XML volume, a one-cell OpenFOAM fixture, and rejection of a case without a mesh. The OpenFOAM fixture tests file interchange only. Keep solver and mesh acceptance separate from visualization. Check summary.json and the native solver logs before interpreting a view.
 
+## Inspect combined blade loads
+
+Generate [combined fields](anvil.md#check-the-clamped-response-and-inspect-loads)
+and open the volume for one blade at a time.
+
+```sh
+python -m vortex.view inspection/blade-1.vtu --deform 1 --field linear_magnitude_mm
+python -m vortex.view inspection/blade-2.vtu --deform 0 --field reaction_magnitude_N
+```
+
+Use **F** to switch between linear displacement in mm, applied force
+per node in N and clamp reaction per node in N. **B** toggles the
+undeformed mesh, **M** shows edges and **R** fits the current shape.
+Only the geometry is magnified. The combined field includes inertial loads.
+The warning for large motion stays visible while changing quantities.
+The nodal force colors depend on mesh density. Use the section and root
+reports to compare blades. The forces and reaction vectors in the VTU
+use KATANA axes and SI units.
+
 ## Export a line profile
 
 Use XYZ endpoints in metres in the saved field frame. For example, to cut across the wake at Z = 1 m, run

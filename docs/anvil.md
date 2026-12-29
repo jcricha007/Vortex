@@ -131,6 +131,48 @@ the centrifugal N/kg column by a measured mass to rescale that component
 at fixed speed and unchanged mass distribution. The common density or
 blade mass does not establish actual spanwise mass or bending stiffness.
 
+### Check the clamped response and inspect loads
+
+The `combined` folder above contains the inputs to the following checks.
+Use ANVIL and NumPy for the section report. The linear solve additionally
+requires SciPy, and the optional volume export and viewer require VTK.
+
+```sh
+python -m vortex.rotor_review combined --out cuts
+python -m vortex.rotor_static combined --fields --out response
+python -m vortex.rotor_review combined --static response --out inspection --vtu
+python -m vortex.view inspection/blade-1.vtu --deform 1
+```
+
+Each blade in `sections.csv` has 21 cuts by default. The first includes
+all applied loads. Interior cuts sum the nodal loads strictly outboard
+of the plane and move the moment to its intersection with the radial
+axis. The last cut is just outside the tip. Use `--stations` to change
+the sampling. The results follow the discrete nodal distribution.
+Near a cut the signed weights of a quadratic element can produce jumps.
+Do not interpret the curves as local stress or pressure.
+
+The static check solves each C3D10 solid separately. It reads the
+exported forces once, enforces the full planar clamp, evaluates elastic
+forces again at the element quadrature points and subtracts any direct
+loads at the supports. It performs up to three displacement corrections
+using the same sparse factorization. Computing strain from relative nodal
+displacements reduces cancellation on long, thin blades. The free residual
+norm divided by the larger of 1 N and the free applied force norm must
+be at most 1e-5. Strain energy must match half the external work within
+1e-6 relative to that work, using a 1e-12 J floor. Each reaction must
+balance its load to 1e-6 relative, with a 1 N or 1 N m reference floor.
+The `static.json` file records these checks and the peak displacement.
+Optional NPZ files preserve mesh order and zero-based support IDs.
+
+This is a small-displacement linear check without stress stiffening,
+geometric nonlinearity or fluid feedback. A peak above 5% of span
+triggers a review flag. This reporting convention is an engineering
+screen only. Smaller displacements do not establish accuracy or safety.
+For large motion, retain the original load case and repeat with measured
+mass, stiffness, attachment geometry and a suitable nonlinear model.
+See [3D viewing](viewer.md#inspect-combined-blade-loads).
+
 ## Local check
 
 With KATANA 0.7.0 and ANVIL 0.40.0 the 325 mm sample at 3,000 rpm and 6 degrees collective converged using the generic section model. A 9 mm standard mesh trial failed the native element checks. The 4.5 mm thin-feature recipe passed on the paired STEP. Mesh sizing is specific to this geometry.

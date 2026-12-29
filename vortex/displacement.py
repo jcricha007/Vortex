@@ -5,6 +5,14 @@ import numpy as np
 
 
 def write_response(path, mesh, rpm, increment, preload, aero_rpm):
+    write_fields(path,mesh,{"aero_increment_m":increment,"centrifugal_preload_m":preload},
+                 {"magnitude_mm":np.linalg.norm(increment,axis=1)*1000,"axial_mm":-increment[:,2]*1000,
+                  "tangent_mm":-increment[:,0]*1000,"radial_mm":increment[:,1]*1000},
+                 {"preload_rpm":rpm,"aero_rpm":aero_rpm})
+
+
+def write_fields(path,mesh,vectors,scalars,metadata):
+    """Write an ANVIL mesh in its original axes, with the first vector active."""
     import vtk
     from vtk.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
 
@@ -21,20 +29,20 @@ def write_response(path, mesh, rpm, increment, preload, aero_rpm):
     cells.SetData(numpy_to_vtkIdTypeArray(np.arange(len(elements)+1,dtype=np.int64)*10,deep=True),
                   numpy_to_vtkIdTypeArray(elements.ravel(),deep=True))
     grid.SetCells(vtk.VTK_QUADRATIC_TETRA,cells)
-    for key,values in (("aero_increment_m",increment),("centrifugal_preload_m",preload)):
+    for key,values in vectors.items():
         if np.shape(values)!=xyz.shape or not np.isfinite(values).all():
-            raise ValueError("Supply finite node displacement vectors")
+            raise ValueError("Supply finite node vectors")
         data = numpy_to_vtk(np.ascontiguousarray(values,dtype=float),deep=True)
         data.SetName(key)
         grid.GetPointData().AddArray(data)
-    grid.GetPointData().SetActiveVectors("aero_increment_m")
-    for key,values in (("magnitude_mm",np.linalg.norm(increment,axis=1)),
-                       ("axial_mm",-increment[:,2]),("tangent_mm",-increment[:,0]),
-                       ("radial_mm",increment[:,1])):
-        a = numpy_to_vtk(np.ascontiguousarray(values*1000),deep=True)
+    grid.GetPointData().SetActiveVectors(next(iter(vectors)))
+    for key,values in scalars.items():
+        if np.shape(values)!=(len(xyz),) or not np.isfinite(values).all():
+            raise ValueError("Supply finite node scalars")
+        a = numpy_to_vtk(np.ascontiguousarray(values,dtype=float),deep=True)
         a.SetName(key)
         grid.GetPointData().AddArray(a)
-    for key,value in (("preload_rpm",rpm),("aero_rpm",aero_rpm)):
+    for key,value in metadata.items():
         a = numpy_to_vtk(np.array([value],float),deep=True)
         a.SetName(key)
         grid.GetFieldData().AddArray(a)
