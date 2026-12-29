@@ -157,7 +157,9 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == "/flight":
                     from .flight import analyze
                     from .output import csv_text
-                    report = analyze(case, data.get("speed_m_s"), data.get("height_R"), data.get("samples", 72))
+                    report = analyze(case, data.get("speed_m_s"), data.get("height_R"), data.get("samples", 72),
+                                     cos_deg=data.get("cos_deg", 0.), sin_deg=data.get("sin_deg", 0.),
+                                     trim=data.get("trim", False))
                     return self.event(report=report, csv=csv_text(report["azimuth"]))
                 if self.path == "/measure":
                     from .measure import HOVER, compare

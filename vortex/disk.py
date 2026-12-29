@@ -20,12 +20,13 @@ class Disk:
         self.pitch = np.deg2rad(np.interp(mid, span, twist) + case.collective_deg)
         self.sections = Sections(case)
 
-    def loads(self, axial, swirl):
-        """Input arrays correspond to active annuli. Return totals over all blades per ring."""
+    def loads(self, axial, swirl, pitch_offset=0.):
+        """Active annuli, optional azimuth pitch offset in radians. Totals over all blades per ring."""
         c = self.case
         tangential = c.omega * self.r - swirl
         phi = np.arctan2(axial, tangential)
-        alpha = self.pitch - phi
+        pitch = self.pitch + pitch_offset
+        alpha = pitch - phi
         a_deg = np.rad2deg(alpha)
         speed_sq = tangential**2 + axial**2
         cl, cd, limited, confidence = self.sections.evaluate(
@@ -39,7 +40,7 @@ class Disk:
         torque = scale * (cl * np.sin(phi) + cd * np.cos(phi)) * self.r
         return {
             "r_over_R": self.r / c.radius_m, "dr_m": self.dr, "chord_m": self.chord,
-            "pitch_deg": np.rad2deg(self.pitch), "alpha_deg": a_deg,
+            "pitch_deg": np.rad2deg(pitch), "alpha_deg": a_deg,
             "axial_m_s": axial, "swirl_m_s": swirl,
             "Re": self.chord * np.sqrt(speed_sq) / c.viscosity_m2_s,
             "mach": np.sqrt(speed_sq) / c.speed_of_sound_m_s,
