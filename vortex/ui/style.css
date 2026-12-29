@@ -51,7 +51,9 @@ aside p:empty { display:none }
 #timing.warn { color:var(--warm) }
 #trimRun { width:100%; color:var(--main) }
 #runStudy { color:var(--main); background:var(--active) }
-#comparison { margin-bottom:16px }
+#comparison,#measurementPanel { margin-bottom:16px }
+#measurementPanel .foot { line-height:1.6; overflow-wrap:anywhere }
+#measurementWarnings,#measurementRows tr.excluded { color:var(--warm) }
 #studyStatus,#studyNotes,#chartReadout { color:var(--dim); font:12px/1.6 var(--mono); overflow-wrap:anywhere }
 #studyStatus,#studyNotes { padding:0 16px 12px }
 #studyNotes { padding-top:9px }

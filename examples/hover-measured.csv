@@ -1,0 +1,4 @@
+radius_m,blade_count,rotation,rpm,collective_deg,axial_m_s,density_kg_m3,quantity,measured,uncertainty
+1.143,2,1,1250,5,0,1.225,CT,0.00213,
+1.143,2,1,1250,8,0,1.225,CT,0.00459,
+1.143,2,1,1250,12,0,1.225,CT,0.00796,

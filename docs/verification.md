@@ -49,6 +49,20 @@ The sequence is nonmonotone and the root intersects different fractions of
 cells. No formal order of convergence or grid-independent wake is claimed.
 The outer boundary locations and uniform eddy viscosity are held fixed.
 
+## Comparing measured runs
+
+Open the hover example and choose **Compare measurements → NASA hover** to rerun the three points using the current numerical and polar settings. The benchmark checks planform, active root, radius and blade count. The table keeps the input case and shows the signed prediction error, the percent error relative to the magnitude of the measurement, and any user-specified absolute band. The reference density in the example is a modeling assumption. Measurements never enter the solver.
+
+For another rotor, choose **Test stand CSV** and follow [the example header](../examples/hover-measured.csv). Use one row per measured quantity, with SI units and one of `CT`, `CQ`, `CP`, `thrust_N`, `torque_Nm` or `shaft_power_W`. Coefficients use the primary radius, area and tip speed from the model guide. Use signed torque about +Z applied to the air and the sum of the driving powers. Supply a nonnegative absolute uncertainty or leave that cell blank. A zero measurement has no relative error.
+
+For a pair also include `spacing_R,secondary_blades,secondary_rotation,secondary_rpm,secondary_collective_deg`. Supply measured speed and pitch for both shafts. The case provides the blade geometry, fluid viscosity, sound speed and numerical settings. Confirm the stations, cutout, airfoil and sensor conventions match the test yourself. This comparison covers steady aggregate performance. It cannot establish agreement of unsteady or local blade loads.
+
+```sh
+python -m vortex.measure examples/hover.json examples/hover-measured.csv --out results/measured
+```
+
+The CLI retains the input CSV, `residuals.csv` and `comparison.json` with case, version, source, measurement hash and error statistics by quantity. Identical operating points share a solve. Each repeat measurement counts separately. Failed or step-limited solves are excluded from bias, mean absolute error and root mean square error and give exit code 2. Uncertainty bands are user-supplied comparisons, without a statistical confidence interpretation.
+
 ## Reproduction
 
 Run from the checkout root with Python and NumPy. Use new output paths.

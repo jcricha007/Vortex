@@ -2,6 +2,7 @@ import {wake, loading, convergence} from "./plots.js";
 import {viewer} from "./scene.js";
 import {refresh,loadControls,readControls,stationsText,trimSettings} from "./controls.js";
 import {setupStudies} from "./study.js";
+import {setupMeasurements} from "./measure.js";
 import {loadChart} from "./spectrum.js";
 
 const $ = id => document.getElementById(id);
@@ -339,7 +340,7 @@ async function example(kind, solve=false){
   finally{busy(false);}
 }
 $("inputs").oninput=e=>{
-  if(e.target.closest("#studySetup")) return;
+  if(e.target.closest("#studySetup")||e.target.closest("#measurementSetup")) return;
   if(!["example","csvFile","gridFile"].includes(e.target.id) && !e.target.id.startsWith("trim")) edit();
 };
 $("trimRun").onclick=()=>{if(!controller && $("form").reportValidity()) run(true);};
@@ -411,11 +412,13 @@ $("saveScene").onclick=()=>$("scene").toBlob(blob=>{
 $("stage").onchange=()=>{ $("cut").value=0; plotBlade(); };
 $("radial").onchange=$("cut").oninput=plotBlade;
 $("theme").onclick=()=>{ document.documentElement.classList.toggle("light"); plots(); };
-setupStudies({readCase,populate,run,parse,stream,download,message,fail,busy,
+const api={readCase,populate,run,parse,stream,download,message,fail,busy,
   active:()=>!!controller || $("inputs").disabled,
   start:()=>{controller=new AbortController();busy(true);},
   finish:()=>{controller=null;busy(false);}
-});
+};
+setupStudies(api);
+setupMeasurements(api);
 new ResizeObserver(plots).observe(document.querySelector("main"));
 display();
 example("hover",true);

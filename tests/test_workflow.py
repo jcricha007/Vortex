@@ -152,7 +152,7 @@ class ServerTests(unittest.TestCase):
 
     def test_assets_and_restricted_origin(self):
         for path in ["/", "/app.js", "/plots.js", "/scene.js", "/controls.js", "/study.js", "/style.css",
-                       "/spectrum.js", "/hover.json", "/propeller.json", "/coaxial.json"]:
+                       "/spectrum.js", "/measure.js", "/hover.json", "/propeller.json", "/coaxial.json"]:
             self.assertEqual(self.request(path)[0], 200)
         self.assertEqual(self.request("/../README.md")[0], 404)
         self.assertEqual(self.request("/", Host="other.invalid")[0], 403)

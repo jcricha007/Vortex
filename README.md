@@ -27,6 +27,8 @@ Grid, domain and wake sampling sweeps automatically report
 Open a point with **Re-run** for the field view. [Operating studies](docs/studies.md)
 describes the screening rules, limits, exports and repeatable command-line workflow.
 
+Use [Compare measurements](docs/verification.md#comparing-measured-runs) for a test stand CSV or the three NASA hover points.
+
 At 1,250 rpm and 8° collective the reference case predicts a thrust coefficient
 of **0.004895**, 6.65% above the measured 0.00459. At 5° the bias grows to
 15.78%. [Review the comparison and assumptions](docs/verification.md) before

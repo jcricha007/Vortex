@@ -8,10 +8,12 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 import numpy as np
 
 from vortex.case import Case
+from vortex.measure import HOVER, plan
 from vortex.solver import Run
 
 # NASA TM-81232, legends to Figs. 3, 4, 5. See docs/verification.md.
-MEASURED = {5: 0.00213, 8: 0.00459, 12: 0.00796}
+MEASURED = {int(r["collective_deg"]):r["measured"] for r,_ in plan(
+    Case.read(HOVER.with_name("hover.json")), HOVER.read_text(encoding="utf-8"))}
 
 
 def plot(path, runs):
