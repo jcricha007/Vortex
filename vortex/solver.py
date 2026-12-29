@@ -144,9 +144,10 @@ class Run:
         if isinstance(loads, dict):
             loads = [loads]
         for (disk, faces, _), stage in zip(self.stages, loads, strict=True):
-            i = disk.active
-            forcing = stage["dT_N"] / self.mass[i]
-            moment = stage["dQ_Nm"] / self.mass[i]
+            i = disk.parents
+            thrust,torque = disk.integrate(stage)
+            forcing = thrust / self.mass[i]
+            moment = torque / self.mass[i]
             for j, weight in faces:
                 du[i, j - 1] += weight * forcing
                 dl[i, j - 1:j + 1] += (0.5 * weight * moment)[:, None]

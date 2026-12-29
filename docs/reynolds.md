@@ -88,6 +88,26 @@ needs finer radial sampling. The mean model projects the blade onto a
 radial line, so the main results cannot isolate a three-dimensional sweep
 effect. Confirm the geometry and operating limits before comparing designs.
 
+## Blade tip resolution
+
+Use **Blade strips beyond 90% R** or add `--tip-subdivisions 4` to
+`python -m vortex run`. The default retains one midpoint in each active
+annulus. At higher settings the solver breaks the outer tenth at the
+authored section stations and the flow cell faces, then subdivides
+each interval. The final ring table preserves the actual midpoints,
+partial widths, loads, Reynolds numbers and confidence. Allow at most
+256 strips per blade. Each strip sees the velocity at its parent flow
+cell. The solver sums thrust and signed shaft moment back to that cell
+before advancing the flow. This improves radial load integration.
+Resolving the wake itself requires refining the flow grid separately.
+
+At 24 cells/R using the wider computed polar grids, the straight main
+used 17 of 18 stations with four subdivisions, up from 12 with one
+midpoint per cell. The first station lies inside the aerodynamic cutout.
+Changing from four to eight subdivisions moved shaft power by less than
+0.08% across the four central DF-01 screens. Use matched polar grids
+and controls when repeating this check.
+
 ## Low-Reynolds model comparison
 
 After checking the handoff, create a separate pose for each collective.

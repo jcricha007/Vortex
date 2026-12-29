@@ -70,6 +70,7 @@ class Case:
     wake_revolutions: int = 4
     wake_core_R: float = .04
     zero_lift_deg: tuple | None = None
+    tip_subdivisions: int = 1
 
     def __post_init__(self):
         if self.schema != "vortex.case/1":
@@ -137,6 +138,8 @@ class Case:
             raise ValueError("Rotation must be +1 or -1 about +Z")
         if type(self.wake_enabled) is not bool:
             raise ValueError("Wake enabled must be boolean")
+        if type(self.tip_subdivisions) is not int or self.tip_subdivisions not in (1,2,4,8):
+            raise ValueError("Use 1, 2, 4 or 8 tip subdivisions")
         if self.secondary is not None:
             allowed = {"enabled", "spacing_R", "rpm", "rpm_ratio", "rotation", "collective_deg", "phase_deg",
                        "blade_count", "sections", "root_cutout", "polar", "polar_grid", "zero_lift_deg"}
@@ -195,7 +198,10 @@ class Case:
         return math.hypot(self.tip_speed, self.axial_m_s) / self.speed_of_sound_m_s
 
     def data(self):
-        return asdict(self)
+        data = asdict(self)
+        if self.tip_subdivisions==1:
+            data.pop("tip_subdivisions")
+        return data
 
     @classmethod
     def parse(cls, obj):

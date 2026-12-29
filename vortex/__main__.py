@@ -38,6 +38,7 @@ def parser():
     run.add_argument("--rpm", type=float, nargs="+")
     run.add_argument("--collective", type=float, nargs="+", help="degrees")
     run.add_argument("--cells", type=int, nargs="+", help="cells per radius")
+    run.add_argument("--tip-subdivisions",type=int,choices=(1,2,4,8),help="blade quadrature beyond 0.9 R")
     run.add_argument("--max-steps", type=int)
     run.add_argument("--polar-grid", type=Path, help="KATANA or NeuralFoil grid CSV")
     run.add_argument("--domain", type=float, nargs="+", help="domain scale, 1 to 2")
@@ -57,6 +58,8 @@ def parser():
 def cases(args):
     case = Case.read(args.case)
     base = case.data()
+    if args.tip_subdivisions is not None:
+        base["tip_subdivisions"] = args.tip_subdivisions
     if args.stations:
         base["sections"], base["source_notes"] = katana_sections(
             args.stations.read_text(encoding="utf-8-sig"))
