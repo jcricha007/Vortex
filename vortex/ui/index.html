@@ -289,6 +289,9 @@
               <p>Use the current blade geometry and solver settings. Each measurement supplies its own operating point.</p>
               <button class="wide" type="button" id="compareHover">NASA hover · 3 points</button>
               <button class="wide" type="button" id="compareFile">Test stand CSV</button>
+              <button class="wide" type="button" id="shaftCompare">Shaft torque and power CSV</button>
+              <input id="shaftFile" type="file" accept=".csv" hidden>
+              <p>Single rotor. Enter signed torque and tare. Use mechanical power only for the optional independent reading.</p>
               <input id="measurementFile" type="file" accept=".csv" hidden>
               <details>
                 <summary>Forward flight and cyclic</summary>
@@ -577,7 +580,7 @@
         <div class="foot" id="measurementSummary"></div>
         <div class="studyScroll"><table><thead><tr>
             <th>Row</th><th>rpm</th><th>Pitch °</th><th id="measurementAxis">J</th><th>Quantity</th><th>Measured</th>
-          <th>Predicted</th><th>Error</th><th>Bias %</th><th>Band ±</th><th>Check</th>
+          <th>Predicted</th><th>Error</th><th>Bias %</th><th id="measurementBand">Band ±</th><th>Check</th>
           <th id="measurementCorners" hidden>Pitch sensitivity</th>
         </tr></thead><tbody id="measurementRows"></tbody></table></div>
         <div class="foot" id="measurementWarnings"></div>

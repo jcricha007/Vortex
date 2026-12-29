@@ -210,6 +210,10 @@ class Handler(BaseHTTPRequestHandler):
                         report = compare_flight(case, text, source, control_error_deg=data.get("control_error_deg",0.),
                                                 model=data.get("motion"),observations=data.get("observations"))
                         return self.event(report=report, csv=csv_text(report["rows"]))
+                    if data.get("shaft") is True:
+                        from .shaft import compare as compare_shaft
+                        report = compare_shaft(case, text, source, self.event)
+                        return self.event(report=report, csv=csv_text(report["rows"]))
                     if data.get("propeller") is True:
                         from .propbench import compare as compare_prop
                         report = compare_prop(case, text, source, data.get("rpm"), self.event)

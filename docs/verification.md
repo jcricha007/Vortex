@@ -156,6 +156,49 @@ The result supports testing section camber first. Residual bias and the actual
 section polars remain open. The baseline stays available in comparison.json.
 The BEMT columns in the CSV omit invalid or limited annular totals.
 
+## Shaft torque and power
+
+Open **Compare measurements → Shaft torque and power CSV** on an isolated
+rotor or run the command below. Copy the [header](../examples/shaft-template.csv)
+and supply a unique run ID, rotor dimensions and hand, conditions, signed drive
+torque and signed tare, both in N·m. Convert reaction torque to drive torque
+before import. A negative rotation requires negative drive torque for positive
+power. Use absolute bounds on net torque after tare and rpm. Zero denotes
+an explicitly assumed exact input. Leave both last fields blank unless an
+independent mechanical power measurement and absolute watt bound are available.
+
+```sh
+python -m vortex.shaft rotor.json shaft-readings.csv --out results/shaft
+python -m tools.shaft_study uiuc results/viscous.json --out results/shaft-study
+```
+
+The first command evaluates predictions at nominal speed. Derived power is
+signed speed times net drive torque. All four speed and torque bound combinations
+determine the range. Disjoint measured power bands, nonpositive lower bounds,
+reversed flow, limited polars and low confidence withhold a point from scoring.
+Repeated readings share the solve and retain their own residuals. Never combine
+the derived and independent channels as separate confirmations from one sensor.
+Electrical input power includes motor and drive losses and is unsuitable here.
+
+The second command uses the [UIUC data](https://m-selig.ae.illinois.edu/props/propDB.html)
+and the computed case below. The propeller tables report CP from the torque
+test. For each observation Vortex calculates CQ = CP/(2π), P = CP ρ n³ D⁵
+and signed Q = hand × P/(2πn), with n in rev/s. The SI equivalents use
+the case density of 1.225 kg/m³ and the table rpm. They are two views of
+one observation. Raw stand readings and density for each run are unavailable.
+
+| Section model | Static scored | Tunnel scored | Torque MAE, common 11 | Power MAE, common 11 |
+| --- | ---: | ---: | ---: | ---: |
+| Generic | 0 | 38 | 0.05513 N·m | 33.71 W |
+| Camber adjustment | 0 | 54 | 0.00648 N·m | 4.19 W |
+| Computed profiles | 16 | 21 | 0.02930 N·m | 17.98 W |
+
+Only 11 tunnel conditions of 129 measured points passed all three screens.
+Compare the last two columns on that shared subset only. The computed profiles
+missed static power by 10.17 W on average. Retain the camber option and check
+the actual station shapes before adopting the computed profiles. Every point,
+including all exclusions, remains in points.csv.
+
 ## Reynolds-dependent APC hypothesis
 
 To test the assumed airfoils with Reynolds-dependent lift and drag, use the

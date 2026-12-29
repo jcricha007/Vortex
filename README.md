@@ -78,6 +78,8 @@ Grid, domain and wake sampling sweeps automatically report
 Open a point with **Re-run** for the field view. [Operating studies](docs/studies.md)
 describes the screening rules, limits, exports and repeatable command-line workflow.
 
+Check [shaft torque and power](docs/verification.md#shaft-torque-and-power)
+with signed tare, measurement bands and optional dynamometer readings.
 Use [Compare measurements](docs/verification.md#comparing-measured-runs) for a test stand CSV or the three NASA hover points.
 Compare [UIUC propeller measurements](docs/verification.md#propeller-measurements)
 at static and wind tunnel conditions. Check [section data coverage](docs/sections.md#section-data-coverage)
