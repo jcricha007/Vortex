@@ -1,6 +1,27 @@
 # Vortex study archive
 
-Start with [Vortex-0.5.15-Studies.zip](Vortex-0.5.15-Studies.zip).
+Start with [Vortex-0.5.16-Studies.zip](Vortex-0.5.16-Studies.zip) and the
+[blade engineering guide](../docs/engineering.md). Each row covers a
+representative blade. The solid has a fixed root and illustrative isotropic
+properties. The other columns use the example laminate and compliant grip.
+
+| DF-01 configuration | Nonlinear solid peak | Peak ply stress ratio | Candidate 1/rev crossing | Six-mode peak tip motion |
+| --- | ---: | ---: | ---: | ---: |
+| Straight main | 23.615 mm | 0.315 | 427.67 rpm | 87.762 mm |
+| Swept main | 26.433 mm | 0.274 | 462.98 rpm | 78.700 mm |
+| Two-blade tail | 0.816 mm | 0.045 | None in sweep | 1.123 mm |
+| Three-blade tail | 0.701 mm | 0.040 | None in sweep | 1.094 mm |
+
+All time histories require review for reverse flow or limited polar
+coverage at low speed. The plots and load ratios cannot establish
+operating limits. Each study.json includes refinement data and the
+outcomes of rejected main-blade solid runs. Each timeline.csv contains
+eight samples per nominal revolution from the six-mode run. Use the full
+resolution peaks in study.json for comparisons.
+
+## Earlier rotating equilibrium
+
+See [Vortex-0.5.15-Studies.zip](Vortex-0.5.15-Studies.zip).
 The [rotating blade guide](../docs/rotating.md) explains the inputs and
 reproduction commands. The four DF-01 point-004 cases reuse the rigid
 controls from 0.5.14. The coupled runs use the illustrative laminate and
@@ -131,6 +152,7 @@ in Engineering Studies. The local checker verifies these cross-archive links.
 
 | Archive | Contents |
 | --- | --- |
+| [Vortex-0.5.16-Studies.zip](Vortex-0.5.16-Studies.zip) | Four nonlinear solids, four ply screens, 28 contact cases, eight Campbell sweeps and 12 transient runs |
 | [Vortex-0.5.15-Studies.zip](Vortex-0.5.15-Studies.zip) | Four rigid replays, 48 structural meshes, 12 coupled runs and ECN static gauge comparisons |
 | [Vortex-0.5.14-Studies.zip](Vortex-0.5.14-Studies.zip) | DF-01 combined loads, normalized radial pull, spanwise cuts and static checks |
 | [Vortex-0.5.13-Studies.zip](Vortex-0.5.13-Studies.zip) | Aligned coaxial trials, transition and tip checks, DF-01 hover maps, measurement conditions and blade reactions |

@@ -95,6 +95,12 @@ KATANA spindle and grip compliance, refinement and measured gauge checks,
 and steady two-way feedback on the disk. All four matched rigid baselines
 replayed. The model still needs measured rotating loads and material data.
 
+Version 0.5.16 adds [five blade engineering studies](engineering.md) with
+verified nonlinear solid displacements, first-ply screens, local grip
+contact, spin-dependent frequencies and transient sectional feedback.
+The next comparisons need rotating measurements and measured joint
+preload. Resolve low-speed polar coverage before interpreting ramp loads.
+
 ## Next engineering checks
 
 1. Measure the two common outer DF-01 tail sections. Start with the
@@ -147,7 +153,7 @@ code. They do not certify the analysis methods.
 
 Use the tip-filament model for exploratory phase and vortex studies. Keep the
 forward-flight cyclic model separate from the wake until an isolated rotor has
-independent validation. Dynamic aeroelastic response and acoustics remain open.
+independent validation. Full unsteady wake coupling and acoustics remain open.
 
 ## Open-source projects reviewed
 

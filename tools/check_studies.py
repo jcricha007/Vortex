@@ -14,6 +14,7 @@ from tools.check_refinement import verify as verify_refinement
 from tools.check_envelope import verify as verify_envelope
 from tools.check_loading import verify as verify_loading
 from tools.check_rotating import verify as verify_rotating
+from tools.check_engineering import verify as verify_engineering
 
 FOLDER = Path(__file__).resolve().parents[1]/"validation"
 LATEST = "Vortex-0.5.10-Studies.zip"
@@ -214,6 +215,7 @@ def validate(folder=FOLDER, replay=False):
     verify_envelope(folder,replay)
     verify_loading(folder)
     verify_rotating(folder,replay)
+    verify_engineering(folder,replay)
     with zipfile.ZipFile(folder/LATEST) as z:
         def load(name):
             return json.loads(z.read(name))
