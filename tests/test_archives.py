@@ -7,11 +7,42 @@ import zipfile
 from tools.check_studies import FOLDER,LATEST,PERFORMANCE,check_shaft,recompute,validate,verify
 from tools.check_refinement import ARCHIVE,check_interaction,check_rotors,check_parity
 from tools.check_envelope import ARCHIVE as ENVELOPE,check_stages,check_transfer,check_flags
+from tools.check_loading import ARCHIVE as LOADING,check_static,check_blade
 
 
 class ArchiveTests(unittest.TestCase):
     def test_inventory_and_results(self):
         validate()
+
+    def test_reject_missing_motion_warning_or_bad_reaction(self):
+        with zipfile.ZipFile(FOLDER/LOADING) as z:
+            blade=json.loads(z.read("Swept/rotor.json"))["blades"][0]
+            static=json.loads(z.read("Swept/static.json"))["blades"][0]
+        with self.assertRaisesRegex(ValueError,"Large-motion"):
+            check_static(dict(static,review_large_motion=False),blade)
+        static["reactions"][1]*=-1
+        with self.assertRaisesRegex(ValueError,"Clamp reaction"):
+            check_static(static,blade)
+
+    def test_reject_wrong_root_moment_and_duplicate_force(self):
+        with zipfile.ZipFile(FOLDER/LOADING) as z, zipfile.ZipFile(FOLDER/ENVELOPE) as prior:
+            doc=json.loads(z.read("Straight/rotor.json"))
+            ref=json.loads(prior.read("05-transfer/Straight/rotor.json"))
+            root=doc["loading"]["roots"][0]
+            blade=doc["blades"][0]
+            read=json.loads(z.read("Straight/readback.json"))[0]
+            static=json.loads(z.read("Straight/static.json"))["blades"][0]
+            def table(name):
+                return [r for r in csv.DictReader(io.StringIO(z.read("Straight/"+name).decode())) if r["blade"]=="1"]
+            args=(root,blade,ref["blades"][0],read,static,doc["loading"]["omega_rad_s"],
+                  table("root-loads.csv"),table("sections.csv"))
+        root["combined"]["flap_Nm"]*=-1
+        with self.assertRaisesRegex(ValueError,"Root load"):
+            check_blade(*args)
+        root["combined"]["flap_Nm"]*=-1
+        blade["balance"]["applied_force_N"][1]+=read["centrifugal"][1]
+        with self.assertRaisesRegex(ValueError,"Duplicate"):
+            check_blade(*args)
 
     def test_reject_scoring_unmatched_stages(self):
         with zipfile.ZipFile(FOLDER/ENVELOPE) as z:

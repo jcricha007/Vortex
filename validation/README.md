@@ -1,6 +1,26 @@
 # Vortex study archive
 
-Start with [Vortex-0.5.13-Studies.zip](Vortex-0.5.13-Studies.zip).
+Start with [Vortex-0.5.14-Studies.zip](Vortex-0.5.14-Studies.zip).
+It contains assembled and root loads, 189 section cuts, native readback
+comparisons and nine linear equilibrium records. The [structural guide](../docs/anvil.md)
+describes the calculations. These are isolated DF-01 screens using a uniform
+1600 kg/m³ density, 70 GPa modulus, Poisson ratio 0.30, ideal clamps,
+rotation +1 and no axial flow, gravity or acceleration.
+
+| Rotor | RPM and collective | Radial pull per kg, blade 1 | Radial pull, blade 1 | Largest linear motion / span |
+| --- | --- | ---: | ---: | ---: |
+| Straight | 500, +6° | 1,773 N/kg | 1,249 N | 27.55% |
+| Swept | 500, +6° | 1,724 N/kg | 1,086 N | 30.09% |
+| Tail 2B | 3,000, +9° | 9,958 N/kg | 91.1 N | 0.71% |
+| Tail 3B | 3,000, +9° | 9,958 N/kg | 91.1 N | 0.61% |
+
+**Both mains need nonlinear review.** The peak linear response exceeds
+the 5% span warning. This calculation omits stress stiffening and large
+motion. The tail loads still depend on uncertain low-Re aerodynamics.
+The mesh and material assumptions do not establish real deflection,
+strength or permissible speed. Native meshes and fields remain separate.
+
+The operating points come from [Vortex-0.5.13-Studies.zip](Vortex-0.5.13-Studies.zip).
 Use the [hover map guide](../docs/hover-map.md) to load any combined
 `04-maps/<rotor>/map.json` in Results. These are illustrative isolated
 screens with unconfirmed operating inputs.
@@ -84,6 +104,7 @@ in Engineering Studies. The local checker verifies these cross-archive links.
 
 | Archive | Contents |
 | --- | --- |
+| [Vortex-0.5.14-Studies.zip](Vortex-0.5.14-Studies.zip) | DF-01 combined loads, normalized radial pull, spanwise cuts and static checks |
 | [Vortex-0.5.13-Studies.zip](Vortex-0.5.13-Studies.zip) | Aligned coaxial trials, transition and tip checks, DF-01 hover maps, measurement conditions and blade reactions |
 | [Vortex-0.5.12-Studies.zip](Vortex-0.5.12-Studies.zip) | Handoff checks, DF-01 strip queries and loads, coaxial start sensitivity, timing and solver agreement |
 | [Vortex-0.5.11-Studies.zip](Vortex-0.5.11-Studies.zip) | Section accuracy and timings, shaft comparisons, blade compliance and coaxial interaction |
@@ -120,7 +141,10 @@ The first command checks [index.json](index.json), ZIP integrity, member
 checksums where present, the paired error calculation, FPV status and document
 matches. It also recomputes the three-model shaft errors and verifies stage
 power and thrust balances, strip metrics, comparisons between starts and
-the timing sample medians. The second command replays the static APC point,
+the timing sample medians. It matches the new structural summaries to the
+earlier aerodynamic loads and checks mass scaling, grip moments, static
+reactions, energy and large-motion warnings. Repeating the native solves
+requires the separate meshes. The second command replays the static APC point,
 glass beam, ECN gauges, eight-cell coaxial comparison, ten-cell start sensitivity and all three NASA
 hover points. Its 1e-6 relative CT threshold checks numerical reproducibility against
 saved computations. The script prints measured CT separately. The simulator
