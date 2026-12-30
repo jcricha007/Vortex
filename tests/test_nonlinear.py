@@ -39,6 +39,10 @@ class Solid(unittest.TestCase):
     def test_single_spin_and_dead_load(self):
         self.assertEqual(self.data.count("CENTRIF"),1)
         self.assertEqual(self.data.count("NLGEOM"),2)
+        self.assertEqual(self.data.count("1.e-5,1.e-5,,,1.e-5"),2)
+        self.assertNotIn("*CONTROLS",deck(self.case,self.fixed,self.f,500,1600,controls="solver"))
+        with self.assertRaises(ValueError):
+            deck(self.case,self.fixed,self.f,500,1600,controls="loose")
         self.assertLess(self.data.index("*END STEP"),self.data.index("*CLOAD"))
         with self.assertRaises(ValueError):
             deck(self.case,self.fixed,self.f,500,np.nan)
@@ -60,3 +64,10 @@ class Solid(unittest.TestCase):
             self.assertGreater(b["peak_m"],a["peak_m"])
             with self.assertRaisesRegex(ValueError,"Unbalanced"):
                 evaluate(d,self.case,self.fixed,2*self.f,500,1600)
+            # Self-equilibrated corruption has no net force or moment.
+            free = [i for i in range(len(self.f)) if i not in self.fixed]
+            bad = self.f.copy()
+            arm = np.diff(np.asarray(self.case.mesh.nodes)[free[:2]],axis=0)[0]
+            bad[free[:2]] += np.array([arm,-arm])
+            with self.assertRaisesRegex(ValueError,"Unbalanced"):
+                evaluate(d,self.case,self.fixed,bad,500,1600)
