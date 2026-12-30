@@ -3,12 +3,12 @@ import argparse
 import hashlib
 import json
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
 import numpy as np
 
+from . import foam_runtime
 from .case import Case
 from .foam_dicts import dictionaries
 from .geometry import inspect_skin
@@ -116,20 +116,22 @@ def run(out):
         ["surfaceCheck", "-checkSelfIntersection", "constant/triSurface/rotor.stl"],
         ["blockMesh"], ["snappyHexMesh", "-overwrite"], ["topoSet"],
         ["checkMesh", "-allGeometry", "-allTopology"], ["simpleFoam"]]
-    missing = [cmd[0] for cmd in commands if not shutil.which(cmd[0])]
-    if missing:
-        raise ValueError("Source the OpenCFD OpenFOAM environment first. Missing " + ", ".join(missing))
+    runtime = foam_runtime.inspect(cmd[0] for cmd in commands)
+    if not runtime["available"]:
+        raise ValueError(runtime["reason"])
     report = json.loads((out / "preparation.json").read_text())
     if report["stl_sha256"] != hashlib.sha256((out / "constant/triSurface/rotor.stl").read_bytes()).hexdigest():
         raise ValueError("Rotor changed after preparation")
     if (out / "constant/polyMesh").exists() or (out / "postProcessing").exists():
         raise ValueError("Prepare a fresh directory to preserve existing mesh and results")
+    with (out / "runtime.json").open("x", encoding="utf-8") as stream:
+        json.dump(runtime, stream, indent=2, allow_nan=False)
     for cmd in commands:
         name = cmd[0]
         path = out / ("log." + name)
         print(f"Running {name} in {out}", flush=True)
         with path.open("xb") as stream:
-            status = subprocess.run(cmd, cwd=out, stdout=stream, stderr=subprocess.STDOUT)
+            status = subprocess.run(foam_runtime.argv(runtime, cmd), cwd=out, stdout=stream, stderr=subprocess.STDOUT)
         log = path.read_text(errors="replace")
         if name == "checkMesh":
             mesh = mesh_report(log)
