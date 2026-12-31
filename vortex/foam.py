@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import foam_runtime
+from . import foam_runtime, hover_mesh
 from .case import Case
 from .foam_dicts import dictionaries
 from .geometry import inspect_skin
@@ -20,11 +20,14 @@ def save(path, obj):
     path.write_text(json.dumps(obj, indent=2, allow_nan=False)+"\n", encoding="utf-8", newline="\n")
 
 
-def prepare(case, out, katana=None, resolution=8):
+def prepare(case, out, katana=None, resolution=8, mesh="auto"):
     if len(case.stages()) != 1:
         raise ValueError("MRF requires an isolated rotor. Disable the second stage first.")
     if not 6 <= resolution <= 16:
         raise ValueError("Choose 6-16 background cells/R")
+    if mesh not in ("auto", "snappy"):
+        raise ValueError("Choose auto or snappy meshing")
+    fitted = mesh == "auto" and katana is None and hover_mesh.matches(case, resolution)
     p, f, report = surface(case, katana)
     report.update(inspect_skin(p, f, case.blade_count))
     if (max(abs(p[:, 2])) > .23*case.radius_m
@@ -32,7 +35,7 @@ def prepare(case, out, katana=None, resolution=8):
         raise ValueError("Blade extends beyond the rotating zone clearance")
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
-    for key, body in dictionaries(case, resolution).items():
+    for key, body in dictionaries(case, resolution, fitted=fitted).items():
         path = out / key
         path.parent.mkdir(exist_ok=True)
         path.write_text(body, encoding="ascii", newline="\n")
@@ -41,6 +44,9 @@ def prepare(case, out, katana=None, resolution=8):
     write_stl(stl, p, f)
     save(out / "case.json", case.data())
     (out / "rotor.foam").touch()
+    report["mesh"] = hover_mesh.NAME if fitted else "snappy"
+    if fitted:
+        report["mesh_sha256"] = hover_mesh.DIGEST
     report.update(background_cells_R=resolution, status="prepared",
                   stl_sha256=hashlib.sha256(stl.read_bytes()).hexdigest())
     save(out / "preparation.json", report)
@@ -112,14 +118,19 @@ def summarize(out):
 
 def run(out):
     out = Path(out).resolve()
+    report = json.loads((out / "preparation.json").read_text())
+    mesh = report.get("mesh", "snappy")
+    if mesh not in ("snappy", hover_mesh.NAME):
+        raise ValueError("Unknown mesh in preparation report")
+    fitted = mesh == hover_mesh.NAME
+    meshing = [] if fitted else [["blockMesh"], ["snappyHexMesh", "-overwrite"]]
     commands = [
         ["surfaceCheck", "-checkSelfIntersection", "constant/triSurface/rotor.stl"],
-        ["blockMesh"], ["snappyHexMesh", "-overwrite"], ["topoSet"],
+        *meshing, ["topoSet"],
         ["checkMesh", "-allGeometry", "-allTopology"], ["simpleFoam"]]
-    runtime = foam_runtime.inspect(cmd[0] for cmd in commands)
+    runtime = foam_runtime.inspect()
     if not runtime["available"]:
         raise ValueError(runtime["reason"])
-    report = json.loads((out / "preparation.json").read_text())
     if report["stl_sha256"] != hashlib.sha256((out / "constant/triSurface/rotor.stl").read_bytes()).hexdigest():
         raise ValueError("Rotor changed after preparation")
     if (out / "constant/polyMesh").exists() or (out / "postProcessing").exists():
@@ -128,6 +139,8 @@ def run(out):
         json.dump(runtime, stream, indent=2, allow_nan=False)
     for cmd in commands:
         name = cmd[0]
+        if fitted and name == "topoSet":
+            hover_mesh.install(out, report)
         path = out / ("log." + name)
         print(f"Running {name} in {out}", flush=True)
         with path.open("xb") as stream:
@@ -156,13 +169,15 @@ def main():
     create.add_argument("case")
     create.add_argument("--out", required=True, type=Path)
     create.add_argument("--katana", type=Path)
+    create.add_argument("--mesh", choices=("auto", "snappy"), default="auto",
+                        help="Use the fitted grid for the stock hover example or force snappyHexMesh")
     create.add_argument("--resolution", type=int, default=8)
     for action in ("run", "report"):
         sub.add_parser(action).add_argument("out", type=Path)
     args = parser.parse_args()
     try:
         if args.action == "prepare":
-            result = prepare(Case.read(args.case), args.out, args.katana, args.resolution)
+            result = prepare(Case.read(args.case), args.out, args.katana, args.resolution, args.mesh)
         elif args.action == "run":
             result = run(args.out)
         else:

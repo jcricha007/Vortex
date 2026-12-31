@@ -101,3 +101,46 @@ class RotorSurface(unittest.TestCase):
         (self.root/"moment.dat").write_text("11 0 0 2 0 0 1.5 0 0 0.5\n")
         with self.assertRaisesRegex(ValueError, "unpaired"):
             integrate(self.root, self.case)
+
+
+class FittedBenchmark(unittest.TestCase):
+    def setUp(self):
+        self.case = Case.read("examples/hover.json")
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name) / "out"
+
+    def test_exact_reference_and_fresh_zone(self):
+        from vortex import hover_mesh
+        report = prepare(self.case, self.root)
+        self.assertEqual(report["mesh"], "hover-grad32")
+        mesh = self.root / "constant/polyMesh"
+        self.assertFalse(mesh.exists())
+        self.assertIn("wallTraction true", (self.root / "system/controlDict").read_text())
+        self.assertIn("nonRotatingPatches (sides)", (self.root / "constant/MRFProperties").read_text())
+        hover_mesh.install(self.root, report)
+        self.assertEqual({p.name for p in mesh.iterdir()}, set(hover_mesh.LISTS))
+        self.assertIn("rotor", (mesh / "boundary").read_text())
+        with self.assertRaises(FileExistsError):
+            hover_mesh.install(self.root, report)
+
+    def test_other_inputs_use_original_path(self):
+        for idx, (case, options) in enumerate([
+            (replace(self.case, collective_deg=7), {}),
+            (self.case, {"resolution": 9}),
+            (self.case, {"mesh": "snappy"}),
+        ]):
+            out = self.root / str(idx)
+            self.assertEqual(prepare(case, out, **options)["mesh"], "snappy")
+            self.assertTrue((out / "system/snappyHexMeshDict").exists())
+            self.assertIn("linearUpwind", (out / "system/fvSchemes").read_text())
+
+    def test_reject_drift_and_corrupt_mesh(self):
+        from vortex import hover_mesh
+        report = prepare(self.case, self.root)
+        (self.root / "case.json").write_text(json.dumps(replace(self.case, rpm=1200).data()))
+        with self.assertRaisesRegex(ValueError, "changed"):
+            hover_mesh.install(self.root, report)
+        self.assertFalse((self.root / "constant/polyMesh").exists())
+        with patch.object(hover_mesh, "DIGEST", "wrong"), self.assertRaisesRegex(ValueError, "digest"):
+            hover_mesh.matches(self.case, 8)
