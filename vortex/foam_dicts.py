@@ -1,7 +1,7 @@
 """OpenCFD simpleFoam dictionaries for one isolated rotor."""
 
 
-def dictionaries(c, resolution):
+def dictionaries(c, resolution, *, fitted=False):
     files = {}
 
     def add(path, body, kind="dictionary"):
@@ -113,6 +113,10 @@ meshQualityControls
 writeFlags (layerSets layerFields);
 mergeTolerance 1e-7;
 """)
+    # The fitted slab meets the stationary side patch on complete horizontal faces.
+    if fitted:
+        del files["system/blockMeshDict"], files["system/snappyHexMeshDict"]
+    height, radius = (r/3, 10) if fitted else (.28*r, 1.18*r)
     add("system/topoSetDict", f"""
 actions
 (
@@ -121,9 +125,9 @@ actions
         type cellSet;
         action new;
         source cylinderToCell;
-        p1 (0 0 {-.28*r});
-        p2 (0 0 {.28*r});
-        radius {1.18*r};
+        p1 (0 0 {-height});
+        p2 (0 0 {height});
+        radius {radius};
     }}
     {{
         name rotorZone;
@@ -142,7 +146,7 @@ shaft
     origin (0 0 0);
     axis (0 0 1);
     omega constant {c.rotation*c.omega};
-    nonRotatingPatches ();
+    nonRotatingPatches ({"sides" if fitted else ""});
 }}
 """)
     add("constant/transportProperties",
@@ -156,18 +160,26 @@ RAS
     printCoeffs on;
 }
 """)
+    stress = """    wallStress
+    {
+        type wallShearStress;
+        wallTraction true;
+        libs ("libfieldFunctionObjects.so");
+        writeControl writeTime;
+    }
+""" if fitted else ""
     add("system/controlDict", f"""
 application simpleFoam;
 startFrom startTime;
 startTime 0;
 stopAt endTime;
-endTime 1500;
+endTime {2400 if fitted else 1500};
 deltaT 1;
 writeControl timeStep;
-writeInterval 100;
-purgeWrite 3;
+writeInterval {50 if fitted else 100};
+purgeWrite {1 if fitted else 3};
 writeFormat ascii;
-writePrecision 10;
+writePrecision {12 if fitted else 10};
 writeCompression off;
 runTimeModifiable false;
 functions
@@ -183,7 +195,7 @@ functions
         writeControl timeStep;
         writeInterval 1;
     }}
-    yPlus
+{stress}    yPlus
     {{
         type yPlus;
         libs ("libfieldFunctionObjects.so");
@@ -191,13 +203,15 @@ functions
     }}
 }}
 """)
+    gradient = " grad(p) Gauss linear;" if fitted else ""
+    momentum = "upwind" if fitted else "linearUpwind grad(U)"
     add("system/fvSchemes", """
 ddtSchemes { default steadyState; }
-gradSchemes { default cellLimited Gauss linear 1; }
+gradSchemes { default cellLimited Gauss linear 1;%s }
 divSchemes
 {
     default none;
-    div(phi,U) bounded Gauss linearUpwind grad(U);
+    div(phi,U) bounded Gauss %s;
     div(phi,k) bounded Gauss upwind;
     div(phi,omega) bounded Gauss upwind;
     div((nuEff*dev2(T(grad(U))))) Gauss linear;
@@ -206,11 +220,12 @@ laplacianSchemes { default Gauss linear limited 0.5; }
 interpolationSchemes { default linear; }
 snGradSchemes { default limited 0.5; }
 wallDist { method meshWave; }
-""")
+""" % (gradient, momentum))
+    relaxation = (.01, .18, .42, .45, .45) if fitted else (.05, .25, .6, .55, .55)
     add("system/fvSolution", """
 solvers
 {
-    p { solver GAMG; tolerance 1e-8; relTol 0.05; smoother GaussSeidel; }
+    p { solver GAMG; tolerance 1e-8; relTol %s; smoother GaussSeidel; }
     "(U|k|omega)" { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-8; relTol 0.1; }
 }
 SIMPLE
@@ -219,8 +234,8 @@ SIMPLE
     consistent yes;
     residualControl { p 1e-5; U 1e-6; "(k|omega)" 1e-6; }
 }
-relaxationFactors { fields { p 0.25; } equations { U 0.6; k 0.55; omega 0.55; } }
-""")
+relaxationFactors { fields { p %s; } equations { U %s; k %s; omega %s; } }
+""" % relaxation)
     def field(name, dims, val, blade, outer, inlet=None, outlet=None):
         kind = "volVectorField" if name == "U" else "volScalarField"
         add("0/" + name, f"""
@@ -238,10 +253,11 @@ boundaryField
     axial = f"(0 0 {c.axial_m_s})"
     velocity = "pressureInletOutletVelocity; value uniform (0 0 0)"
     pressure = "totalPressure; p0 uniform 0; value uniform 0"
-    field("U", "0 1 -1", axial, "noSlip", velocity,
+    blade = "fixedValue; value uniform (0 0 0)" if fitted else "noSlip"
+    field("U", "0 1 -1", "(0 0 7)" if fitted else axial, blade, velocity,
           f"fixedValue; value uniform {axial}" if c.axial_m_s else velocity)
     field("p", "0 2 -2", 0, "zeroGradient", pressure,
-          "zeroGradient" if c.axial_m_s else pressure, "fixedValue; value uniform 0")
+          "zeroGradient" if c.axial_m_s else pressure, pressure if fitted else "fixedValue; value uniform 0")
     k = 1.5*(.005*c.tip_speed)**2
     for name, dims, val in [("k", "0 2 -2", k), ("omega", "0 0 -1", k**.5/(.09**.25*.07*r))]:
         wall = "kqRWallFunction" if name == "k" else "omegaWallFunction"
