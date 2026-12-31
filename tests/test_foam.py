@@ -84,7 +84,8 @@ class RotorSurface(unittest.TestCase):
             stdout.write(b"Surface is closed\nrotorZone now size 873\nFailed 2 mesh checks.\n")
             return type("Result", (), dict(returncode=0))
 
-        with patch("vortex.foam.shutil.which", return_value="bin"), patch(
+        with patch("vortex.foam.foam_runtime.inspect", return_value={"available": True}), patch(
+                "vortex.foam.foam_runtime.argv", side_effect=lambda env, cmd: cmd), patch(
                 "vortex.foam.subprocess.run", side_effect=launch), self.assertRaisesRegex(ValueError, "rejected"):
             run(out)
         self.assertEqual(calls[-1], "checkMesh")
